@@ -1,0 +1,54 @@
+{
+  "specVersion": 1,
+  "moduleId": "tano.plans-provider-ics",
+  "moduleVersion": "1.0.0",
+  "goal": "Provide sandboxed ICS and WebCal feed synchronization mapping and conflict policy through the plans.provider.ics capability.",
+  "capabilitiesRequired": [],
+  "capabilitiesProvided": [
+    "plans.provider.ics"
+  ],
+  "dataContracts": [
+    {
+      "id": "plans-provider-ics-mapping",
+      "version": 1,
+      "storageTier": "private-cache",
+      "paths": [
+        "sync/ics.json"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "provider",
+          "items"
+        ]
+      },
+      "compatibility": "additive",
+      "privateCacheJustification": "Ephemeral derived sandbox evaluation/view state; authoritative user data stays in workspace files or tano-objects."
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "plans-provider-ics-maps-items",
+      "title": "Map external ICS and WebCal feed records via plans.provider.ics without direct host I/O",
+      "targetRoot": "module:tano.plans-provider-ics",
+      "sideEffects": "isolated-only",
+      "steps": [
+        {
+          "kind": "autp-assert",
+          "target": "module:tano.plans-provider-ics/status",
+          "expect": {
+            "visible": true
+          }
+        }
+      ]
+    }
+  ]
+}

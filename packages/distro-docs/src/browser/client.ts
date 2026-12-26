@@ -6,6 +6,7 @@ import {
   type BrowserNativeInvoke,
   type BrowserSessionSummary,
   type BrowserStateEvent,
+  type EdgeSamples,
 } from './types';
 
 export function createNativeBrowserBackend(invoke: BrowserNativeInvoke): BrowserBackend {
@@ -26,11 +27,26 @@ export function createNativeBrowserBackend(invoke: BrowserNativeInvoke): Browser
         visible,
       });
     },
+    sampleEdge(id, instanceId) {
+      return invoke<EdgeSamples | null>('browser_sample_edge', { id, instanceId });
+    },
     reload(id) {
       return invoke<void>('browser_reload', { id });
     },
     history(id, direction) {
       return invoke<void>('browser_history', { id, direction });
+    },
+    setZoom(id, zoom) {
+      return invoke<number>('browser_set_zoom', { id, zoom });
+    },
+    print(id) {
+      return invoke<void>('browser_print', { id });
+    },
+    find(id, query, backwards = false) {
+      return invoke<void>('browser_find', { id, query, backwards });
+    },
+    clearData(id) {
+      return invoke<void>('browser_clear_data', id ? { id } : {});
     },
     close(id) {
       return invoke<void>('browser_close', { id });

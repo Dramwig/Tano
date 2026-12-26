@@ -1,7 +1,7 @@
 import type { FileSnapshot, Workspace, WorkspaceAdapter } from '@tano.page/protocol';
 import { capabilityPath, defaultCapabilities, parseCapabilities } from '@tano.page/editor/runtime';
 import type { WorkspaceCapabilities } from '@tano.page/editor/runtime';
-import type { CapabilityPatch } from '@tano.page/workbench/shell/contracts/workspace-settings';
+import type { CapabilityPatch } from '@tano.page/workbench/protocol-registry';
 
 export type { CapabilityPatch };
 // Page width is a page property (YAML `width`); legacy `pageWidthLimits` are preserved, never written.

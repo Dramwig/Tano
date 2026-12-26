@@ -1,5 +1,6 @@
 import { collectModuleSpecifiers } from './module-specifiers.mjs';
 import { collectL2Edges, checkL2Ratchet } from './l2-domains.mjs';
+import { measureSubstrateBaseline } from './substrate-baseline.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
@@ -26,8 +27,8 @@ const workspaceDag = new Map([
   ['packages/protocol', new Set()],
   ['packages/execution', new Set(['@tano.page/kernel', '@tano.page/protocol'])],
   ['packages/markdown', new Set(['@tano.page/protocol'])],
-  ['packages/editor', new Set(['@tano.page/protocol', '@tano.page/markdown'])],
-  ['packages/workbench', new Set(['@tano.page/kernel', '@tano.page/protocol', '@tano.page/markdown', '@tano.page/editor'])],
+  ['packages/workbench', new Set(['@tano.page/kernel', '@tano.page/protocol'])],
+  ['packages/editor', new Set(['@tano.page/protocol', '@tano.page/markdown', '@tano.page/workbench'])],
   ['packages/workspace', new Set(['@tano.page/kernel', '@tano.page/protocol', '@tano.page/markdown', '@tano.page/editor', '@tano.page/workbench'])],
   ['packages/distro-docs', new Set(['@tano.page/kernel', '@tano.page/protocol', '@tano.page/execution', '@tano.page/markdown', '@tano.page/editor', '@tano.page/workbench', '@tano.page/workspace'])],
   ['apps/client', new Set(['@tano.page/kernel', '@tano.page/protocol', '@tano.page/execution', '@tano.page/markdown', '@tano.page/editor', '@tano.page/workbench', '@tano.page/workspace', '@tano.page/distro-docs'])],
@@ -432,8 +433,6 @@ if (fs.existsSync(workbenchSrcDir) && fs.existsSync(l1RatchetPath)) {
     'updates',
   ]);
   const l1AllowedHostTargets = new Set([
-    'documents/components/menus/TextStyleMenu',
-    'documents/components/DocumentScrollbar',
     'kernel/tool-definitions',
     'plugins/runtime/kernel-plugin-bridge',
     'plugins/kernel/capability-map',
@@ -507,7 +506,129 @@ if (fs.existsSync(workbenchSrcDir) && fs.existsSync(l1RatchetPath)) {
 const l2Baseline = JSON.parse(fs.readFileSync(path.join(root, 'scripts/check/l2-domain-ratchet.json'), 'utf8'));
 failures.push(...checkL2Ratchet(l2Edges, l2Baseline.entries));
 
+// 7. ADR 0006 T1: Zero business-domain terminology in trusted host source code.
+const substrate = measureSubstrateBaseline();
+for (const hit of substrate.t1.hits) {
+  failures.push(`${hit.file}:${hit.line}: ADR 0006 T1 business-term violation in trusted host [${hit.term} <- ${hit.identifier}]`);
+}
+
+// 8. ADR 0007 S1: Trusted host & neutral protocol layers must not import factory shell paradigms.
+if (fs.existsSync(workbenchSrcDir)) {
+  const noShellPrefixes = [
+    'trusted-host/',
+    'kernel-host/trust-surface/',
+    'kernel-host/kernel/',
+    'kernel-host/factory/',
+    'seed/',
+    'shell/contributions/',
+  ];
+  const noShellFiles = new Set([
+    'kernel-host/shell-manager.ts',
+    'kernel-host/shell-bootstrap.ts',
+    'composition/approval.ts',
+    'composition/install-lock.ts',
+  ]);
+  const zeroFrameworkPrefixes = [
+    'trusted-host/',
+    'kernel-host/trust-surface/',
+    'seed/',
+  ];
+  const zeroFrameworkFiles = new Set([
+    'kernel-host/shell-manager.ts',
+    'kernel-host/shell-bootstrap.ts',
+    'composition/approval.ts',
+    'composition/install-lock.ts',
+  ]);
+  for (const f of walk(workbenchSrcDir)) {
+    if (!/\.(ts|vue|mjs)$/.test(f) || /\.(test|spec)(\.[^/\\]+)?\.(ts|vue|mjs)$/.test(f)) continue;
+    const sourceRel = path.relative(workbenchSrcDir, f).replaceAll('\\', '/');
+    const checkNoShell = noShellFiles.has(sourceRel) || noShellPrefixes.some((p) => sourceRel.startsWith(p));
+    const checkZeroFw = zeroFrameworkFiles.has(sourceRel) || zeroFrameworkPrefixes.some((p) => sourceRel.startsWith(p));
+    if (!checkNoShell && !checkZeroFw) continue;
+    const text = fs.readFileSync(f, 'utf8');
+    for (const { specifier } of collectModuleSpecifiers(f, text)) {
+      if (checkZeroFw && (specifier === 'vue' || specifier === 'pinia')) {
+        failures.push(`packages/workbench/src/${sourceRel}: ADR 0007 S1 trusted-host layer must not import ${specifier}`);
+      }
+      if (checkNoShell && specifier.startsWith('.')) {
+        const targetRel = path
+          .relative(workbenchSrcDir, path.resolve(path.dirname(f), specifier))
+          .replaceAll('\\', '/')
+          .replace(/\.(ts|vue|mjs)$/, '');
+        if (targetRel === 'shells' || targetRel.startsWith('shells/')) {
+          failures.push(`packages/workbench/src/${sourceRel}: ADR 0007 S1 disallowed import of shell paradigm ${targetRel}`);
+        }
+      }
+    }
+  }
+}
+
+// 9. Rust tano-native trusted primitives must not import business domain modules (Wave 4 / ADR 0006).
+const nativeSrcDir = path.join(root, 'crates/tano-native/src');
+if (fs.existsSync(nativeSrcDir)) {
+  const nativePrimitivePaths = [
+    'storage',
+    'execution',
+    'terminal',
+    'browser',
+    'readonly',
+    'profiles',
+    'plugins',
+    'models',
+    'activation.rs',
+    'process_tree.rs',
+    'temporary.rs',
+    'error.rs',
+    'workspace/identity.rs',
+    'workspace/identity_manifest.rs',
+    'workspace/lock.rs',
+  ];
+  const nativeDomainRe = /\bcrate::(mail|plans|ssh|assistant|import|model_gateway|live_bridge|readonly_imap)\b/g;
+  // Only-shrink allowlist for the two remaining SSH storage/plugin bridge hooks.
+  const nativePrimitiveDomainRatchet = new Map([
+    ['storage/session.rs', new Set(['ssh'])],
+    ['plugins/native.rs', new Set(['ssh'])],
+  ]);
+  const seenNativeRatchet = new Set();
+
+  for (const rel of nativePrimitivePaths) {
+    const full = path.join(nativeSrcDir, rel);
+    if (!fs.existsSync(full)) continue;
+    const files = fs.statSync(full).isDirectory() ? walk(full) : [full];
+    for (const f of files) {
+      if (!f.endsWith('.rs') || f.endsWith('_tests.rs') || path.basename(f) === 'tests.rs' || f.replaceAll('\\', '/').includes('/tests/')) {
+        continue;
+      }
+      const sourceRel = path.relative(nativeSrcDir, f).replaceAll('\\', '/');
+      const raw = fs.readFileSync(f, 'utf8');
+      const testIdx = raw.indexOf('#[cfg(test)]');
+      const nonTest = testIdx === -1 ? raw : raw.slice(0, testIdx);
+      const allowed = nativePrimitiveDomainRatchet.get(sourceRel) ?? new Set();
+      for (const match of nonTest.matchAll(nativeDomainRe)) {
+        const domain = match[1];
+        if (allowed.has(domain)) {
+          seenNativeRatchet.add(`${sourceRel} -> ${domain}`);
+        } else {
+          failures.push(
+            `crates/tano-native/src/${sourceRel}: trusted primitive must not import business domain crate::${domain}`,
+          );
+        }
+      }
+    }
+  }
+  for (const [sourceRel, domains] of nativePrimitiveDomainRatchet) {
+    for (const domain of domains) {
+      if (!seenNativeRatchet.has(`${sourceRel} -> ${domain}`)) {
+        failures.push(
+          `scripts/check/check-boundaries.mjs: stale nativePrimitiveDomainRatchet entry (${sourceRel} -> ${domain}); remove it`,
+        );
+      }
+    }
+  }
+}
+
 if (failures.length) throw new Error([...new Set(failures)].join('\n'));
 const pairs = [...l2Edges].flatMap(([file, targets]) => [...targets].map(target => `${file.split('/')[0]} -> ${target}`));
 console.log(`L2 domain ratchet: ${l2Edges.size} files, ${pairs.length} edges, ${new Set(pairs).size} directed domain pairs.`);
-console.log('Public, DAG, zero-dependency kernel, explicit-exports, phantom-dependency, store-acyclic, shell-isolation, plugin-sandbox-unification, l1-layer-isolation, l2-domain-isolation, and protocol-barrel boundaries verified.');
+console.log(`ADR 0006 T1 trusted host: ${substrate.t1.hits.length} business-term hits (${substrate.t1.fileCount} files / ${substrate.t1.totalLoc} LOC).`);
+console.log('Public, DAG, zero-dependency kernel, explicit-exports, phantom-dependency, store-acyclic, shell-isolation, plugin-sandbox-unification, l1-layer-isolation, l2-domain-isolation, trusted-host-t1, replaceable-shell-s1, native-primitive-isolation, and protocol-barrel boundaries verified.');

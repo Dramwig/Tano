@@ -7,7 +7,7 @@ import {
   createFactoryModuleLoader,
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
-} from '@tano.page/workbench/kernel-host/factory/modules';
+} from '@tano.page/workbench/distro';
 import { configureWorkbench, useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import type { AssistantProposal } from '@tano.page/protocol';
 import { extractAttachment, publishProposal } from './ports/document-ports';
@@ -15,7 +15,7 @@ import { tableFileId } from '../context/data-tables';
 import {
   createWorkbenchContributionRegistry,
   type FactoryContributionContext,
-} from '@tano.page/workbench/shell/contributions';
+} from '@tano.page/workbench/distro';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { createSeedModelClient, provideModels } from '@tano.page/workbench/seed/models';
@@ -76,8 +76,8 @@ describe('assistantContribution lifecycle', () => {
     expect(registry.get('regions', 'assistant-panel')).toBeDefined();
     expect(registry.get('regions', 'assistant-window')).toBeDefined();
     expect(registry.get('regions', 'agent-panel')).toBeDefined();
-    expect(registry.get('tabViews', 'view:assistant')).toBeDefined();
-    expect(registry.get('sidebarItems', 'assistant')).toBeDefined();
+    expect(registry.get('views', 'view:assistant')).toBeDefined();
+    expect(registry.get('navigation', 'assistant')).toBeDefined();
 
     const snapshot = await store.assistantSnapshot(scope, fileId);
     expect(snapshot.path).toBe('note.md');

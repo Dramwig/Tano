@@ -6,22 +6,23 @@ import {
   type FileEntry,
   type WorkspaceAdapter,
 } from '@tano.page/protocol';
-import { native } from '@tano.page/workbench/platform/platform';
-import type { AttachmentService } from '@tano.page/workbench/shell/contracts/attachments';
+import { native } from '@tano.page/workbench/platform';
+import type { AttachmentService } from '@tano.page/workbench/protocol-registry';
 import { topLevelEntries } from '@tano.page/workspace/files/file-selection';
 import { recordHelpCompleted } from '@tano.page/workbench/help/help-checklist';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import { mobile } from '@tano.page/workbench/platform/platform';
+import { t } from '@tano.page/workbench/i18n';
+import { mobile } from '@tano.page/workbench/platform';
 import { nativeMonitorFromPoint as monitorFromPoint } from '@tano.page/workbench/platform/native-bridge';
 import type { WorkbenchExtensions } from '@tano.page/workbench/runtime';
 import type { DocumentTab, useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { documentTabLabel } from '@tano.page/workbench/tabs/tab-label';
+import { documentTabLabel } from '@tano.page/workbench/shell-workbench';
 import type { WindowContext } from '@tano.page/workbench/windows/context';
-import type { useAuxiliaryWindows } from '@tano.page/workbench/windows/manager';
-import { detachedWindowPosition, type DetachedDropPoint } from '@tano.page/workbench/windows/position';
-import type { SourceEditor } from '@tano.page/workbench/shell/workbench-async-components';
+import type { useAuxiliaryWindows } from '@tano.page/workbench/shell-workbench';
+import { detachedWindowPosition, type DetachedDropPoint } from '@tano.page/workbench/shell-workbench';
+import type SourceEditor from '@tano.page/editor/source-editor';
 import { useWorkspaceSearch } from '@tano.page/workspace/workspace/workspace-search';
 import { workspaceArchive, workspaceArchiveName } from '@tano.page/workspace/workspace/workspace-export';
+import { PERSONAL_SPACE_ID, getActiveUnifiedSpace } from '@tano.page/workspace/workspace/mounts';
 
 export interface WorkbenchModalsDeps {
   store: ReturnType<typeof useWorkspaceStore>;
@@ -143,7 +144,7 @@ export function useWorkbenchModals(deps: WorkbenchModalsDeps) {
   // Workspace search
   const { hits: searchHits, busy: searching, error: searchError } = useWorkspaceSearch({
     query: input,
-    enabled: () => modal.value === 'search',
+    enabled: () => modal.value === 'search' || modal.value === 'newTab',
     workspace,
     search: (query, signal) => store.search(query, signal),
   });
@@ -200,7 +201,7 @@ export function useWorkbenchModals(deps: WorkbenchModalsDeps) {
     return modal.value ? titles[modal.value] : '';
   });
 
-  function showModal(kind: Exclude<typeof modal.value, ''>, target?: FileEntry) {
+  function showModal(kind: Exclude<typeof modal.value, ''>, target?: FileEntry, initialQuery?: string) {
     if (store.busy || (workspace.value?.readOnly && ['delete', 'saveAs'].includes(kind))) return;
     menu.value = false;
     workspaceMenu.value = false;
@@ -226,7 +227,7 @@ export function useWorkbenchModals(deps: WorkbenchModalsDeps) {
     input.value =
       kind === 'saveAs'
         ? (active.value?.path.replace(/\.(md|markdown)$/i, '-副本.md') ?? '')
-        : '';
+        : (initialQuery ?? '');
     modal.value = kind;
     void nextTick(() => {
       inputEl.value?.focus();
@@ -450,7 +451,18 @@ export function useWorkbenchModals(deps: WorkbenchModalsDeps) {
     if (workspaceExporting.value || workspaceDeleting.value) return;
     workspaceExporting.value = true;
     workspaceExportError.value = '';
+    const isSingleMountExport =
+      workspace.value?.id === PERSONAL_SPACE_ID && workspaceId !== PERSONAL_SPACE_ID;
     const assertCurrent = () => {
+      if (isSingleMountExport) {
+        if (
+          workspace.value?.id !== PERSONAL_SPACE_ID ||
+          !getActiveUnifiedSpace()?.getMount(workspaceId)
+        ) {
+          throw new Error(t('目录已移除，请重新导出'));
+        }
+        return;
+      }
       if (workspace.value?.id !== workspaceId) throw new Error(t('工作区已切换，请重新导出'));
     };
     try {
@@ -461,14 +473,29 @@ export function useWorkbenchModals(deps: WorkbenchModalsDeps) {
       assertCurrent();
       await store.refresh();
       assertCurrent();
-      const current = workspace.value!;
-      const blob = await workspaceArchive(
-        current,
-        workspaceAdapter,
-        attachments?.readAttachment,
-        assertCurrent,
-      );
-      const filename = workspaceArchiveName(current.name);
+      let blob: Blob;
+      let filename: string;
+      if (isSingleMountExport) {
+        const unified = getActiveUnifiedSpace()!;
+        const mount = unified.getMount(workspaceId)!;
+        const mountAdapter = unified.createMountArchiveAdapter(workspaceId)!;
+        blob = await workspaceArchive(
+          mount.workspace,
+          mountAdapter,
+          attachments?.readAttachment,
+          assertCurrent,
+        );
+        filename = workspaceArchiveName(mount.name);
+      } else {
+        const current = workspace.value!;
+        blob = await workspaceArchive(
+          current,
+          workspaceAdapter,
+          attachments?.readAttachment,
+          assertCurrent,
+        );
+        filename = workspaceArchiveName(current.name);
+      }
       if (native) {
         const { saveDocumentExport } = await import('../documents/io/native-document-export');
         await saveDocumentExport(blob, filename, 'zip');

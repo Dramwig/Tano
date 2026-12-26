@@ -638,3 +638,48 @@ it('respects visible disabled-style delimiters when spacing and refreshes after 
   expect(value.value).toBe(source);
   expect(errors).toEqual([]);
 });
+
+it('opens a lightweight read-only prose context menu with copy actions and page unlock', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  const { readonly, canUnlockPage, unlockPageCalls, value, errors } = await mount('只读段落内容\n');
+  readonly.value = true;
+  canUnlockPage.value = true;
+  await nextTick();
+
+  const paragraph = root.querySelector<HTMLElement>('.ProseMirror p')!;
+  const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 60 });
+  paragraph.dispatchEvent(event);
+  await nextTick();
+  expect(event.defaultPrevented).toBe(true);
+
+  const menuEl = document.querySelector<HTMLElement>('.block-context-menu')!;
+  expect(menuEl).not.toBeNull();
+  const labels = [...menuEl.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].map((b) =>
+    b.textContent?.replace(/Ctrl \+ C|⌘ \+ C/, '').trim(),
+  );
+  expect(labels).toEqual(['复制 Markdown', '复制富文本（Word / WPS）', '复制纯文本', '解除页面锁定']);
+
+  // Self-guard: right-click inside open block menu stops propagation and prevents default.
+  const bodySpy = vi.fn();
+  document.body.addEventListener('contextmenu', bodySpy);
+  const inner = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+  menuEl.dispatchEvent(inner);
+  document.body.removeEventListener('contextmenu', bodySpy);
+  expect(inner.defaultPrevented).toBe(true);
+  expect(bodySpy).not.toHaveBeenCalled();
+
+  // Copy plain text without modifying the document.
+  [...menuEl.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((b) => b.textContent?.includes('复制纯文本'))!.click();
+  await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('只读段落内容'));
+  expect(value.value).toBe('只读段落内容\n');
+
+  // Re-open and trigger unlock page.
+  paragraph.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 60 }));
+  await nextTick();
+  [...document.querySelectorAll<HTMLButtonElement>('.block-context-menu [role="menuitem"]')].find((b) => b.textContent?.includes('解除页面锁定'))!.click();
+  await nextTick();
+  expect(unlockPageCalls()).toBe(1);
+  expect(document.querySelector('.block-context-menu')).toBeNull();
+  expect(errors).toEqual([]);
+});

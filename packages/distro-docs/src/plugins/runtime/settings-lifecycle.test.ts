@@ -6,7 +6,7 @@ import { nextTick } from 'vue';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import { WorkspacePluginHost, type InstalledObjectPlugin } from '@tano.page/workbench/plugins/workspace-plugins';
 import { PluginExecutionHost } from '@tano.page/workbench/plugins/host';
 import { createWorkspacePluginsState } from './workspace-plugins-state';

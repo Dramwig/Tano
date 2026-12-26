@@ -21,7 +21,7 @@ import {
   type WorkspaceSettings,
   type WorkspaceSettingsPatch,
 } from '../workspace/workspace-settings';
-
+import { PERSONAL_SPACE_ID } from '../workspace/mounts/unified-space-adapter';
 export interface WorkspacePolicyDeps {
   adapter: WorkspaceAdapter;
   workspace: Ref<Workspace | null>;
@@ -41,7 +41,7 @@ export function createWorkspacePolicy(deps: WorkspacePolicyDeps) {
       (workspace.value.canManageSettings ?? adapter.mode !== 'web'),
   );
 
-  // Workspace settings (.tano/settings.json)
+  // Workspace settings (.tano/settings.tano.json)
   const workspaceSettings = ref({ ...defaultWorkspaceSettings });
   const pendingWorkspaceIcon = ref<{ workspaceId: string; value: string }>();
   const visibleWorkspaceSettings = computed(() => {
@@ -61,6 +61,7 @@ export function createWorkspacePolicy(deps: WorkspacePolicyDeps) {
     workspace,
     (current) => {
       workspaceDefaultName = current?.name ?? '';
+      if (current?.id === PERSONAL_SPACE_ID) return;
       if (current?.id === workspaceSettingsScope && workspaceSettings.value.name)
         current.name = workspaceSettings.value.name;
     },
@@ -90,6 +91,10 @@ export function createWorkspacePolicy(deps: WorkspacePolicyDeps) {
     workspaceSettingsBase = loaded.snapshot;
     workspaceSettings.value = loaded.settings;
     workspaceSettingsError.value = '';
+    if (current.id === PERSONAL_SPACE_ID) {
+      workspaceSettings.value = { ...loaded.settings, name: '', icon: '' };
+      return;
+    }
     current.name = loaded.settings.name || workspaceDefaultName;
     workspaceNames.set(current.id, current.name);
     recent.value = recent.value.map((item) => ({
@@ -112,6 +117,7 @@ export function createWorkspacePolicy(deps: WorkspacePolicyDeps) {
 
   async function updateWorkspaceSettings(workspaceId: string, patch: WorkspaceSettingsPatch) {
     if (workspaceSettingsSaving.value || workspaceSettingsError.value) return;
+    if (workspaceId === PERSONAL_SPACE_ID && (patch.key === 'name' || patch.key === 'icon')) return;
     workspaceSettingsSaving.value = true;
     // Preview before joining the filesystem queue; keep the persisted base intact
     // so refreshes and failed writes can still reconcile against the actual file.
@@ -179,7 +185,7 @@ export function createWorkspacePolicy(deps: WorkspacePolicyDeps) {
     }).catch(report);
   }
 
-  // Capabilities / workspace rules (.tano/rules.json)
+  // Capabilities / workspace rules (.tano/capabilities.json)
   const capabilities = ref(structuredClone(defaultCapabilities));
   const capabilityError = ref('');
   const capabilitySaving = ref(false);

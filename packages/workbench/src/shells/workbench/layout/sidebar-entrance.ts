@@ -1,4 +1,4 @@
-import { staggerIn } from '@tano.page/editor/motion';
+import { staggerIn } from '../../../primitives/motion';
 
 /* Sidebar view entrance — every sidebar view builds itself up the way the mail
  * sidebar does: when the user switches views, the first visible rows rise in
@@ -12,6 +12,7 @@ export const SIDEBAR_ENTRANCE_ITEMS = [
   // 文件
   '.workspace-root-header',
   '.tree-row[data-entry-id]',
+  '.tree-row[data-tree-motion-id]',
   '.tree-empty',
   // 事件与任务 / 计划
   '.sidebar-calendar-heading',

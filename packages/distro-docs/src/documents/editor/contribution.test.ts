@@ -7,12 +7,12 @@ import {
   createFactoryModuleLoader,
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
-} from '@tano.page/workbench/kernel-host/factory/modules';
+} from '@tano.page/workbench/distro';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
 import {
   createWorkbenchContributionRegistry,
   type FactoryContributionContext,
-} from '@tano.page/workbench/shell/contributions';
+} from '@tano.page/workbench/distro';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { markdownEditorContribution } from './contribution';

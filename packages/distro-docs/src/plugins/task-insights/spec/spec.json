@@ -1,0 +1,43 @@
+{
+  "specVersion": 1,
+  "moduleId": "task-insights",
+  "moduleVersion": "1.0.0",
+  "goal": "Compute read-only completion metrics, overdue breakdowns, and trend charts over workspace task objects.",
+  "capabilitiesRequired": [
+    "objects.read",
+    "ui"
+  ],
+  "capabilitiesProvided": [
+    "views.insights"
+  ],
+  "dataContracts": [
+    {
+      "id": "task-objects-readonly",
+      "version": 1,
+      "storageTier": "tano-objects",
+      "paths": [
+        ".tano/objects/*.tano.json"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string" },
+          "properties": { "type": "object" }
+        },
+        "required": ["type"]
+      },
+      "compatibility": "additive"
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "task-insights-renders-summary",
+      "title": "Render read-only task metrics from isolated fixture objects",
+      "targetRoot": "module:task-insights",
+      "sideEffects": "isolated-only",
+      "steps": [
+        { "kind": "autp-assert", "target": "module:task-insights/summary", "expect": { "visible": true } }
+      ]
+    }
+  ]
+}

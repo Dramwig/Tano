@@ -14,10 +14,10 @@ import {
   createFactoryModuleLoader,
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
-} from '@tano.page/workbench/kernel-host/factory/modules';
+} from '@tano.page/workbench/distro';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
-import { createWorkbenchContributionRegistry, type FactoryContributionContext } from '@tano.page/workbench/shell/contributions';
-import { useTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
+import { createWorkbenchContributionRegistry, type FactoryContributionContext } from '@tano.page/workbench/distro';
+import { useTrustedAssistantTools } from '@tano.page/workbench/protocol-registry';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { dataTablesContribution } from './contribution';

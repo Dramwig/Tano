@@ -8,8 +8,13 @@ import {
   selectionWrappingOptions,
   type CopyFormat,
   type EditorPreferences,
-} from '@tano.page/editor/runtime';
+} from '@tano.page/protocol/editor-runtime';
 import { toolbarPreferenceKey, type ToolbarMode } from '../../../shells/workbench/layout/toolbar-preference';
+import {
+  defaultWorkspaceSettings,
+  type WorkspaceSettings,
+  type WorkspaceSettingsPatch,
+} from '../../../shell/contracts/workspace-settings';
 import type { SettingsSectionDefinition, TrustedSettingDefinition } from '../types';
 
 export interface EditorSettingsBindings {
@@ -34,6 +39,10 @@ export interface EditorSettingsBindings {
   getEditorPreferences(): EditorPreferences;
   setEditorPreferences(value: EditorPreferences): void;
   updateEditorPreferences(patch: Partial<EditorPreferences>): void;
+  isUnifiedSpace?(): boolean;
+  getWorkspaceId?(): string | undefined;
+  getWorkspaceSettings?(): WorkspaceSettings | undefined;
+  patchWorkspaceSetting?(workspaceId: string, patch: WorkspaceSettingsPatch): void;
 }
 
 export function createEditorSections(): SettingsSectionDefinition[] {
@@ -403,6 +412,38 @@ export function createEditorSettings(
       backing: {
         get: () => bindings.getShowPageTitle(),
         set: (value) => bindings.setShowPageTitle(Boolean(value)),
+      },
+    },
+    {
+      key: 'space.pageTitleSource',
+      type: 'select',
+      scope: 'user',
+      section: 'editor.elements',
+      order: 15,
+      label: '页面标题来源',
+      description: '适用于所有文档页面。仅“YAML title 优先”在字段为空或无效时使用文件名。',
+      keywords: 'title source filename YAML 页面标题来源 文件名',
+      default: 'frontmatter-first',
+      options: [
+        { value: 'filename', label: '文件名' },
+        { value: 'frontmatter', label: 'YAML title' },
+        { value: 'frontmatter-first', label: 'YAML title 优先' },
+      ],
+      isVisible: () => Boolean(bindings.isUnifiedSpace?.()),
+      backing: {
+        get: () => bindings.getWorkspaceSettings?.()?.pageTitleSource ?? 'frontmatter-first',
+        set: (value) => {
+          const id = bindings.getWorkspaceId?.();
+          if (!id) return;
+          const previous =
+            bindings.getWorkspaceSettings?.()?.pageTitleSource ??
+            defaultWorkspaceSettings.pageTitleSource;
+          bindings.patchWorkspaceSetting?.(id, {
+            key: 'pageTitleSource',
+            value: value as WorkspaceSettings['pageTitleSource'],
+            previous,
+          });
+        },
       },
     },
     {

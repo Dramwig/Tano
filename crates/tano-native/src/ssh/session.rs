@@ -307,6 +307,7 @@ mod tests {
 
     fn local(root: &std::path::Path, id: &str) -> ActiveSession {
         ActiveSession::Local(crate::Session {
+            mode: crate::SessionMode::Managed,
             root: root.to_owned(),
             id: id.to_owned(),
             root_key: storage::native_key(root),

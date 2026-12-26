@@ -2,8 +2,8 @@ import { getActivePinia } from 'pinia';
 import { computed, onScopeDispose, provide, ref, watch, type Ref } from 'vue';
 import { isMarkdown, isWorkspaceInternalPath, type WorkspaceAdapter } from '@tano.page/protocol';
 import { version as appVersion } from '../../package.json';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import { mobile } from '@tano.page/workbench/platform/platform';
+import { t } from '@tano.page/workbench/i18n';
+import { mobile } from '@tano.page/workbench/platform';
 import type { WorkbenchExtensions } from '@tano.page/workbench/runtime';
 import { isFeatureEnabled } from '@tano.page/workbench/features';
 import {
@@ -21,14 +21,14 @@ import {
 import { readSettingsPage } from '@tano.page/workbench/settings/settings-preference';
 import { SETTINGS_TAB_ID } from '@tano.page/workbench/settings/settings-tab';
 import type { SettingsPageId } from '@tano.page/workbench/settings/settings-window';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions';
-import type { WorkbenchUpdatesService } from '@tano.page/workbench/shell/contributions/types';
-import type { WorkbenchSettingsStorePort } from '@tano.page/workbench/shell/contracts/workbench-store';
-import type { useAuxiliaryWindows } from '@tano.page/workbench/windows/manager';
-import { native } from '@tano.page/workbench/platform/platform';
+import { useWorkbenchContributions } from '@tano.page/workbench/distro';
+import type { WorkbenchUpdatesService } from '@tano.page/workbench/protocol-registry';
+import type { WorkbenchSettingsStorePort } from '@tano.page/workbench/protocol-registry';
+import type { useAuxiliaryWindows } from '@tano.page/workbench/shell-workbench';
+import { native } from '@tano.page/workbench/platform';
 import type { useWorkbenchModals } from './use-workbench-modals';
 import type { useWorkbenchOutline } from './use-workbench-outline';
-import type { useWorkbenchPreferences } from '@tano.page/workbench/composables/use-workbench-preferences';
+import type { useWorkbenchPreferences } from '@tano.page/workbench/shell-workbench';
 
 export interface WorkbenchSettingsDeps {
   store: WorkbenchSettingsStorePort;

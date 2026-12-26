@@ -7,10 +7,10 @@ import { claimNativeActivation, isNativeRuntime } from '@tano.page/workbench/pla
 import { defineAsyncComponent, defineComponent, h, type Component } from 'vue';
 import { withPlanCompleted } from '@tano.page/protocol';
 import { CalendarDays } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { usePlanSyncStore } from '../sync/store';
 import { planRequirements } from '../sync/adapters/consumer';
-import type { FactoryContributionDefinition, PaneContentContext } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryContributionDefinition, PaneContentContext } from '@tano.page/workbench/protocol-registry';
 import { CALENDAR_TAB_ID, calendarPeriodTitle, shiftCalendarDate } from '../calendar';
 import { LocalReminderScheduler } from '../local-reminders';
 import { expandRecurringPlans } from '../recurrence';
@@ -67,11 +67,18 @@ export const plansContribution: FactoryContributionDefinition = {
     const plans = () => { check(); return usePlanStore(pinia); };
     const planSync = () => { check(); return usePlanSyncStore(pinia); };
     const planSettings = createPlanSettingsContributions();
+    const planAvailable = () => store.workspaceSettings.showPlan;
     return {
       ...planSettings,
       views: [{
         id: CALENDAR_TAB_ID, component: CalendarPane, auxiliaryTopbar: true, home: true,
         topbar: { hideBreadcrumb: true },
+        async refresh() {
+          await Promise.all([
+            planSync().refresh(),
+            store.refreshWorkspaceIndex?.({ objects: true }),
+          ]);
+        },
       }],
       viewStatusItems: [
         { id: 'calendar-leading', component: CalendarPeriodControls, matches: calendarTab },
@@ -93,7 +100,9 @@ export const plansContribution: FactoryContributionDefinition = {
         id: 'events',
         get label() { return t('计划'); },
         workspaceIcon: CalendarDays,
-        get available() { return store.workspaceSettings.showPlan; },
+        get available() {
+          return planAvailable();
+        },
       }],
       regions: [
         { id: 'plan-archive', component: PlanArchiveDialog },
@@ -146,7 +155,7 @@ export const plansContribution: FactoryContributionDefinition = {
           id: 'workbench.plan',
           category: t('工作区'),
           label: t('打开计划'),
-          available: !isAuxiliaryWindow && store.workspaceSettings.showPlan,
+          available: !isAuxiliaryWindow && planAvailable(),
           run: () => { check(); sidebar.value = true; selectModule('plan'); },
         }),
       }, {
@@ -155,7 +164,7 @@ export const plansContribution: FactoryContributionDefinition = {
           id: 'workbench.calendar',
           category: t('工作区'),
           label: t('打开日历'),
-          available: store.workspaceSettings.showPlan,
+          available: planAvailable(),
           run: () => { check(); return openCalendar(); },
         }),
       }],

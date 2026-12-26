@@ -453,21 +453,96 @@
   opacity: 1;
 }
 .tano-prose .column-resize-handle {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: var(--tano-table-stroke-width, 3px);
-  background: var(--green);
-  pointer-events: none;
-  z-index: 2;
+  display: none;
 }
 .tano-prose.resize-cursor,
 .tano-prose.resize-cursor * {
   cursor: col-resize !important;
 }
 .tano-table-controls { position: absolute; inset: 0; pointer-events: none; }
-.tano-table-insert-controls[hidden], .tano-table-insert[hidden], .tano-table-insert-line[hidden] { display: none; }
+/* Match sidebar & split-pane resize handles: one continuous tonal rail with a
+   centered grab pill that strengthens while dragging, without per-row breaks. */
+.tano-table-col-resize {
+  --resize-rail: color-mix(in srgb, var(--text) 20%, transparent);
+  --resize-rail-active: color-mix(in srgb, var(--text) 34%, transparent);
+  --resize-pill: color-mix(in srgb, var(--text) 30%, transparent);
+  --resize-pill-active: color-mix(in srgb, var(--text) 48%, transparent);
+  --resize-pill-ring: color-mix(in srgb, var(--paper) 75%, transparent);
+  position: absolute;
+  z-index: 14;
+  width: 10px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--motion-quick, 140ms) var(--ease-standard, cubic-bezier(0.2, 0, 0, 1)),
+    visibility 0s linear var(--motion-quick, 140ms);
+}
+.tano-table-col-resize.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--motion-quick, 140ms) var(--ease-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+.tano-table-col-resize::before {
+  content: '';
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  left: 50%;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--resize-rail);
+  transform: translateX(-50%) scaleY(0.96);
+  transition:
+    transform var(--motion-base, 220ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color var(--motion-quick, 140ms) var(--ease-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+.tano-table-col-resize.is-last::before {
+  top: 6px;
+  bottom: 6px;
+}
+.tano-table-col-resize::after {
+  content: '';
+  position: absolute;
+  top: var(--tano-col-resize-pill-y, 50%);
+  left: 50%;
+  width: 3px;
+  height: 24px;
+  max-height: calc(100% - 12px);
+  border-radius: 999px;
+  background: var(--resize-pill);
+  box-shadow: 0 0 0 1px var(--resize-pill-ring);
+  transform: translate(-50%, -50%) scaleY(0.6);
+  transition:
+    transform var(--motion-base, 220ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1)),
+    width var(--motion-quick, 140ms) var(--ease-standard, cubic-bezier(0.2, 0, 0, 1)),
+    height var(--motion-base, 220ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color var(--motion-quick, 140ms) var(--ease-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+.tano-table-col-resize.is-visible::before {
+  transform: translateX(-50%) scaleY(1);
+}
+.tano-table-col-resize.is-visible::after {
+  transform: translate(-50%, -50%) scaleY(1);
+}
+.tano-table-col-resize.is-dragging::before {
+  background: var(--resize-rail-active);
+}
+.tano-table-col-resize.is-dragging::after {
+  width: 4px;
+  height: 32px;
+  max-height: calc(100% - 10px);
+  background: var(--resize-pill-active);
+}
+@media (forced-colors: active) {
+  .tano-table-col-resize::before,
+  .tano-table-col-resize::after {
+    background: Highlight;
+    box-shadow: none;
+  }
+}
+.tano-table-insert-controls[hidden], .tano-table-insert[hidden] { display: none; }
 .tano-table-insert {
   position: absolute;
   z-index: 16;
@@ -484,7 +559,7 @@
   pointer-events: auto;
 }
 .tano-table-insert > span {
-  display: none;
+  display: flex;
   position: absolute;
   width: 20px;
   height: 20px;
@@ -494,8 +569,16 @@
   background: var(--green-fill);
   color: var(--on-accent, white);
   pointer-events: none;
+  opacity: 0;
+  transform: scale(0.75);
+  transition:
+    opacity var(--motion-quick, 140ms) var(--ease-standard, cubic-bezier(0.2, 0, 0, 1)),
+    transform var(--motion-base, 220ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1));
 }
-.tano-table-insert:is(:hover, :focus-visible) > span { display: flex; }
+.tano-table-insert:is(:hover, :focus-visible) > span {
+  opacity: 1;
+  transform: scale(1);
+}
 .tano-table-insert:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
 /* Split the shared corner hit area without moving the visible control. */
 .tano-table-insert.is-corner { pointer-events: none; }
@@ -503,7 +586,24 @@
 .tano-table-insert-hit { position: absolute; inset: 0; pointer-events: auto; }
 .tano-table-insert.is-column > .tano-table-insert-hit { clip-path: polygon(0 0, 100% 0, 100% 100%); }
 .tano-table-insert.is-row > .tano-table-insert-hit { clip-path: polygon(0 0, 0 100%, 100% 100%); }
-.tano-table-insert-line { position: absolute; z-index: 12; background: var(--green); pointer-events: none; }
+.tano-table-insert-line {
+  position: absolute;
+  z-index: 12;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--green) 42%, transparent);
+  pointer-events: none;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--motion-quick, 140ms) var(--ease-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+.tano-table-insert-line[hidden] {
+  display: block;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--motion-quick, 140ms) var(--ease-standard, cubic-bezier(0.2, 0, 0, 1)),
+    visibility 0s linear var(--motion-quick, 140ms);
+}
 .tano-table-grip {
   position: absolute;
   z-index: 15;
@@ -517,8 +617,20 @@
   cursor: grab;
   display: grid;
   place-items: center;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--motion-quick, 140ms) var(--ease-standard, cubic-bezier(0.2, 0, 0, 1));
 }
-.tano-table-grip[hidden], .tano-table-line-outline[hidden], .tano-table-line-drop[hidden] { display: none; }
+.tano-table-grip[hidden] {
+  display: grid;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--motion-quick, 140ms) var(--ease-standard, cubic-bezier(0.2, 0, 0, 1)),
+    visibility 0s linear var(--motion-quick, 140ms);
+}
+.tano-table-line-outline[hidden], .tano-table-line-drop[hidden] { display: none; }
 .tano-table-grip::before {
   content: '';
   position: absolute;
@@ -529,31 +641,55 @@
   background: currentColor;
   opacity: 0.4;
   border-radius: 3px;
+  transform: scaleX(1);
+  transition:
+    opacity var(--motion-quick, 140ms) var(--ease-standard, cubic-bezier(0.2, 0, 0, 1)),
+    transform var(--motion-base, 220ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.tano-table-grip[hidden]::before {
+  transform: scaleX(0.6);
 }
 .tano-table-grip.is-row::before {
   top: calc(50% - 11px);
   left: calc(50% - 1.5px);
   width: 3px;
   height: 22px;
+  transform: scaleY(1);
+}
+.tano-table-grip.is-row[hidden]::before {
+  transform: scaleY(0.6);
 }
 .tano-table-grip > span {
-  display: none;
+  display: flex;
   width: 24px;
   height: 16px;
   border-radius: 4px;
   background: var(--surface);
   align-items: center;
   justify-content: center;
+  opacity: 0;
+  transform: scale(0.85);
+  pointer-events: none;
+  transition:
+    opacity var(--motion-quick, 140ms) var(--ease-standard, cubic-bezier(0.2, 0, 0, 1)),
+    transform var(--motion-base, 220ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1));
 }
 .tano-table-grip.is-row > span { width: 16px; height: 24px; }
 .tano-table-grip:is(:hover, :focus-visible, .is-selected)::before,
-.tano-table-controls.is-dragging .tano-table-grip::before { display: none; }
+.tano-table-controls.is-dragging .tano-table-grip::before { opacity: 0; }
 .tano-table-grip:is(:hover, :focus-visible, .is-selected) > span,
-.tano-table-controls.is-dragging .tano-table-grip > span { display: flex; }
+.tano-table-controls.is-dragging .tano-table-grip > span {
+  opacity: 1;
+  transform: scale(1);
+}
 .tano-table-grip.is-selected > span { background: var(--surface); color: var(--text); }
 .tano-table-grip:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 1px; border-radius: 4px; }
 .tano-table-controls.is-dragging .tano-table-grip { cursor: grabbing; }
-.tano-table-controls.is-dragging .tano-table-grip:not(.is-selected) { visibility: hidden; }
+.tano-table-controls.is-dragging .tano-table-grip:not(.is-selected) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
 .tano-table-dragging .selectedCell { opacity: 0.3; }
 .tano-prose.tano-table-drag-preview {
   position: fixed;
@@ -580,7 +716,7 @@
   border-radius: 4px;
   pointer-events: none;
 }
-.tano-table-line-drop { position: absolute; z-index: 42; background: var(--green); pointer-events: none; }
+.tano-table-line-drop { position: absolute; z-index: 42; border-radius: 999px; background: color-mix(in srgb, var(--green) 72%, transparent); pointer-events: none; }
 .tano-editor-panel.tano-table-menu,
 .tano-editor-panel.tano-table-color-menu {
   position: fixed;
@@ -686,13 +822,13 @@
 }
 .tano-prose pre.tano-live-source-block[data-source-kind='code_block'] {
   margin: 1em 0;
-  padding: 0 22px;
+  padding: 0;
   border: 0;
   border-radius: 8px;
   background: var(--surface);
   font: 0.85em/1.7 var(--font-mono);
   white-space: pre;
-  overflow: auto;
+  overflow: visible;
   overflow-wrap: normal;
 }
 .tano-prose > pre.tano-live-source-block {
@@ -701,12 +837,23 @@
 }
 .tano-prose > pre.tano-live-source-block[data-source-kind='code_block'] {
   margin-inline: var(--tano-block-frame-inset);
-  padding-inline: calc(22px - var(--tano-block-frame-inset));
+  padding-inline: 0;
 }
 .tano-prose pre.tano-live-source-block[data-source-kind='code_block'] code {
-  /* The fence rows reuse the rendered block's vertical padding. */
+  /* The fence rows reuse the rendered block's vertical padding; keep
+     horizontal scrolling on <code> so the floating preview below <pre> is not clipped. */
   display: block;
+  box-sizing: border-box;
+  padding-inline: var(--tano-code-padding-left, 22px) var(--tano-code-padding-right, 22px);
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: inherit;
   line-height: var(--tano-code-fence-line-height, 19px);
+}
+.tano-prose > pre.tano-live-source-block[data-source-kind='code_block'] code {
+  padding-inline:
+    var(--tano-code-padding-left, calc(22px - var(--tano-block-frame-inset)))
+    var(--tano-code-padding-right, calc(22px - var(--tano-block-frame-inset)));
 }
 .tano-prose pre.tano-live-source-block[data-source-kind='code_block'] .tano-live-code-body {
   /* The editable body is wrapped in a decoration span. Chromium rounds its
@@ -780,7 +927,8 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.tano-prose pre.tano-live-source-block[data-source-kind='math_block'] {
+.tano-prose pre.tano-live-source-block[data-source-kind='math_block'],
+.tano-prose pre.tano-live-source-block[data-source-kind='code_block'] {
   position: relative;
 }
 .tano-prose .tano-live-math-preview,
@@ -789,6 +937,7 @@
   top: calc(100% + 6px);
   left: 0;
   z-index: 30;
+  box-sizing: border-box;
   display: block;
   width: max-content;
   max-width: min(640px, calc(100vw - 32px));
@@ -805,18 +954,17 @@
   pointer-events: none;
   user-select: none;
 }
-.tano-prose pre.tano-live-source-block .tano-live-math-preview {
+.tano-prose pre.tano-live-source-block .tano-live-math-preview,
+.tano-prose pre.tano-live-source-block .tano-live-mermaid-preview {
   left: 50%;
   transform: translateX(-50%);
+  max-width: min(640px, 100%);
 }
 .tano-prose .tano-live-math-preview[hidden],
 .tano-prose .tano-live-mermaid-preview[hidden] {
   display: none;
 }
 .tano-prose .tano-live-mermaid-preview {
-  /* Code source scrolls horizontally; fixed positioning escapes its clipping. */
-  position: fixed;
-  max-width: min(640px, var(--tano-panel-available-width, calc(100vw - 32px)));
   white-space: normal;
 }
 .tano-prose .tano-live-mermaid-preview svg {
@@ -1230,4 +1378,12 @@ div.tano-feature-source {
 }
 @media (prefers-reduced-motion: reduce) {
   .tano-prose .tano-plugin-code-spinner { animation: none; }
+  .tano-table-col-resize,
+  .tano-table-col-resize::before,
+  .tano-table-col-resize::after,
+  .tano-table-grip,
+  .tano-table-grip::before,
+  .tano-table-grip > span,
+  .tano-table-insert > span,
+  .tano-table-insert-line { transition: none; }
 }

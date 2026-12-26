@@ -15,7 +15,7 @@ import {
   DISTRO_MANIFEST_VERSION,
   resolveDistroModules,
   type DistroManifest,
-} from '@tano.page/workbench/kernel-host/factory/distro-manifest-schema';
+} from '@tano.page/workbench/distro';
 import {
   tanoFactoryModuleLoaders,
   tanoWorkbenchDistroManifest,
@@ -24,20 +24,20 @@ import {
   createFactoryModuleLoader,
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
-} from '@tano.page/workbench/kernel-host/factory/modules';
-import { PluginPackageCache } from '@tano.page/workbench/plugins/catalog/packages';
+} from '@tano.page/workbench/distro';
+import { PluginPackageCache } from '@tano.page/workbench/plugins/packages';
 import { PluginExecutionHost } from '@tano.page/workbench/plugins/host';
 import type { LegacyMockPluginSandboxFactory } from '@tano.page/workbench/plugins/kernel/plugin-sandbox-executor';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
 import {
   createWorkbenchContributionRegistry,
   type FactoryContributionContext,
-} from '@tano.page/workbench/shell/contributions';
-import { useTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
+} from '@tano.page/workbench/distro';
+import { useTrustedAssistantTools } from '@tano.page/workbench/protocol-registry';
 import {
   useWorkspaceSyncArbitrator,
   type SyncBackendCapability,
-} from '@tano.page/workbench/shell/sync-backend';
+} from '@tano.page/workbench/shell-workbench';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import WorkspaceSyncPanel from './components/WorkspaceSyncPanel.vue';
@@ -356,7 +356,7 @@ describe('tano.git factory trusted module', () => {
     // Loaded state
     expect(kernel.inspect().capabilities['git.query']).toBe('tano.git');
     expect(kernel.inspect().capabilities['sync.backend']).toBe('tano.git');
-    expect(registry.get('topbarItems', 'git-status')).toBeDefined();
+    expect(registry.get('status', 'git-status')).toBeDefined();
     expect(registry.get('regions', 'git-modals')).toBeDefined();
     expect(registry.get('uiTreeProviders', 'git')).toBeDefined();
     expect(registry.get('commands', 'workbench.git.sync-now')).toBeDefined();
@@ -381,7 +381,7 @@ describe('tano.git factory trusted module', () => {
     expect(git.panelOpen).toBe(false);
     expect(kernel.inspect().capabilities['git.query']).toBeUndefined();
     expect(kernel.inspect().capabilities['sync.backend']).toBeUndefined();
-    expect(registry.get('topbarItems', 'git-status')).toBeUndefined();
+    expect(registry.get('status', 'git-status')).toBeUndefined();
     expect(registry.get('regions', 'git-modals')).toBeUndefined();
     expect(registry.get('uiTreeProviders', 'git')).toBeUndefined();
     expect(registry.get('commands', 'workbench.git.sync-now')).toBeUndefined();

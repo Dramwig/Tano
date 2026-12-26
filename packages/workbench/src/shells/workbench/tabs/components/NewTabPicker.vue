@@ -2,9 +2,10 @@
 import { useWindowContext } from '../../windows/context';
 const { window, document } = useWindowContext();
 
-import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
+import { vSurfaceMotion } from '../../../../primitives/surface-motion';
 import { t } from '../../../../i18n/i18n';
 import { vEnterStagger } from '../../layout/enter-stagger';
+import { vScrollFade } from '../../layout/scroll-fade';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue';
 import { getActivePinia } from 'pinia';
 import {
@@ -13,6 +14,7 @@ import {
   CornerDownLeft,
   FilePlus2,
   FileText,
+  LoaderCircle,
   Search,
   X,
   Table2,
@@ -23,13 +25,56 @@ import { useWorkbenchStore, type NewTabPickerStorePort } from '../../../../shell
 import { useWorkbenchContributions } from '../../../../shell/contributions/registry';
 import type { WorkbenchCommand } from '../../navigation/command-palette';
 import { tableFileId } from '../../navigation/view-tabs';
+import { vUiNode } from '../../../../ui-tree/vue';
+import { recordHelpCompleted } from '../../../../help/help-checklist';
 
-const props = withDefaults(defineProps<{ dataTables?: boolean }>(), { dataTables: true });
-const emit = defineEmits<{ close: []; 'new-document': []; 'new-table': [] }>();
+type SearchResultEntry = FileEntry & { preview: string };
+type HighlightPart = { text: string; matched: boolean };
+
+const props = withDefaults(
+  defineProps<{
+    dataTables?: boolean;
+    showCreateActions?: boolean;
+    query?: string;
+    searchResults?: SearchResultEntry[];
+    searching?: boolean;
+    searchError?: string;
+    searchHighlightParts?: (text: string) => HighlightPart[];
+    modalId?: 'newTab' | 'search';
+  }>(),
+  {
+    dataTables: true,
+    showCreateActions: true,
+    searchResults: () => [],
+    searching: false,
+    searchError: '',
+    modalId: 'newTab',
+  },
+);
+const emit = defineEmits<{
+  close: [];
+  'new-document': [];
+  'new-table': [];
+  'update:query': [value: string];
+  'opened-search-result': [file: FileEntry];
+}>();
 const store = useWorkbenchStore<NewTabPickerStorePort>();
 const activePinia = getActivePinia();
 const contributions = activePinia ? useWorkbenchContributions(activePinia) : undefined;
-const query = ref('');
+const localQuery = ref(props.query ?? '');
+watch(
+  () => props.query,
+  (value) => {
+    if (value !== undefined && value !== localQuery.value) localQuery.value = value;
+  },
+);
+const query = computed({
+  get: () => (props.query !== undefined ? props.query : localQuery.value),
+  set: (value: string) => {
+    localQuery.value = value;
+    emit('update:query', value);
+  },
+});
 const input = ref<HTMLInputElement>();
 const list = ref<HTMLElement>();
 const selected = ref(0);
@@ -37,6 +82,7 @@ const opening = ref(false);
 const error = ref('');
 const previousFocus = document.activeElement as HTMLElement | null;
 const title = (path: string) => basename(path).replace(/(\.table\.json|\.(md|markdown))$/i, '');
+const dirPath = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
 const openIds = computed(
   () => new Set(store.tabs.map((tab) => (tab.id.startsWith('table:') ? tableFileId(tab.id) : tab.id))),
 );
@@ -57,16 +103,42 @@ const matches = computed(() => {
         a.path.localeCompare(b.path, 'zh-CN'),
     );
 });
+const contentMatches = computed<SearchResultEntry[]>(() => {
+  if (!query.value.trim() || !props.searchResults.length) return [];
+  const instantIds = new Set(matches.value.slice(0, 60).map((file) => file.id));
+  return props.searchResults.filter((hit) => !instantIds.has(hit.id));
+});
+function highlightParts(text: string): HighlightPart[] {
+  if (!text || !query.value.trim()) return [{ text, matched: false }];
+  if (props.searchHighlightParts) return props.searchHighlightParts(text);
+  const terms = query.value
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (!terms.length) return [{ text, matched: false }];
+  const pattern = new RegExp(terms.join('|'), 'giu');
+  const parts: HighlightPart[] = [];
+  let cursor = 0;
+  for (const match of text.matchAll(pattern)) {
+    if (match.index > cursor) parts.push({ text: text.slice(cursor, match.index), matched: false });
+    parts.push({ text: match[0], matched: true });
+    cursor = match.index + match[0].length;
+  }
+  if (cursor < text.length) parts.push({ text: text.slice(cursor), matched: false });
+  return parts.length ? parts : [{ text, matched: false }];
+}
 type Choice = {
   id: string;
   label: string;
   group: string;
   file?: FileEntry;
+  preview?: string;
   icon?: Component;
   run?: () => void | Promise<void>;
 };
 const contributedNewTabActions = computed<Choice[]>(() => {
-  if (!contributions) return [];
+  if (!props.showCreateActions || !contributions) return [];
   const terms = query.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return contributions
     .entries('commands')
@@ -93,29 +165,66 @@ const contributedNewTabActions = computed<Choice[]>(() => {
       },
     }));
 });
+const builtinCreateActions = computed<Choice[]>(() => {
+  if (!props.showCreateActions || store.workspace?.readOnly) return [];
+  const terms = query.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const actions: Array<{ id: string; label: string; keywords: string }> = [
+    { id: 'create', label: t('新建文档'), keywords: 'new document doc markdown' },
+    ...(props.dataTables
+      ? [{ id: 'create-table', label: t('新建数据表'), keywords: 'new table data' }]
+      : []),
+  ];
+  return actions
+    .filter((action) => {
+      if (!terms.length) return true;
+      const haystack = `${action.label} ${action.keywords}`.toLocaleLowerCase();
+      return terms.every((term) => haystack.includes(term));
+    })
+    .map((action) => ({ id: action.id, label: action.label, group: '' }));
+});
 const choices = computed<Choice[]>(() => [
-  ...(!store.workspace?.readOnly
-    ? [
-        { id: 'create', get label() { return t('新建文档'); }, group: '' },
-        ...(props.dataTables ? [{ id: 'create-table', get label() { return t('新建数据表'); }, group: '' }] : []),
-      ]
-    : []),
+  ...builtinCreateActions.value,
   ...contributedNewTabActions.value,
   ...matches.value.slice(0, 60).map((file) => ({
     id: `file-${file.id}`,
     label: title(file.path),
     file,
-    group: query.value.trim() ? t('搜索结果') : openIds.value.has(file.id) ? t('已打开') : t('最近修改'),
+    group: query.value.trim() ? t('标题与路径') : openIds.value.has(file.id) ? t('已打开') : t('最近修改'),
+  })),
+  ...contentMatches.value.map((hit) => ({
+    id: `content-${hit.id}`,
+    label: title(hit.path),
+    file: hit,
+    preview: hit.preview,
+    group: t('正文内容'),
   })),
 ]);
 
-watch([query, choices], () => {
-  selected.value = query.value.trim()
-    ? Math.max(
-        0,
-        choices.value.findIndex((choice) => !!choice.file),
-      )
-    : 0;
+watch(
+  query,
+  () => {
+    selected.value = query.value.trim()
+      ? Math.max(
+          0,
+          choices.value.findIndex((choice) => !!choice.file),
+        )
+      : 0;
+  },
+  { immediate: true },
+);
+watch(choices, (next) => {
+  if (!next.length) {
+    selected.value = 0;
+    return;
+  }
+  if (selected.value >= next.length) {
+    selected.value = next.length - 1;
+    return;
+  }
+  if (query.value.trim() && !next[selected.value]?.file) {
+    const firstFile = next.findIndex((choice) => !!choice.file);
+    if (firstFile >= 0) selected.value = firstFile;
+  }
 });
 watch(
   () => store.workspace?.id,
@@ -155,9 +264,13 @@ async function choose(choice: Choice) {
       (choice.file && isDataTableFilePath(choice.file.path)
         ? `table:${choice.file.id}`
         : choice.file?.id)
-    )
+    ) {
+      if (query.value.trim()) {
+        recordHelpCompleted('find');
+        emit('opened-search-result', choice.file);
+      }
       emit('close');
-    else error.value = store.fatal || t('无法打开此内容，请重试。');
+    } else error.value = store.fatal || t('无法打开此内容，请重试。');
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause);
   } finally {
@@ -193,15 +306,34 @@ async function onSearchKeydown(event: KeyboardEvent) {
     >
       <!-- Rows enter once as the dialog opens; filtering never replays it. -->
       <section v-enter-stagger="{ items: '.new-tab-group, .new-tab-choice, .new-tab-empty', delay: 40, step: 20 }"
-        class="new-tab-picker" data-surface-role="dialog" role="dialog" aria-modal="true" :aria-label="t('打开文件')">
+        v-ui-node="{
+          id: `modal:${modalId}`,
+          parent: 'modals',
+          kind: 'modal',
+          label: t('搜索或打开文档'),
+          ariaFallback: { maxControls: 25 },
+          actions: [
+            {
+              name: 'close',
+              description: t('关闭搜索面板'),
+              risk: 'reversible',
+              run: () => {
+                emit('close');
+                return { message: t('已关闭搜索面板') };
+              },
+            },
+          ],
+        }"
+        class="new-tab-picker" data-surface-role="dialog" role="dialog" aria-modal="true" :aria-label="t('搜索或打开文档')">
         <div class="new-tab-search">
           <label class="new-tab-field">
           <Search :size="15" :stroke-width="1.8" aria-hidden="true" />
           <input
             ref="input"
             v-model="query"
-            :placeholder="t('在当前标签页中打开…')"
-            :aria-label="t('搜索文档标题或路径')"
+            data-view-search-input
+            :placeholder="showCreateActions ? t('搜索文档、正文或新建…') : t('搜索文件名、路径或正文…')"
+            :aria-label="t('搜索文档标题、路径或正文')"
             role="combobox"
             aria-autocomplete="list"
             aria-expanded="true"
@@ -226,6 +358,7 @@ async function onSearchKeydown(event: KeyboardEvent) {
         <div
           id="new-tab-choices"
           ref="list"
+          v-scroll-fade
           class="new-tab-choices"
           role="listbox"
           :aria-label="t('选择要打开的文档')"
@@ -242,7 +375,10 @@ async function onSearchKeydown(event: KeyboardEvent) {
             <button
               :id="`new-tab-choice-${index}`"
               class="new-tab-choice"
-              :class="{ 'new-tab-choice-selected': selected === index }"
+              :class="{
+                'new-tab-choice-selected': selected === index,
+                'new-tab-choice-with-preview': !!choice.preview,
+              }"
               type="button"
               role="option"
               :aria-selected="selected === index"
@@ -252,37 +388,66 @@ async function onSearchKeydown(event: KeyboardEvent) {
               @focus="selected = index"
               @click="choose(choice)"
             >
-              <component
-                :is="
-                  choice.icon
-                    ? choice.icon
-                    : choice.id === 'create-table' || (choice.file && isDataTableFilePath(choice.file.path))
-                      ? Table2
-                      : choice.file
-                        ? FileText
-                        : FilePlus2
-                "
-                :size="16"
-                :stroke-width="1.7"
-                aria-hidden="true"
-              />
-              <span class="new-tab-choice-title">{{ choice.label }}</span>
-              <span class="new-tab-choice-path">{{
-                choice.file?.path.includes('/') ? choice.file.path.slice(0, choice.file.path.lastIndexOf('/')) : ''
-              }}</span>
-              <!-- Outside search the 已打开 group heading already says this. -->
-              <span v-if="query.trim() && choice.file && openIds.has(choice.file.id)" class="new-tab-open-label"
-                >{{ t('已打开') }}</span
+              <span class="new-tab-choice-main">
+                <component
+                  :is="
+                    choice.icon
+                      ? choice.icon
+                      : choice.id === 'create-table' || (choice.file && isDataTableFilePath(choice.file.path))
+                        ? Table2
+                        : choice.file
+                          ? FileText
+                          : FilePlus2
+                  "
+                  :size="16"
+                  :stroke-width="1.7"
+                  aria-hidden="true"
+                />
+                <span class="new-tab-choice-title"
+                  ><template v-if="query.trim() && choice.file"
+                    ><template v-for="(part, partIndex) in highlightParts(choice.label)" :key="partIndex"
+                      ><mark v-if="part.matched">{{ part.text }}</mark
+                      ><template v-else>{{ part.text }}</template></template
+                    ></template
+                  ><template v-else>{{ choice.label }}</template></span
+                >
+                <span class="new-tab-choice-path"
+                  ><template v-if="query.trim() && choice.file"
+                    ><template v-for="(part, partIndex) in highlightParts(dirPath(choice.file.path))" :key="partIndex"
+                      ><mark v-if="part.matched">{{ part.text }}</mark
+                      ><template v-else>{{ part.text }}</template></template
+                    ></template
+                  ><template v-else>{{ choice.file ? dirPath(choice.file.path) : '' }}</template></span
+                >
+                <!-- Outside search the 已打开 group heading already says this. -->
+                <span v-if="query.trim() && choice.file && openIds.has(choice.file.id)" class="new-tab-open-label"
+                  >{{ t('已打开') }}</span
+                >
+                <CornerDownLeft class="new-tab-enter" :size="13" aria-hidden="true" />
+              </span>
+              <span v-if="choice.preview" class="new-tab-choice-preview"
+                ><template v-for="(part, partIndex) in highlightParts(choice.preview)" :key="partIndex"
+                  ><mark v-if="part.matched">{{ part.text }}</mark
+                  ><template v-else>{{ part.text }}</template></template
+                ></span
               >
-              <CornerDownLeft class="new-tab-enter" :size="13" aria-hidden="true" />
             </button>
           </template>
-          <div v-if="!matches.length" class="new-tab-empty">
-            <Search :size="22" :stroke-width="1.4" />
-            <p>{{ query.trim() ? t('没有找到匹配的文档') : t('工作区里还没有文档') }}</p>
-            <span>{{
+          <div v-if="!matches.length && !contentMatches.length" class="new-tab-empty">
+            <LoaderCircle v-if="query.trim() && searching" class="new-tab-spinning" :size="22" :stroke-width="1.6" />
+            <Search v-else :size="22" :stroke-width="1.4" />
+            <p>
+              {{
+                query.trim()
+                  ? searching
+                    ? t('正在搜索正文…')
+                    : searchError || t('没有找到匹配的文档')
+                  : t('工作区里还没有文档')
+              }}
+            </p>
+            <span v-if="!(query.trim() && (searching || searchError))">{{
               query.trim()
-                ? t('试试其他标题或文件夹名称')
+                ? t('试试其他标题、路径或正文关键词')
                 : store.workspace?.readOnly
                   ? t('这是一个只读工作区')
                   : t('从新建一篇文档开始')
@@ -295,7 +460,13 @@ async function onSearchKeydown(event: KeyboardEvent) {
           ><span><kbd><CornerDownLeft :size="11" /></kbd>{{ t('打开') }}</span
           ><span><kbd>Esc</kbd>{{ t('关闭') }}</span
           ><span class="new-tab-count">{{
-            opening ? t('正在打开…') : t('{0} / {1} 篇文档', [Math.min(matches.length, 60), matches.length])
+            opening
+              ? t('正在打开…')
+              : query.trim() && searching
+                ? t('正在搜索正文…')
+                : query.trim() && contentMatches.length
+                  ? t('{0} 篇标题 · {1} 篇正文', [Math.min(matches.length, 60), contentMatches.length])
+                  : t('{0} / {1} 篇文档', [Math.min(matches.length, 60), matches.length])
           }}</span>
         </footer>
       </section>
@@ -307,12 +478,12 @@ async function onSearchKeydown(event: KeyboardEvent) {
 @layer components {
 .new-tab-backdrop {
   position: fixed;
-  inset: 36px 0 0;
+  inset: 0;
   z-index: 65;
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding: clamp(32px, 8vh, 72px) 16px 16px;
+  padding: clamp(68px, 11vh, 108px) 16px 16px;
 }
 .new-tab-picker {
   display: flex;
@@ -395,8 +566,8 @@ async function onSearchKeydown(event: KeyboardEvent) {
 }
 .new-tab-choice {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 2px;
   width: 100%;
   min-height: 32px;
   padding: 6px 10px;
@@ -406,14 +577,24 @@ async function onSearchKeydown(event: KeyboardEvent) {
   line-height: 20px;
   transition: none;
 }
+.new-tab-choice-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.new-tab-choice-with-preview {
+  padding-block: 7px;
+}
 .new-tab-choice-selected {
   background: color-mix(in srgb, var(--accent) 45%, var(--hover));
 }
-.new-tab-choice > svg {
+.new-tab-choice-main > svg {
   flex: none;
   color: var(--muted);
 }
-.new-tab-choice-selected > svg:first-child {
+.new-tab-choice-selected .new-tab-choice-main > svg:first-child {
   color: var(--text-secondary);
 }
 .new-tab-choice-title {
@@ -432,6 +613,30 @@ async function onSearchKeydown(event: KeyboardEvent) {
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.new-tab-choice-preview {
+  display: block;
+  width: 100%;
+  padding-left: 26px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.new-tab-choice mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--text);
+  font-weight: 500;
+}
+.new-tab-spinning {
+  animation: new-tab-spin 0.9s linear infinite;
+}
+@keyframes new-tab-spin {
+  to { transform: rotate(360deg); }
 }
 .new-tab-open-label {
   flex: none;

@@ -655,6 +655,43 @@ it('previews Mermaid source independently of math and closes without changing Ma
   expect(errors).toEqual([]);
 });
 
+it('keeps Mermaid and math editing previews fixed below their source without scroll repositioning', async () => {
+  const { editor, errors } = await mount('```mermaid\ngraph TD\n  A --> B\n```\n\n$$\nx^2\n$$\n');
+  const view = editor.value!.withContext(ctx => ctx.get(editorViewCtx));
+  await vi.waitFor(() => expect(view.dom.querySelector('.tano-mermaid-preview svg')).not.toBeNull());
+  vi.mocked(mermaid.render).mockImplementationOnce(async () => ({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400"></svg>',
+    diagramType: 'flowchart-v2',
+  }));
+  view.dom.querySelector<HTMLElement>('.tano-mermaid-preview')!.click();
+  const mermaidSource = view.dom.querySelector<HTMLElement>('pre[data-tano-live-source]')!;
+  Object.defineProperty(mermaidSource, 'clientWidth', { configurable: true, value: 424 });
+  const mermaidPreview = mermaidSource.querySelector<HTMLElement>('.tano-live-mermaid-preview')!;
+  await vi.waitFor(() => expect(mermaidPreview.querySelector('svg')).not.toBeNull());
+  const svg = mermaidPreview.querySelector<SVGSVGElement>('svg')!;
+  expect(mermaidPreview.style.left).toBe('');
+  expect(mermaidPreview.style.top).toBe('');
+  expect(mermaidPreview.dataset.surfaceSide).toBeUndefined();
+  expect(svg.style.width).toBe('400px');
+  expect(svg.style.height).toBe('200px');
+  window.dispatchEvent(new Event('scroll'));
+  expect(mermaidPreview.style.left).toBe('');
+  expect(mermaidPreview.style.top).toBe('');
+  expect(mermaidPreview.dataset.surfaceSide).toBeUndefined();
+
+  view.dom.querySelector<HTMLElement>('.math-block .math-preview')!.click();
+  await nextTick();
+  const mathSource = view.dom.querySelector<HTMLElement>('pre[data-source-kind="math_block"]')!;
+  const mathPreview = mathSource.querySelector<HTMLElement>('.tano-live-math-preview')!;
+  expect(mathPreview.hidden).toBe(false);
+  expect(mathPreview.style.left).toBe('');
+  expect(mathPreview.style.top).toBe('');
+  window.dispatchEvent(new Event('scroll'));
+  expect(mathPreview.style.left).toBe('');
+  expect(mathPreview.style.top).toBe('');
+  expect(errors).toEqual([]);
+});
+
 it('keeps the last valid Mermaid editing preview during invalid input and recovers', async () => {
   const { editor, value, errors } = await mount('```mermaid\ngraph TD\n  A --> B\n```\n');
   const view = editor.value!.withContext(ctx => ctx.get(editorViewCtx));

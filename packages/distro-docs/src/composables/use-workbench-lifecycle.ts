@@ -1,29 +1,29 @@
-import { computed, nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, watch, type Ref } from 'vue';
 import { ASSISTANT_TAB_ID } from '@tano.page/workbench/stores/ports/workspace-assistant-port';
 import { resolveCompositionSession } from '@tano.page/workbench/distro/composition';
-import { tableFileId } from '@tano.page/workbench/shell/navigation/view-tabs';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { tableFileId } from '@tano.page/workbench/shell-workbench';
+import { t } from '@tano.page/workbench/i18n';
 import { nativeInvoke, nativeListen as listen } from '@tano.page/workbench/platform/native-bridge';
-import { mobile } from '@tano.page/workbench/platform/platform';
+import { mobile } from '@tano.page/workbench/platform';
 import type { WorkbenchExtensions } from '@tano.page/workbench/runtime';
-import { preloadSettingsPanel } from '@tano.page/workbench/shell/workbench-async-components';
-import type { retainWorkbenchSession } from '@tano.page/workbench/shell/workbench-session';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { preloadSettingsPanel } from '@tano.page/workbench/shell-workbench';
+import type { retainWorkbenchSession } from '@tano.page/workbench/shell-workbench';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import type {
   WorkbenchAgentInboxHandle,
   WorkbenchAssistantHandle,
   WorkbenchInlineRunnerHandle,
   WorkbenchPlansService,
   WorkbenchUpdatesService,
-} from '@tano.page/workbench/shell/contributions/types';
-import type { WorkbenchLifecycleStorePort } from '@tano.page/workbench/shell/contracts/workbench-store';
+} from '@tano.page/workbench/protocol-registry';
+import type { WorkbenchLifecycleStorePort } from '@tano.page/workbench/protocol-registry';
 import type { WindowContext } from '@tano.page/workbench/windows/context';
-import type { useAuxiliaryWindows } from '@tano.page/workbench/windows/manager';
-import { native } from '@tano.page/workbench/platform/platform';
+import type { useAuxiliaryWindows } from '@tano.page/workbench/shell-workbench';
+import { native } from '@tano.page/workbench/platform';
 import type { useDocumentActions } from './use-document-actions';
 import type { useFileTreeController } from './use-file-tree-controller';
-import type { useWorkbenchCalendar } from '@tano.page/workbench/composables/use-workbench-calendar';
-import type { useWorkbenchHistory } from '@tano.page/workbench/composables/use-workbench-history';
+import type { useWorkbenchCalendar } from '@tano.page/workbench/shell-workbench';
+import type { useWorkbenchHistory } from '@tano.page/workbench/shell-workbench';
 import type { useWorkbenchModals } from './use-workbench-modals';
 import type { useWorkbenchOutline } from './use-workbench-outline';
 
@@ -113,10 +113,73 @@ export function useWorkbenchLifecycle(deps: WorkbenchLifecycleDeps) {
   const activeId = computed(() => store.activeId);
 
   let unmounted = false;
+  let reloading = false;
+  const tabRefreshRevisions = reactive<Record<string, number>>({});
+  const refreshingTabs = new Set<string>();
   let cancelSettingsPreload: (() => void) | undefined;
   let unlistenClose: (() => void) | undefined;
   let unlistenTrayQuit: (() => void) | undefined;
   let unlistenWatchError: (() => void) | undefined;
+
+  async function refreshTab(tabId: string, paneId?: string) {
+    if (!tabId) return;
+    const targetPaneId =
+      paneId ??
+      store.panes?.find((pane) => pane.activeId === tabId)?.id ??
+      store.activePaneId ??
+      'main';
+    const key = `${targetPaneId}:${tabId}`;
+    if (refreshingTabs.has(key)) return;
+    refreshingTabs.add(key);
+    try {
+      const tab = store.tabs?.find((item) => item.id === tabId);
+      const doc = store.documentForTab?.(tabId) ?? tab?.document;
+      const context = { tabId, tab, document: doc, file: tab?.file };
+      const view = contributions.resolveTabView(context);
+      const handler = view ? undefined : contributions.resolveFileHandler(context);
+      if (doc && editing.isManaging(doc.id)) {
+        if ((await editing.flush()) === false) {
+          store.report(t('还有未保存的内容，刷新已取消。请先保存或另存副本。'));
+          return;
+        }
+      }
+      const outcome = await (view?.refresh?.(context) ?? handler?.refresh?.(context));
+      if (outcome === 'handled') return;
+      tabRefreshRevisions[key] = (tabRefreshRevisions[key] ?? 0) + 1;
+    } catch (error) {
+      store.report(error);
+    } finally {
+      refreshingTabs.delete(key);
+    }
+  }
+
+  async function reloadWorkbench() {
+    if (reloading || updates.state.phase === 'installing') return;
+    reloading = true;
+    let inboxSettled = false;
+    try {
+      if ((await editing.flush()) === false || !(await store.flush())) {
+        store.report(t('还有未保存的内容，刷新已取消。请先保存或另存副本。'));
+        return;
+      }
+      await assistant.settle();
+      await inlineRunner.settle();
+      await agentInbox.settle();
+      inboxSettled = true;
+      if (!(await auxiliaryWindows.closeAll())) {
+        agentInbox.resume();
+        store.report(t('还有未保存的内容，刷新已取消。请先保存或另存副本。'));
+        return;
+      }
+      await editing.suspendAll();
+      mainWindow.window.location.reload();
+    } catch (error) {
+      if (inboxSettled) agentInbox.resume();
+      store.report(error);
+    } finally {
+      reloading = false;
+    }
+  }
 
   watch(
     () => store.workspace?.id,
@@ -287,4 +350,6 @@ export function useWorkbenchLifecycle(deps: WorkbenchLifecycleDeps) {
     unlistenTrayQuit?.();
     unlistenWatchError?.();
   });
+
+  return { reloadWorkbench, refreshTab, tabRefreshRevisions };
 }

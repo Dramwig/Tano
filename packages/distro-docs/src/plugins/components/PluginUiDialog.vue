@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import { Puzzle, Search, X } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { PluginUiDialogRequest, PluginUiToastItem } from '@tano.page/workbench/stores/ports/workspace-plugins-port';
 
 const props = defineProps<{
@@ -121,6 +121,7 @@ function handleKeydown(event: KeyboardEvent) {
             ref="inputRef"
             v-model="query"
             type="text"
+            data-view-search-input
             :placeholder="dialog.options.placeholder || t('输入关键词筛选…')"
             :aria-label="dialog.options.placeholder || dialog.options.title"
             autocomplete="off"

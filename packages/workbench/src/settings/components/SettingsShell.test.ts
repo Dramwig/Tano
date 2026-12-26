@@ -3,11 +3,14 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultCapabilities, defaultEditorPreferences } from '@tano.page/editor/runtime';
+import { defaultCapabilities, defaultEditorPreferences } from '@tano.page/protocol/editor-runtime';
 import { builtinAppearance, builtinDefault, type AppearanceSelection, type AppearanceSnapshot } from '../../appearance/appearance';
 import type { SplitFontSettings, VisualFontChoice } from '../../appearance/editor-font';
 import { defaultWorkspaceSettings } from '@tano.page/workspace/workspace/workspace-settings';
-import type { SettingsPageContext } from '../../runtime';
+import { configureWorkbench, type SettingsPageContext, type WorkbenchRuntime } from '../../runtime';
+import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
+import { getDefaultDistroManifest } from '../../kernel-host/factory/distro-manifest-schema';
+import { Puzzle } from 'lucide-vue-next';
 import { createPlanSettingsContributions } from '@tano.page/distro-docs/plans/distro/settings';
 import { useWorkbenchContributions } from '../../shell/contributions';
 import {
@@ -427,6 +430,60 @@ describe('SettingsShell (P2 settingsRegistry)', () => {
     expect(filterInput?.value).toBe('日历与计划');
   });
 
+  it('groups a sandbox adapter under its host and toggles it and the built-in previews', async () => {
+    const pinia = createPinia();
+    const { tanoWorkbenchDistroManifest } = await import('@tano.page/distro-docs/distro-manifest');
+    const manifests = new Map(tanoWorkbenchDistroManifest.modules.map(entry => [entry.id, entry]));
+    const manifest = {
+      ...getDefaultDistroManifest(),
+      modules: ['tano.editor.markdown', 'tano.editor.chinese-input', 'tano.attachments', 'word-preview']
+        .map(id => manifests.get(id)!),
+    };
+    const enabled = new Set<string>();
+    const enableFactorySeed = vi.fn(async (id: string) => {
+      enabled.add(id);
+      return { ok: true as const, id, version: '1.0.0', hash: '', migrated: false };
+    });
+    const setFactoryPluginEnabled = vi.fn(async (id: string, next: boolean) => { if (next) enabled.add(id); });
+    const kernel = {
+      inspect: () => ({ modules: [...enabled].map(id => ({ manifest: { id, domain: 'sandboxed', origin: 'factory' }, state: 'active' })) }),
+      enableFactorySeed, disableFactorySeed: vi.fn(async (id: string) => { enabled.delete(id); }),
+    } as unknown as WorkbenchRuntime['kernel'];
+    configureWorkbench(pinia, { adapter: new DemoAdapter(), native: false, mobile: false, kernel });
+    const controller = createFactoryModulesController({
+      manifest, load: async () => {}, unload: async () => {},
+      list: () => manifest.modules.filter(entry => entry.domain === 'trusted')
+        .map(entry => ({ id: entry.id, name: entry.name, domain: 'trusted', origin: 'factory', active: true, enabledByDefault: true })),
+    });
+    const detach = registerFactoryModulesController(pinia, controller);
+    const registry = useWorkbenchContributions(pinia);
+    const dispose = registry.register({
+      id: 'plugins', contributions: { services: [{
+        id: 'plugins', iconComponent: Puzzle, getViewHeaderTitle: () => undefined, getPreviewStatus: () => [],
+        matchShortcutCommand: () => undefined,
+        factoryPluginState: id => ({ enabled: enabled.has(id), canToggle: true }),
+        setFactoryPluginEnabled,
+      }] },
+    });
+    try {
+      const { root: el } = mountPanel({ pinia, initialPage: 'modules.manage' });
+      await nextTick();
+      const adapter = el.querySelector<HTMLButtonElement>('[data-autp-id="settings-factory-sandbox-toggle-tano.editor.chinese-input"]')!;
+      expect(adapter.closest('details')?.open).toBe(false);
+      adapter.closest('details')!.open = true;
+      adapter.click();
+      await vi.waitFor(() => expect(adapter.getAttribute('aria-checked')).toBe('true'));
+      expect(enableFactorySeed).toHaveBeenCalledWith('tano.editor.chinese-input');
+      const preview = el.querySelector<HTMLButtonElement>('[data-autp-id="settings-factory-sandbox-toggle-word-preview"]')!;
+      preview.click();
+      await vi.waitFor(() => expect(preview.getAttribute('aria-checked')).toBe('true'));
+      expect(setFactoryPluginEnabled).toHaveBeenCalledWith('word-preview', true);
+    } finally {
+      await dispose();
+      detach();
+    }
+  });
+
   it('lists factory trusted modules under 功能模块 -> 模块管理 and toggles them via FactoryModulesController', async () => {
     const pinia = createPinia();
     const active = new Set(['tano.editor.markdown', 'tano.graph']);
@@ -626,5 +683,90 @@ describe('SettingsShell (P2 settingsRegistry)', () => {
     formApp.unmount();
     container.remove();
     service.dispose();
+  });
+
+  it('dissolves workspace group in unified personal space, exposes migrated personal settings, and preserves web workspace group', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const { createMarkdownSettingsContributions } = await import('../../../../distro-docs/src/documents/editor/settings');
+    const storeStub = {
+      workspace: { id: 'tano-personal-space' } as { id: string } | null,
+      capabilities: structuredClone(defaultCapabilities),
+      updateCapabilities: vi.fn(),
+    };
+    const contributions = useWorkbenchContributions(pinia);
+    const mdContribs = createMarkdownSettingsContributions(storeStub);
+    contributions.register({
+      id: 'markdown-editor-test',
+      contributions: {
+        settingSections: mdContribs.settingSections,
+        settings: mdContribs.settings,
+      },
+    });
+
+    mountPanel({
+      pinia,
+      mode: 'local',
+      workspace: {
+        id: 'tano-personal-space',
+        name: '我的空间',
+        path: 'C:/notes',
+        canDelete: false,
+      },
+      initialPage: 'workspace',
+    });
+    await nextTick();
+
+    // Workspace nav group is dissolved in unified personal space.
+    expect(root!.querySelector('[data-settings-group="workspace"]')).toBeNull();
+    // Legacy 'workspace' page id routes smoothly to 'general'.
+    expect(root!.querySelector('[data-settings-nav="general"]')?.classList.contains('selected')).toBe(true);
+    // Markdown & Format is promoted to its own top-level nav page.
+    expect(root!.querySelector('[data-settings-nav="markdown"]')?.textContent).toContain('Markdown 与格式');
+    // Migrated personal space settings render under general.
+    expect(root!.querySelector('[data-settings-key="space.homePageId"]')).not.toBeNull();
+    expect(root!.querySelector('[data-settings-key="space.folderHomeFileName"]')).not.toBeNull();
+    expect(root!.querySelector('[data-settings-key="space.showPlan"]')).not.toBeNull();
+
+    // Switch to editor page and verify pageTitleSource migrated under editor.elements.
+    root!.querySelector<HTMLButtonElement>('[data-settings-nav="editor"]')!.click();
+    await nextTick();
+    expect(root!.querySelector('[data-settings-key="space.pageTitleSource"]')).not.toBeNull();
+
+    // Switch to markdown page and verify syntax & extensions sections render as editable personal settings.
+    root!.querySelector<HTMLButtonElement>('[data-settings-nav="markdown"]')!.click();
+    await nextTick();
+    expect(root!.querySelector('[data-settings-key="markdown.dialect"]')).not.toBeNull();
+    expect(root!.querySelector('[data-settings-key="markdown.feature.math"]')).not.toBeNull();
+
+    // Switch to assistant page and verify external Agent entry migrated there.
+    root!.querySelector<HTMLButtonElement>('[data-settings-nav="module.assistant"]')!.click();
+    await nextTick();
+    expect(root!.querySelector('[data-settings-key="assistant.externalAgent"]')).not.toBeNull();
+
+    // Clean unmount and verify Cloud web workspace still shows the workspace group intact.
+    app?.unmount();
+    root?.remove();
+    app = null;
+    root = null;
+
+    storeStub.workspace = { id: 'cloud-ws-1' };
+    mountPanel({
+      pinia,
+      mode: 'web',
+      workspace: {
+        id: 'cloud-ws-1',
+        name: '产品团队空间',
+        path: 'cloud://cloud-ws-1',
+        canManageSettings: true,
+      },
+      initialPage: 'workspace',
+    });
+    await nextTick();
+    const wsGroup = root!.querySelector('[data-settings-group="workspace"]');
+    expect(wsGroup).not.toBeNull();
+    expect(wsGroup?.textContent).toContain('产品团队空间');
+    expect(root!.querySelector('[data-settings-nav="workspace.general"]')).not.toBeNull();
+    expect(root!.querySelector('[data-settings-nav="workspace.markdown"]')).not.toBeNull();
   });
 });

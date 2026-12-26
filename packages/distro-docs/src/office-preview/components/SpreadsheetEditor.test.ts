@@ -134,3 +134,58 @@ it('flushes queued edits when the pane closes before the debounce expires', asyn
   await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
   await vi.waitFor(() => expect(stored).toBeUndefined());
 });
+
+it('opens a cell context menu on ordinary cells for copy, edit, clear, and row/column delete', async () => {
+  const copy = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copy } });
+  const twoByTwo = [{ name: 'Budget', columns: 2, rows: [['alpha', 'beta'], ['gamma', 'delta']], truncated: false }];
+  vi.mocked(readOffice).mockResolvedValue({ kind: 'spreadsheet', sheets: structuredClone(twoByTwo) });
+  const root = await mount(vi.fn().mockResolvedValue('backup'), twoByTwo);
+
+  // Corner cell suppresses native context menu without opening a menu.
+  const corner = root.querySelector<HTMLElement>('.office-corner')!;
+  const cornerEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+  corner.dispatchEvent(cornerEvent);
+  expect(cornerEvent.defaultPrevented).toBe(true);
+  expect(document.querySelector('[role=menu]')).toBeNull();
+
+  // Ordinary cell opens cell context menu.
+  const firstCell = root.querySelector<HTMLTableCellElement>('tbody tr:first-child td')!;
+  const cellEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 90 });
+  firstCell.dispatchEvent(cellEvent);
+  await vi.waitFor(() => expect(document.querySelector('[aria-label="单元格操作"]')).not.toBeNull());
+  expect(cellEvent.defaultPrevented).toBe(true);
+  const menuEl = document.querySelector<HTMLElement>('[aria-label="单元格操作"]')!;
+  const labels = [...menuEl.querySelectorAll<HTMLButtonElement>('[role=menuitem]')].map((b) =>
+    b.textContent?.replace('Delete', '').trim(),
+  );
+  expect(labels).toEqual(['复制单元格', '编辑单元格', '清除内容', '删除第 1 行', '删除 A 列']);
+
+  // Copy cell
+  menuEl.querySelectorAll<HTMLButtonElement>('[role=menuitem]')[0]!.click();
+  await vi.waitFor(() => expect(copy).toHaveBeenCalledWith('alpha'));
+  await vi.waitFor(() => expect(document.querySelector('[role=menu]')).toBeNull());
+
+  // Edit cell
+  firstCell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 90 }));
+  await vi.waitFor(() => expect(document.querySelector('[aria-label="单元格操作"]')).not.toBeNull());
+  document.querySelectorAll<HTMLButtonElement>('[role=menuitem]')[1]!.click();
+  await nextTick();
+  expect(root.querySelector('tbody input')).not.toBeNull();
+  root.querySelector<HTMLInputElement>('tbody input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await nextTick();
+
+  // Clear cell
+  firstCell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 90 }));
+  await vi.waitFor(() => expect(document.querySelector('[aria-label="单元格操作"]')).not.toBeNull());
+  document.querySelectorAll<HTMLButtonElement>('[role=menuitem]')[2]!.click();
+  await vi.waitFor(() => expect(firstCell.textContent?.trim()).toBe(''));
+  await vi.waitFor(() => expect(stored).toBeUndefined());
+
+  // Delete row from cell menu
+  firstCell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 90 }));
+  await vi.waitFor(() => expect(document.querySelector('[aria-label="单元格操作"]')).not.toBeNull());
+  document.querySelectorAll<HTMLButtonElement>('[role=menuitem]')[3]!.click();
+  await vi.waitFor(() => expect(stored?.edits).toContainEqual({ kind: 'delete', sheet: 'Budget', axis: 'row', index: 0 }));
+  await vi.waitFor(() => expect(stored).toBeUndefined());
+});

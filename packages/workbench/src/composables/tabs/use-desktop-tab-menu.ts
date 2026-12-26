@@ -1,8 +1,11 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, type ComputedRef, type Ref } from 'vue';
+import { t } from '../../i18n/i18n';
 import { nativeInvoke as invoke } from '../../platform/native-bridge';
 import type { DocumentTab } from '../../shell/contracts/workbench-session';
 import type { DesktopTabMenuStorePort } from '../../shell/contracts/workbench-store';
 import type { useWindowContext } from '../../shells/workbench/windows/context';
+
+export type DesktopTabMenuKind = 'tab' | 'bar' | 'new-page';
 
 export type DesktopTabContextAction =
   | 'split-right'
@@ -13,6 +16,8 @@ export type DesktopTabContextAction =
   | 'close-others'
   | 'close-right'
   | 'close-all'
+  | 'refresh-tab'
+  | 'global-refresh'
   | 'open-devtools'
   | 'open-ui-tree';
 
@@ -28,6 +33,8 @@ export interface DesktopTabMenuOptions {
   closeTab: (id: string) => void;
   onNewTab: () => void;
   onDetachTab: (id: string) => void;
+  onRefreshTab?: (tabId: string, paneId?: string) => Promise<void> | void;
+  onGlobalRefresh?: () => Promise<void> | void;
   onOpenUiTree?: () => void;
 }
 
@@ -44,37 +51,59 @@ export function useDesktopTabMenu(options: DesktopTabMenuOptions) {
     closeTab,
     onNewTab,
     onDetachTab,
+    onRefreshTab,
+    onGlobalRefresh,
     onOpenUiTree,
   } = options;
   const { window, document } = windowContext;
 
   const contextMenuElement = ref<HTMLElement>();
-  const contextMenu = ref<{ tabId: string | null; x: number; y: number }>();
+  const contextMenu = ref<{ tabId: string | null; kind: DesktopTabMenuKind; x: number; y: number }>();
   let contextTrigger: HTMLElement | null = null;
+  let reloading = false;
+  const refreshingTabs = new Set<string>();
 
   function closeContextMenu(restoreFocus = false) {
     contextMenu.value = undefined;
     if (restoreFocus) void nextTick(() => contextTrigger?.focus({ preventScroll: true }));
   }
 
-  function openContextMenu(event: MouseEvent | KeyboardEvent, tabId: string | null) {
+  function openContextMenu(
+    event: MouseEvent | KeyboardEvent,
+    tabId: string | null,
+    kind?: DesktopTabMenuKind,
+  ) {
     event.preventDefault();
-    const trigger = tabId
-      ? (event.target as HTMLElement)
-          .closest<HTMLElement>('.desktop-tab')
-          ?.querySelector<HTMLElement>('.desktop-tab-switch')
-      : (event.currentTarget as HTMLElement);
+    const menuKind: DesktopTabMenuKind = kind ?? (tabId ? 'tab' : 'bar');
+    const trigger =
+      menuKind === 'tab' && tabId
+        ? (event.target as HTMLElement)
+            .closest<HTMLElement>('.desktop-tab')
+            ?.querySelector<HTMLElement>('.desktop-tab-switch')
+        : (event.currentTarget as HTMLElement);
     if (!trigger) return;
-    contextTrigger = tabId
-      ? trigger
-      : (tabList.value?.parentElement?.querySelector('.desktop-tab-add') ?? trigger);
+    contextTrigger =
+      menuKind === 'bar'
+        ? (tabList.value?.parentElement?.querySelector('.desktop-tab-add') ?? trigger)
+        : trigger;
     const rect = trigger.getBoundingClientRect();
-    const x = 'clientX' in event && event.clientX ? event.clientX : rect.left + 16;
-    const y = 'clientY' in event && event.clientY ? event.clientY : rect.bottom;
-    contextMenu.value = { tabId, x: Math.max(8, x), y: Math.max(8, y) };
+    const hasRect = rect.width > 0 || rect.height > 0;
+    const x =
+      menuKind === 'new-page' && hasRect
+        ? rect.left
+        : 'clientX' in event && event.clientX
+          ? event.clientX
+          : rect.left + 16;
+    const y =
+      menuKind === 'new-page' && hasRect
+        ? rect.bottom + 4
+        : 'clientY' in event && event.clientY
+          ? event.clientY
+          : rect.bottom;
+    contextMenu.value = { tabId: menuKind === 'tab' ? tabId : null, kind: menuKind, x: Math.max(8, x), y: Math.max(8, y) };
     void nextTick(() => {
       const menu = contextMenuElement.value;
-      if (!menu || contextMenu.value?.tabId !== tabId) return;
+      if (!menu || contextMenu.value?.tabId !== (menuKind === 'tab' ? tabId : null) || contextMenu.value?.kind !== menuKind) return;
       contextMenu.value.x = Math.max(8, Math.min(x, window.innerWidth - menu.offsetWidth - 8));
       contextMenu.value.y = Math.max(8, Math.min(y, window.innerHeight - menu.offsetHeight - 8));
       // Window controls live in the browser top layer, above any z-index. Keep
@@ -169,6 +198,45 @@ export function useDesktopTabMenu(options: DesktopTabMenuOptions) {
     }
     if (action === 'open-ui-tree') {
       onOpenUiTree?.();
+      return;
+    }
+    if (action === 'global-refresh') {
+      if (reloading) return;
+      reloading = true;
+      try {
+        if (onGlobalRefresh) {
+          await onGlobalRefresh();
+        } else {
+          if (store.flush && !(await store.flush())) {
+            store.report(t('还有未保存的内容，刷新已取消。请先保存或另存副本。'));
+            return;
+          }
+          const target =
+            windowContext.id !== 'main' && window.opener && !window.opener.closed
+              ? (window.opener as Window)
+              : window;
+          target.location.reload();
+        }
+      } catch (error) {
+        store.report(error);
+      } finally {
+        reloading = false;
+      }
+      return;
+    }
+    if (action === 'refresh-tab' && tabId) {
+      activatePane();
+      const targetPaneId = paneId();
+      const key = `${targetPaneId ?? ''}:${tabId}`;
+      if (refreshingTabs.has(key)) return;
+      refreshingTabs.add(key);
+      try {
+        await onRefreshTab?.(tabId, targetPaneId);
+      } catch (error) {
+        store.report(error);
+      } finally {
+        refreshingTabs.delete(key);
+      }
       return;
     }
     activatePane();

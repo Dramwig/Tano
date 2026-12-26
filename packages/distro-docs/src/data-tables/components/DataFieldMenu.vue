@@ -4,7 +4,7 @@ const { window, document } = useWindowContext();
 const getComputedStyle = (element: Element, pseudo?: string | null) => window.getComputedStyle(element, pseudo);
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { localizedDataFieldTypes as dataFieldTypes } from '@tano.page/workbench/i18n/ui-labels';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { CSSProperties } from 'vue';
 import {

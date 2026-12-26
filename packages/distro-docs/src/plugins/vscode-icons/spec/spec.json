@@ -1,0 +1,28 @@
+{
+  "specVersion": 1,
+  "moduleId": "vscode-icons",
+  "moduleVersion": "1.1.0",
+  "goal": "Provide declarative offline vscode-icons file and folder icons with expanded and light/dark variants without executable script permissions.",
+  "capabilitiesRequired": [],
+  "capabilitiesProvided": [
+    "declarative.file-icon-theme"
+  ],
+  "dataContracts": [],
+  "acceptanceCases": [
+    {
+      "id": "vscode-icons-activates",
+      "title": "Register declarative vscode-icons theme entries without mutating workspace files",
+      "targetRoot": "module:vscode-icons",
+      "sideEffects": "isolated-only",
+      "steps": [
+        {
+          "kind": "autp-assert",
+          "target": "module:vscode-icons/theme",
+          "expect": {
+            "registered": true
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -3,11 +3,12 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { captureList } from '@tano.page/editor/motion';
 import { ArrowUp } from 'lucide-vue-next';
 import { isDataTableFilePath, isMarkdown, isWorkspaceInternalPath, parentPath, type FileEntry } from '@tano.page/protocol';
-import { uiLocale, t } from '@tano.page/workbench/i18n/i18n';
-import { vEnterStagger } from '@tano.page/workbench/shell/layout/enter-stagger';
+import { uiLocale, t } from '@tano.page/workbench/i18n';
+import { vEnterStagger } from '@tano.page/workbench/shell-workbench';
 import { indexFolderHomes, type FolderHomeFileName } from '../folder-home';
 import DocumentFileIcon from '../../documents/components/DocumentFileIcon.vue';
 import ResourceIcon from './ResourceIcon.vue';
+import { FILE_ICON_SIZES } from '@tano.page/workbench/file-icons/registry';
 import { standaloneLayout, type DirectoryLayout } from '../folder-home/layout';
 
 const props = defineProps<{
@@ -63,10 +64,10 @@ const fileSize = (file: FileEntry) => file.kind === 'directory' ? '—' : file.s
           <button type="button" class="folder-view-entry" :data-path="file.path" :title="file.name" @click="emit('open', file)">
             <span class="folder-view-name">
               <DocumentFileIcon v-if="homeFor(file)" :file="homeFor(file)!"
-                :icon="documentIcons?.[homeFor(file)!.id]" :load="loadDocumentIcon" :resource="{ ...file, folderHome: true }" />
+                :icon="documentIcons?.[homeFor(file)!.id]" :load="loadDocumentIcon" :resource="{ ...file, folderHome: true }" :size="FILE_ICON_SIZES.directory" />
               <DocumentFileIcon v-else-if="layout.icons.documents && file.kind === 'file' && (isMarkdown(file.path) || isDataTableFilePath(file.path))"
-                :file="file" :icon="documentIcons?.[file.id]" :load="isMarkdown(file.path) ? loadDocumentIcon : undefined" />
-              <ResourceIcon v-else :path="file.path" :name="file.name" :kind="file.kind" />
+                :file="file" :icon="documentIcons?.[file.id]" :load="isMarkdown(file.path) ? loadDocumentIcon : undefined" :size="FILE_ICON_SIZES.directory" />
+              <ResourceIcon v-else :path="file.path" :name="file.name" :kind="file.kind" :size="FILE_ICON_SIZES.directory" />
               <span>{{ file.name }}</span>
             </span>
             <template v-for="key in layout.columns.slice(1)" :key="key">

@@ -52,10 +52,11 @@ vi.mock('../../../packages/workbench/src/kernel-host/factory/modules', () => ({
 vi.mock('@tano.page/workspace/stores/workspace', () => ({
   useWorkspaceStore: () => ({ workspace: null, documents: [] }),
 }));
-vi.mock('@tano.page/workspace/adapter', () => ({ native: true, NativeAdapter: class {} }));
+vi.mock('@tano.page/workspace/adapter', () => ({ native: true, NativeAdapter: class {}, UnifiedSpaceAdapter: class {} }));
 vi.mock('@tano.page/workbench/platform', () => ({ mobile: false, initializePlatform: app.platform }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: app.windowLabel }) }));
 vi.mock('@tano.page/workbench/styles.css', () => ({}));
+vi.mock('@tano.page/editor/layered.css', () => ({}));
 vi.mock('@tano.page/workbench/features', async importOriginal => ({
   ...await importOriginal<typeof import('@tano.page/workbench/features')>(),
   isFeatureEnabled: app.feature,
@@ -63,7 +64,7 @@ vi.mock('@tano.page/workbench/features', async importOriginal => ({
 }));
 vi.mock('./distro/composable', () => ({ openDeviceComposition: app.compose }));
 vi.mock('./distro/CompositionRoot.vue', () => ({ default: { name: 'CompositionRoot' } }));
-vi.mock('@tano.page/workbench/settings-window', () => ({ settingsWindowRequest: () => undefined }));
+vi.mock('@tano.page/workbench/settings/settings-window', () => ({ settingsWindowRequest: () => undefined }));
 vi.mock('@tano.page/distro-docs/print-window', () => ({ startDocumentPrintWindow: app.print }));
 vi.mock('@tano.page/workbench/plugins/catalog', () => ({ HttpPluginCatalog: class {} }));
 vi.mock('@tano.page/workbench/distro/plugin-host', () => ({

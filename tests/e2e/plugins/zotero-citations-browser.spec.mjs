@@ -2,10 +2,9 @@
 import { expect, test } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { factoryPluginTestUrl as ORIGIN, toggleBuiltin } from '../../fixtures/factory-plugin.mjs';
 
 test.use({ locale: 'zh-CN' });
-
-const ORIGIN = process.env.TANO_PLUGIN_TEST_URL ?? 'http://127.0.0.1:43845';
 
 const SAMPLE_BIB = `
 @article{zhang2024rag,
@@ -93,18 +92,7 @@ test('zotero-citations: .bib import, citation insertion, sidebar, bibliography, 
     await waitForWorkbench(page);
     expect(fetchedAtBoot).toBe(false);
 
-    // 2. Enable zotero-citations from Marketplace -> 插件 -> 内置插件 (real factory distro toggle!)
-    await page.evaluate(() => {
-      const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
-      store.openPluginsTab({ section: 'plugins' });
-    });
-    const builtinSection = page.locator('[aria-label="内置插件"]');
-    await expect(builtinSection).toBeVisible();
-    const toggle = builtinSection.locator('[data-autp-id="market-builtin-toggle-zotero-citations"]');
-    await expect(toggle).toBeVisible();
-    await expect(toggle).toHaveAttribute('aria-checked', 'false');
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-checked', 'true', { timeout: 15000 });
+    await toggleBuiltin(page, expect, 'zotero-citations', true);
 
     // Authorize device execution if prompted or still blocked
     const trustBtn = page.getByRole('button', { name: /信任并授权运行|授权此版本运行|批准/ });
@@ -289,15 +277,7 @@ test('zotero-citations: .bib import, citation insertion, sidebar, bibliography, 
     console.log('[zotero-citations AUTP]', JSON.stringify(autpSummary));
     expect(autpSummary.available).toBe(true);
 
-    // 10. Unload / disable plugin via Marketplace Built-in toggle -> verify graceful degradation
-    await page.evaluate(() => {
-      const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
-      store.openPluginsTab({ section: 'plugins' });
-    });
-    const disableToggle = page.locator('[aria-label="内置插件"] [data-autp-id="market-builtin-toggle-zotero-citations"]');
-    await expect(disableToggle).toBeVisible();
-    await disableToggle.click();
-    await expect(disableToggle).toHaveAttribute('aria-checked', 'false', { timeout: 15000 });
+    await toggleBuiltin(page, expect, 'zotero-citations', false);
 
     await expect.poll(() =>
       page.evaluate(() => {
@@ -308,6 +288,8 @@ test('zotero-citations: .bib import, citation insertion, sidebar, bibliography, 
 
     const contentAfterDisable = await page.evaluate(async () => {
       const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+      const file = store.workspace.files.find(entry => entry.path === 'research-draft.md');
+      await store.openFileInNewTab(file);
       const doc = store.documents.find((d) => d.path === 'research-draft.md');
       return doc?.content ?? '';
     });

@@ -7,7 +7,13 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 let parser;
 export async function protocol() {
   if (!parser) {
-    const built = await build({ entryPoints: [join(root, 'packages/protocol/src/index.ts')], bundle: true, platform: 'node', format: 'esm', write: false, logLevel: 'silent' });
+    const built = await build({
+      stdin: {
+        contents: "export * from './index.ts'; export { parsePluginCatalog } from './plugins/plugin-catalog-format.ts';",
+        resolveDir: join(root, 'packages/protocol/src'),
+      },
+      bundle: true, platform: 'node', format: 'esm', write: false, logLevel: 'silent',
+    });
     parser = import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString('base64')}`);
   }
   return parser;

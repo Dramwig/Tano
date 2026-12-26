@@ -1,9 +1,9 @@
 <!-- // SPDX-License-Identifier: Apache-2.0 -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { resolveAssistantExtension, useWorkbenchRuntime } from '@tano.page/workbench/runtime';
-import ChangeDiff from '@tano.page/workbench/shell/components/diff/ChangeDiff.vue';
+import ChangeDiff from '@tano.page/workspace/documents/components/ChangeDiff.vue';
 import AssistantChangeList from '../components/proposals/AssistantChangeList.vue';
 import { useAssistantStore } from '../store';
 import type { ConversationChrome } from './host';

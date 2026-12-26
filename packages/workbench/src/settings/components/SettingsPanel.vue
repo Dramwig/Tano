@@ -19,8 +19,8 @@ import {
   UserRound,
   X,
 } from 'lucide-vue-next';
-import { defaultCapabilities, defaultEditorPreferences, type EditorPreferences } from '@tano.page/editor/runtime';
-import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
+import { defaultCapabilities, defaultEditorPreferences, type EditorPreferences } from '@tano.page/protocol/editor-runtime';
+import { vSurfaceMotion } from '../../primitives/surface-motion';
 import { isFeatureEnabled } from '../../features';
 import { glassMaterials, type AppearanceSelection } from '../../appearance/appearance';
 import { defaultSplitFontSettings, type SplitFontSettings, type VisualFontChoice } from '../../appearance/editor-font';
@@ -772,6 +772,7 @@ const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
           <input
             v-model="search"
             type="search"
+            data-view-search-input
             :placeholder="t('搜索设置…')"
             :aria-label="t('搜索设置')"
           />

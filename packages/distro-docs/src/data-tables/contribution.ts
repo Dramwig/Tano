@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { isDataTableFilePath, type PluginJson } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
-import { useTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
-import { createDataTableUiProvider } from '@tano.page/workbench/ui-tree/providers/table-provider';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import { useTrustedAssistantTools } from '@tano.page/workbench/protocol-registry';
+import { createDataTableUiProvider } from './table-provider';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import { createDataTablesAssistantToolsProvider } from './assistant-tools';
 import { defineAsyncComponent } from 'vue';
 import DataTablePane from './components/DataTablePane.vue';
@@ -28,7 +28,7 @@ import {
 export const dataTablesContribution: FactoryContributionDefinition = {
   id: 'data-tables',
   provides: [DATA_TABLES_QUERY_CAPABILITY, DATA_TABLES_LIST_CAPABILITY],
-  create: () => ({
+  create: ({ store }) => ({
     regions: [
       { id: 'data-table-block', component: defineAsyncComponent(() => import('./components/DataTableBlock.vue')) },
       { id: 'data-table-chart', component: defineAsyncComponent(() => import('./components/DataTableChartView.vue')) },
@@ -38,6 +38,9 @@ export const dataTablesContribution: FactoryContributionDefinition = {
       component: DataTablePane,
       renderWhileLoading: true,
       matches: ({ tabId, file }) => isTableTab(tabId) && (!file || isDataTableFilePath(file.path)),
+      async refresh() {
+        await store.refreshWorkspaceIndex?.({ dataTables: true });
+      },
     }],
     viewActionItems: [{
       id: 'data-table-controls',

@@ -14,7 +14,7 @@ import { useWorkbenchCalendar } from './use-workbench-calendar';
 import { useWorkbenchContributions } from '../shell/contributions/registry';
 import { paneTopbarToggles, sidebarHeaderNavigation, sidebarNavigation } from '../shells/workbench/navigation/placement';
 import { settingsTabView } from '../shell/contributions/shell-contribution';
-import type { NavigationItem } from '../shell/contributions/types';
+import type { NavigationContribution } from '../shell/contributions/types';
 
 export interface WorkbenchViewsDeps {
   store: WorkbenchViewsStorePort;
@@ -121,8 +121,8 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
     calendar.restoreCalendar();
     workspaceMenu.value = false;
   }
-  watch(navigationContext, (context) => {
-    plans.view = context === 'home' ? personalPlanScope : 'workspace';
+  watch(navigationContext, () => {
+    plans.view = personalPlanScope;
   });
 
   function selectWorkspaceView(id: string) {
@@ -130,7 +130,7 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
     if (navigationContext.value === 'home') personalPlanScope = plans.view;
     navigation.selectWorkspaceView(id as WorkspaceSidebarView);
     calendar.restoreCalendar();
-    if (id === 'events') plans.view = 'workspace';
+    if (id === 'events') plans.view = personalPlanScope;
   }
 
   function selectModule(id: string) {
@@ -225,7 +225,7 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
       .map((view) => ({ id: view.id, label: view.label })),
   ]);
 
-  const sidebarHeaderItems = computed<NavigationItem[]>(() => [
+  const sidebarHeaderItems = computed<NavigationContribution[]>(() => [
     ...(navigationModule.value === 'workspace'
       ? [
           ...sidebarHeaderNavigation(contributions).filter(item => item.available !== false),
@@ -244,8 +244,14 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
   const documentToolItems = computed(() => contributions.viewToolbarItems());
 
   function topbarVisibilityItems(tabId: string, hasDocument: boolean, activePane: boolean) {
+    const view = contributions.resolveTabView({ tabId });
+    const viewTopbar = view?.topbar;
+    const hideBreadcrumb =
+      (view ? !viewTopbar || viewTopbar.hidden || viewTopbar.hideBreadcrumb : false) ||
+      !tabId ||
+      tabId.startsWith('blank:');
     return [
-      ...contributions.entries('viewStatusItems').filter(item => item.id === 'breadcrumb' && !contributions.resolveTabView({ tabId })?.topbar?.hideBreadcrumb)
+      ...contributions.entries('viewStatusItems').filter(item => item.id === 'breadcrumb' && !hideBreadcrumb)
         .map(item => ({ id: item.id, label: item.label! })),
       ...(hasDocument || tabId.startsWith('attachment:')
         ? [{ id: 'document-status', get label() { return t('文章状态'); } }]

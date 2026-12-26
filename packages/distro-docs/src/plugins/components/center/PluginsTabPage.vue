@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from 'vue';
 import type { Workspace } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { WorkbenchActions, WorkbenchExtensions } from '@tano.page/workbench/runtime';
 
 const PluginInstaller = defineAsyncComponent(() => import('./PluginInstaller.vue'));

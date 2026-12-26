@@ -1,4 +1,4 @@
-import { isElement } from '@tano.page/editor/dom-realm';
+import { isElement } from '../../../primitives/dom-realm';
 import { t } from '../../../i18n/i18n';
 
 // Formatting bindings supplied by the Milkdown CommonMark and GFM presets.

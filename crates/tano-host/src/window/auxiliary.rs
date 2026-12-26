@@ -92,13 +92,43 @@ pub fn create_main(
                     builder
                 }
                 Kind::Settings => {
-                    let Some(parent) = handle.get_webview_window("main") else {
+                    let builder = builder.min_inner_size(700.0, 500.0);
+                    if let Some(parent) = handle.get_webview_window("main") {
+                        let Ok(owned) = builder.parent(&parent) else {
+                            return NewWindowResponse::Deny;
+                        };
+                        owned
+                    } else if let Some(parent) = handle.get_window("main") {
+                        #[cfg(windows)]
+                        {
+                            let Ok(hwnd) = parent.hwnd() else {
+                                return NewWindowResponse::Deny;
+                            };
+                            builder.owner_raw(hwnd)
+                        }
+                        #[cfg(target_os = "macos")]
+                        {
+                            let Ok(ns_window) = parent.ns_window() else {
+                                return NewWindowResponse::Deny;
+                            };
+                            builder.parent_raw(ns_window)
+                        }
+                        #[cfg(any(
+                            target_os = "linux",
+                            target_os = "dragonfly",
+                            target_os = "freebsd",
+                            target_os = "netbsd",
+                            target_os = "openbsd"
+                        ))]
+                        {
+                            let Ok(gtk_window) = parent.gtk_window() else {
+                                return NewWindowResponse::Deny;
+                            };
+                            builder.transient_for_raw(&gtk_window)
+                        }
+                    } else {
                         return NewWindowResponse::Deny;
-                    };
-                    let Ok(owned) = builder.min_inner_size(700.0, 500.0).parent(&parent) else {
-                        return NewWindowResponse::Deny;
-                    };
-                    owned
+                    }
                 }
             };
             match builder.build() {

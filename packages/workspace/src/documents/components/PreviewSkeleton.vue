@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { previewLoadingLabels, previewSkeletonKind, type PreviewSkeletonKind } from '../../files/preview-skeleton';
 import { officeDefaultColumnWidth, officeRowHeight, officeRowNumberWidth } from '../../files/preview-skeleton';
 import '@tano.page/workbench/styles/overlays/loading-skeleton.css';

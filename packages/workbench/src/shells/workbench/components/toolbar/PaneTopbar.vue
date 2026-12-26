@@ -7,7 +7,6 @@ import {
   List,
   LockKeyhole,
   PanelLeftOpen,
-  Puzzle,
 } from 'lucide-vue-next';
 import type { WorkspacePane } from '@tano.page/protocol';
 import { t } from '../../../../i18n/i18n';
@@ -24,13 +23,28 @@ import { useWorkbenchContributions } from '../../../../shell/contributions/regis
 import { paneTopbarPlacement } from '../../navigation/placement';
 import ButtonVisibilityGroup from './ButtonVisibilityGroup.vue';
 import WorkspaceBreadcrumb from '../sidebar/WorkspaceBreadcrumb.vue';
+import { useWindowContext } from '../../windows/context';
+import { handleWindowDragDblClick, handleWindowDragMouseDown } from '../../windows/window-drag';
 
 const props = defineProps<{
   pane: WorkspacePane;
   active?: OpenDocument;
   tab?: DocumentTab;
   isAuxiliaryWindow: boolean;
+  windowDrag?: boolean;
 }>();
+
+const windowContext = useWindowContext();
+
+function onTopbarMouseDown(event: MouseEvent) {
+  if (!props.windowDrag) return;
+  handleWindowDragMouseDown(event, windowContext.native);
+}
+
+function onTopbarDblClick(event: MouseEvent) {
+  if (!props.windowDrag) return;
+  handleWindowDragDblClick(event, windowContext.native);
+}
 
 const shell = inject(workbenchShellKey);
 const prefs = inject(workbenchPrefsKey);
@@ -80,6 +94,18 @@ const paneContext = computed(() => ({
 }));
 const activeTabView = computed(() => contributions.resolveTabView(paneContext.value));
 const topbar = computed(() => activeTabView.value?.topbar);
+const viewHasTopbar = computed(
+  () => !activeTabView.value || Boolean(topbar.value && !topbar.value.hidden),
+);
+const hideBreadcrumb = computed(() =>
+  Boolean(
+    !viewHasTopbar.value ||
+      topbar.value?.hideBreadcrumb ||
+      !props.pane.activeId ||
+      props.tab?.blank ||
+      props.pane.activeId.startsWith('blank:'),
+  ),
+);
 const placement = computed(() => paneTopbarPlacement(contributions, paneContext.value));
 const viewStatusComponent = computed(() => contributions.get('viewStatusItems', 'document-status')?.component);
 </script>
@@ -93,6 +119,9 @@ const viewStatusComponent = computed(() => contributions.get('viewStatusItems', 
     :group-class="topbar?.className ? 'topbar ' + topbar.className : 'topbar'"
     :label="topbar?.label ?? t('文档顶部栏')"
     :menu-label="t('顶部栏显示设置')"
+    :data-window-drag="windowDrag ? '' : undefined"
+    @mousedown="onTopbarMouseDown"
+    @dblclick="onTopbarDblClick"
     @open="closeButtonVisibilityMenus"
   >
     <div
@@ -147,11 +176,12 @@ const viewStatusComponent = computed(() => contributions.get('viewStatusItems', 
         label: t('面包屑'),
         kind: 'component',
       }"
-      v-if="isVisible('breadcrumb') && !topbar?.hideBreadcrumb"
+      v-if="isVisible('breadcrumb') && !hideBreadcrumb"
       :workspace-id="workspace?.id"
       :workspace-name="workspace?.name ?? 'Tano'"
       :workspace-icon="store.workspaceSettings.icon"
       :workspace-mode="workspace?.remote?.kind === 'ssh' ? 'ssh' : store.isDemo ? 'demo' : store.isWeb ? 'web' : 'local'"
+      :hide-workspace="workspace?.id === 'tano-personal-space'"
       :entries="workspace?.files ?? []"
       :folder-home-file-name="store.workspaceSettings.folderHomeFileName"
       :document-icons="treeDocumentIcons"
@@ -201,17 +231,17 @@ const viewStatusComponent = computed(() => contributions.get('viewStatusItems', 
         </component>
       </template>
       <template v-if="tab?.pluginDetail">
-        <Puzzle :size="14" /><span class="breadcrumb-current">{{ tab.pluginDetail.name }}</span>
+        <span class="breadcrumb-current">{{ tab.pluginDetail.name }}</span>
       </template>
       <template v-if="tab?.pluginView">
-        <Puzzle :size="14" /><span
+        <span
           class="breadcrumb-current"
           :title="contributions.service('plugins')?.getViewHeaderTitle(store.pluginRuntime, tab.pluginView)"
           >{{ contributions.service('plugins')?.getViewHeaderTitle(store.pluginRuntime, tab.pluginView) || tab.pluginView.label }}</span
         >
       </template>
       <template v-if="activeTabView?.tab && !tab?.pluginDetail && !tab?.pluginView">
-        <component :is="activeTabView.tab.icon" :size="14" /><span class="breadcrumb-current">{{ activeTabView.tab.label }}</span>
+        <span class="breadcrumb-current">{{ activeTabView.tab.label }}</span>
       </template>
     </WorkspaceBreadcrumb>
     <component
@@ -241,7 +271,7 @@ const viewStatusComponent = computed(() => contributions.get('viewStatusItems', 
       section="leading"
       :is-visible="isVisible"
     />
-    <div class="topbar-right" :data-surface-role="topbar?.surfaceRole">
+    <div v-if="viewHasTopbar" class="topbar-right" :data-surface-role="topbar?.surfaceRole">
       <component
         :is="contributions.get('regions', 'plugin-view-header')?.component"
         v-if="tab?.pluginView && workspace && contributions.get('regions', 'plugin-view-header')"
@@ -285,7 +315,7 @@ const viewStatusComponent = computed(() => contributions.get('viewStatusItems', 
           workspaceStatusLabel &&
           (!store.isDemo ||
             !isVisible('breadcrumb') ||
-            topbar?.hideBreadcrumb)
+            hideBreadcrumb)
         "
         :class="store.isDemo ? 'demo-badge' : 'local-badge'"
         :title="store.isDemo ? t('浏览器演示 · 数据仅保存在本浏览器') : undefined"

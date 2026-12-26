@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { LoaderCircle, MessageSquare, Plus, Search } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { useAssistantStore } from '../store';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { openAssistantPage } from '../context/navigation';
-import { vScrollFade } from '@tano.page/workbench/shell/layout/scroll-fade';
+import { vScrollFade } from '@tano.page/workbench/shell-workbench';
 const assistant = useAssistantStore();
 const workspace = useWorkspaceStore();
 const query = ref('');

@@ -7,7 +7,8 @@ import {
 import { composeDocumentSuites, documentBaseModules, tanoWorkbenchDistroManifest } from '@tano.page/distro-docs/distro-manifest';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { markdownDemoLocaleFromPath } from '@tano.page/workspace/markdown-demo-routes';
-import { NativeAdapter } from '@tano.page/workspace/adapter';
+import { NativeAdapter, UnifiedSpaceAdapter } from '@tano.page/workspace/adapter';
+import { mobile } from '@tano.page/workbench/platform';
 import type { Pinia } from 'pinia';
 import type { WorkspaceAdapter } from '@tano.page/protocol';
 import { profileInstallations } from './seed-profiles';
@@ -65,7 +66,7 @@ export async function openDeviceComposition(native: boolean, signal?: AbortSigna
   let demo: ReturnType<typeof import('@tano.page/workspace/markdown-demo').createMarkdownDemo> | undefined;
   async function prepareAdapter() {
     if (actual) return;
-    if (native) actual = new NativeAdapter();
+    if (native) actual = mobile ? new NativeAdapter() : new UnifiedSpaceAdapter();
     else {
       const { createMarkdownDemo } = await import('@tano.page/workspace/markdown-demo');
       demo = createMarkdownDemo(demoLocale);

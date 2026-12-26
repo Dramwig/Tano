@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed, nextTick, ref, watch } from 'vue';
 import { Check, Monitor, Plus, RefreshCw, Search, X } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import ModalBackdrop from '@tano.page/workbench/shell/components/ModalBackdrop.vue';
+import { t } from '@tano.page/workbench/i18n';
+import ModalBackdrop from '@tano.page/workbench/components/ModalBackdrop.vue';
 import { useWindowContext } from '@tano.page/workbench/windows/context';
 import { useSshStore } from '../store';
 

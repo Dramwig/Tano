@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { assertPluginCatalogTransition, comparePluginVersions, parsePluginCatalog, type PluginReleaseCatalog } from './plugin-catalog';
+import { assertPluginCatalogTransition, comparePluginVersions, parsePluginCatalog, resolveRecommendedCatalogRelease, resolvePluginCatalogIcon, type PluginReleaseCatalog } from './plugin-catalog-format';
 
 const catalog = (): PluginReleaseCatalog => ({ catalogVersion: 1, name: '测试目录', updatedAt: '2026-10-09T00:00:00.000Z',
   publishers: [{ id: 'author', name: '作者', homepage: 'https://example.com/author', pluginIds: ['example'] }],
@@ -38,4 +38,72 @@ it('orders numeric version triplets rather than lexicographic labels', () => {
   expect(comparePluginVersions('1.10.0', '1.9.0')).toBe(1);
   expect(comparePluginVersions('0.99.9', '1.0.0')).toBe(-1);
   expect(comparePluginVersions('10000000000000000001.0.0', '10000000000000000000.0.0')).toBe(1);
+});
+
+it('reads optional metadata without changing Format 1 and rejects unsafe or oversized values', () => {
+  const data = catalog();
+  data.description = 'Team directory';
+  data.categories = [{ id: 'diagrams', label: '绘图' }];
+  data.labels = [{ id: 'diagram', label: 'Diagram' }];
+  Object.assign(data.releases[0]!, {
+    category: 'diagrams',
+    tags: ['diagram'],
+    keywords: ['思维导图'],
+    readme: '# Help',
+    icon: './icons/diagram.png',
+    iconDark: './icons/diagram-dark.png',
+    iconBackground: '#18181b',
+  });
+  expect(parsePluginCatalog(JSON.stringify(data))).toEqual(data);
+  expect(resolvePluginCatalogIcon(data.releases[0]!.icon!, 'https://example.com/catalog/index.json')).toBe('https://example.com/catalog/icons/diagram.png');
+  expect(resolvePluginCatalogIcon(data.releases[0]!.iconDark!, 'https://example.com/catalog/index.json')).toBe('https://example.com/catalog/icons/diagram-dark.png');
+  for (const icon of ['javascript:alert(1)', '//other.example.com/x.png', 'http://example.com/icon.png', 'https://user@example.com/a.png']) {
+    expect(() => parsePluginCatalog(JSON.stringify({ ...data, releases: [{ ...data.releases[0], icon }] }))).toThrow();
+    expect(() => parsePluginCatalog(JSON.stringify({ ...data, releases: [{ ...data.releases[0], iconDark: icon }] }))).toThrow();
+  }
+  for (const iconBackground of ['red', 'url(javascript:alert(1))', '#12', '#12345', 'rgb(0,0,0)']) {
+    expect(() => parsePluginCatalog(JSON.stringify({ ...data, releases: [{ ...data.releases[0], iconBackground }] }))).toThrow();
+  }
+  const transparentBg = { ...data, releases: [{ ...data.releases[0], iconBackground: 'transparent' }] };
+  expect(parsePluginCatalog(JSON.stringify(transparentBg)).releases[0]!.iconBackground).toBe('transparent');
+  const manifestWithIcons = {
+    ...data,
+    releases: [{
+      ...data.releases[0]!,
+      manifest: {
+        ...data.releases[0]!.manifest,
+        icon: './assets/icon.svg',
+        iconDark: './assets/icon-dark.svg',
+        iconBackground: '#f7efe2',
+      },
+    }],
+  };
+  expect(parsePluginCatalog(JSON.stringify(manifestWithIcons)).releases[0]!.manifest).toMatchObject({
+    icon: './assets/icon.svg',
+    iconDark: './assets/icon-dark.svg',
+    iconBackground: '#f7efe2',
+  });
+  expect(() => parsePluginCatalog(JSON.stringify({
+    ...data,
+    releases: [{ ...data.releases[0]!, manifest: { ...data.releases[0]!.manifest, icon: '../escape.svg' } }],
+  }))).toThrow();
+  for (const metadata of [{ readme: 'x'.repeat(32769) }, { category: 'missing' }, { tags: Array(13).fill('diagram') }]) {
+    expect(() => parsePluginCatalog(JSON.stringify({ ...data, releases: [{ ...data.releases[0], ...metadata }] }))).toThrow();
+  }
+});
+
+it('selects the highest compatible published version and still exposes withdrawn history', () => {
+  const original = catalog().releases[0]!;
+  const newest = { ...original, manifest: {
+    ...original.manifest, manifestVersion: 2, apiVersion: 1, version: '3.0.0', permissions: [],
+    platforms: ['desktop-local'], views: [], commands: [],
+  } };
+  const data = parsePluginCatalog(JSON.stringify({ ...catalog(), releases: [
+    original, newest,
+    { ...original, status: 'withdrawn', reason: 'withdrawn', manifest: { ...original.manifest, version: '4.0.0' } },
+  ] }));
+  const results = resolveRecommendedCatalogRelease(data.releases, { coreVersion: '0.23.1', platform: 'web' });
+  expect(results.recommended?.manifest.version).toBe('1.0.0');
+  expect(results.latestPublished?.manifest.version).toBe('3.0.0');
+  expect(results.allVersions.map(release => release.manifest.version)).toEqual(['4.0.0', '3.0.0', '1.0.0']);
 });

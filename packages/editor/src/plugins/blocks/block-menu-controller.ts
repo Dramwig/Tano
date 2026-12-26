@@ -34,6 +34,8 @@ export interface BlockMenuState {
   y: number;
   doc: Node;
   selectionMenu?: boolean;
+  readonlyMenu?: boolean;
+  selectionRange?: { from: number; to: number };
 }
 
 export type BlockSubmenuKind = 'convert' | 'wrap' | 'copy';
@@ -68,6 +70,7 @@ export interface BlockMenuControllerOptions {
   setApplying: (value: boolean) => void;
   setTransitioningSource: (value: boolean) => void;
   onError: (message: string) => void;
+  onUnlockPage?: () => void;
 }
 
 export function createBlockMenuController(options: BlockMenuControllerOptions) {
@@ -88,6 +91,7 @@ export function createBlockMenuController(options: BlockMenuControllerOptions) {
     setApplying,
     setTransitioningSource,
     onError,
+    onUnlockPage,
   } = options;
 
   const blockMenuElement = ref<HTMLElement>();
@@ -200,9 +204,69 @@ export function createBlockMenuController(options: BlockMenuControllerOptions) {
     openBlockMenu(event, undefined, true);
   }
 
+  function readonlySelectionRange(view: EditorView): { from: number; to: number } | undefined {
+    if (!view.state.selection.empty) {
+      return { from: view.state.selection.from, to: view.state.selection.to };
+    }
+    const domSelection = document.getSelection();
+    if (!domSelection || domSelection.isCollapsed || domSelection.rangeCount === 0) return undefined;
+    const range = domSelection.getRangeAt(0);
+    if (!view.dom.contains(range.commonAncestorContainer)) return undefined;
+    try {
+      const from = view.posAtDOM(range.startContainer, range.startOffset);
+      const to = view.posAtDOM(range.endContainer, range.endOffset);
+      if (from === to) return undefined;
+      return from < to ? { from, to } : { from: to, to: from };
+    } catch {
+      return undefined;
+    }
+  }
+
   function openBlockMenu(event: MouseEvent, anchor?: HTMLElement, preserveSelection = false) {
     const editor = getEditor();
-    if (!editor || readonly() || isDisposed()) return;
+    if (!editor || isDisposed()) return;
+    if (readonly()) {
+      editor.action((ctx) => {
+        const view = ctx.get(editorViewCtx);
+        const selectionRange = readonlySelectionRange(view);
+        const index = blockIndexFromEvent(view, event.target);
+        if ((index == null || index < 0) && !selectionRange) {
+          if (blockMenu.value) closeBlockMenu(false);
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        if (blockMenu.value) closeBlockMenu(false);
+        rightClickSelection = null;
+        selectionBeforeMenu = null;
+        blockMenu.value = {
+          index: index != null && index >= 0 ? index : 0,
+          x: Math.max(8, event.clientX),
+          y: Math.max(8, event.clientY),
+          doc: view.state.doc,
+          selectionMenu: Boolean(selectionRange),
+          selectionRange,
+          readonlyMenu: true,
+        };
+        const openedMenu = blockMenu.value;
+        void nextTick(() => {
+          const menu = blockMenuElement.value;
+          if (!menu || blockMenu.value !== openedMenu) return;
+          blockMenu.value = {
+            ...openedMenu,
+            x: Math.max(8, Math.min(openedMenu.x, window.innerWidth - menu.offsetWidth - 8)),
+            y: Math.max(
+              8,
+              openedMenu.y + menu.offsetHeight > window.innerHeight - 8
+                ? openedMenu.y - menu.offsetHeight
+                : Math.min(openedMenu.y, window.innerHeight - menu.offsetHeight - 8),
+            ),
+          };
+          menu.focus({ preventScroll: true });
+        });
+      });
+      return;
+    }
     editor.action((ctx) => {
       const view = ctx.get(editorViewCtx);
       if (anchor && view.state.selection instanceof BlockRangeSelection) preserveSelection = true;
@@ -413,6 +477,23 @@ export function createBlockMenuController(options: BlockMenuControllerOptions) {
     if (!current) return null;
     const view = ctx.get(editorViewCtx);
     if (!view.state.doc.eq(current.doc)) return null;
+    if (current.selectionRange) {
+      const { from, to } = current.selectionRange;
+      if (table) {
+        const $from = view.state.doc.resolve(from);
+        const $to = view.state.doc.resolve(to);
+        for (let depth = $from.depth; depth > 0; depth--) {
+          if (
+            $from.node(depth).type.name === 'table' &&
+            $to.depth >= depth &&
+            $to.node(depth) === $from.node(depth)
+          ) {
+            return Fragment.from($from.node(depth));
+          }
+        }
+      }
+      return view.state.doc.slice(from, to).content;
+    }
     if (table) {
       const { $from, $to } = view.state.selection;
       for (let depth = $from.depth; depth > 0; depth--) {
@@ -425,9 +506,11 @@ export function createBlockMenuController(options: BlockMenuControllerOptions) {
         }
       }
     }
-    return current.selectionMenu || view.state.selection instanceof BlockRangeSelection
-      ? view.state.selection.content().content
-      : Fragment.from(blockTree(view.state.doc)[current.index]!.node);
+    if (current.selectionMenu || view.state.selection instanceof BlockRangeSelection) {
+      return view.state.selection.content().content;
+    }
+    const entry = blockTree(view.state.doc)[current.index];
+    return entry ? Fragment.from(entry.node) : null;
   }
 
   const specialCopyFormats = computed(() => {
@@ -449,7 +532,12 @@ export function createBlockMenuController(options: BlockMenuControllerOptions) {
   async function blockMenuAction(action: string) {
     const current = blockMenu.value;
     const editor = getEditor();
-    if (!current || !editor || readonly()) return;
+    if (!current || !editor) return;
+    if (action === 'unlock-page') {
+      closeBlockMenu(false);
+      onUnlockPage?.();
+      return;
+    }
     if (
       [
         'copy',
@@ -477,10 +565,10 @@ export function createBlockMenuController(options: BlockMenuControllerOptions) {
         });
       } catch (error) {
         onError(error instanceof Error ? error.message : '无法转换复制内容');
-        closeBlockMenu(!current.selectionMenu);
+        closeBlockMenu(!current.selectionMenu && !current.readonlyMenu);
         return;
       }
-      closeBlockMenu(!current.selectionMenu);
+      closeBlockMenu(!current.selectionMenu && !current.readonlyMenu);
       if (copied !== null) {
         try {
           if (copied.html !== undefined) {
@@ -507,7 +595,7 @@ export function createBlockMenuController(options: BlockMenuControllerOptions) {
       }
       return;
     }
-    if (current.selectionMenu) {
+    if (readonly() || current.readonlyMenu || current.selectionMenu) {
       closeBlockMenu(false);
       return;
     }
@@ -623,7 +711,14 @@ export function createBlockMenuController(options: BlockMenuControllerOptions) {
       void blockMenuAction(defaultCopyAction.value);
       return;
     }
-    if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.isComposing) {
+    if (
+      !blockMenu.value?.readonlyMenu &&
+      event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      !event.isComposing
+    ) {
       const action = (
         {
           ArrowUp: 'move-up',

@@ -7,7 +7,7 @@ import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowLeft, ArrowRight, A
 import type { Component } from 'vue';
 import { Plugin, PluginKey, TextSelection } from '@milkdown/kit/prose/state';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
-import { CellSelection, TableMap } from '@milkdown/kit/prose/tables';
+import { CellSelection, columnResizingPluginKey, TableMap } from '@milkdown/kit/prose/tables';
 import { tableColors } from '@tano.page/protocol';
 import type { TableColor } from '@tano.page/protocol';
 import { activateEditorPanel, announceEditorPanel, createEditorPanel, onOtherEditorPanel } from '../core/editor-panel';
@@ -62,6 +62,9 @@ export function tableControls(readonly: () => boolean) {
       const marker = document.createElement('div');
       marker.className = 'tano-table-line-drop';
       marker.hidden = true;
+      const colResize = document.createElement('div');
+      colResize.className = 'tano-table-col-resize';
+      colResize.setAttribute('aria-hidden', 'true');
       const insertionControls = document.createElement('div');
       insertionControls.className = 'tano-table-insert-controls';
       insertionControls.hidden = true;
@@ -82,9 +85,9 @@ export function tableControls(readonly: () => boolean) {
       const colorGroups = document.createElement('div');
       palette.append(colorGroups);
       menu.append(items, palette);
-      controls.append(outline, marker, insertionControls, insertionLine, menu);
+      controls.append(outline, marker, colResize, insertionControls, insertionLine, menu);
       host.append(controls);
-      let hovered: { pos: number; row: number; column: number } | null = null;
+      let hovered: { pos: number; cell: { row: number; column: number } | null } | null = null;
       let selected: TableTarget | null = null;
       let stopPanel: (() => void) | undefined;
       let pending: { id: number; x: number; y: number; doc: ProseNode; target: TableTarget; dragging: boolean; to: number | null } | null = null;
@@ -95,6 +98,15 @@ export function tableControls(readonly: () => boolean) {
       let insertionTable: number | null = null;
       let activeInsertion: HTMLButtonElement | null = null;
       let insertions: { button: HTMLButtonElement; target: TableTarget; action: 'before' | 'after' }[] = [];
+      let trackingColResize = false;
+      let colResizeMicrotask = false;
+
+      const hasColResize = () => (columnResizingPluginKey.getState(view.state)?.activeHandle ?? -1) > -1;
+      const hideColResize = () => {
+        if (colResize.classList.contains('is-visible')) colResize.classList.remove('is-visible');
+        if (colResize.classList.contains('is-dragging')) colResize.classList.remove('is-dragging');
+        if (colResize.classList.contains('is-last')) colResize.classList.remove('is-last');
+      };
 
       const hideInsertions = () => {
         insertionControls.hidden = insertionLine.hidden = true;
@@ -150,10 +162,12 @@ export function tableControls(readonly: () => boolean) {
       };
       const geometry = () => {
         if (!hovered) return null;
-        const cell = cellDOM(hovered.pos, hovered.row, hovered.column);
-        const table = cell?.closest('table');
+        const cell = hovered.cell ? cellDOM(hovered.pos, hovered.cell.row, hovered.cell.column) : null;
+        if (hovered.cell && !cell) return null;
+        const anchor = cell ?? cellDOM(hovered.pos, 0, 0);
+        const table = anchor?.closest('table');
         const wrapper = table?.closest('.tableWrapper') ?? table;
-        if (!cell || !table || !wrapper) return null;
+        if (!anchor || !table || !wrapper) return null;
         const bounds = table.getBoundingClientRect();
         const clip = wrapper.getBoundingClientRect();
         const viewport = surface.getBoundingClientRect();
@@ -161,12 +175,12 @@ export function tableControls(readonly: () => boolean) {
         const right = Math.min(bounds.right, clip.right, viewport.right, viewportSize.width);
         const top = Math.max(bounds.top, viewport.top, 0);
         const bottom = Math.min(bounds.bottom, viewport.bottom, viewportSize.height);
-        const border = getComputedStyle(table.rows[0]?.cells[0] ?? cell);
+        const border = getComputedStyle(table.rows[0]?.cells[0] ?? anchor);
         const pixelRatio = viewportSize.ratio;
         // Collapsed borders are painted on device pixels; DOM bounds can remain fractional.
         const borderCenter = (edge: number, width: string) =>
           (Math.round(edge * pixelRatio) + Math.round((parseFloat(width) || 1) * pixelRatio) / 2) / pixelRatio;
-        return { cell: cell.getBoundingClientRect(), origin: host.getBoundingClientRect(), bounds, left, right, top, bottom,
+        return { cell: cell ? cell.getBoundingClientRect() : null, origin: host.getBoundingClientRect(), bounds, left, right, top, bottom,
           borderLeft: borderCenter(bounds.left, border.borderLeftWidth),
           borderTop: borderCenter(bounds.top, border.borderTopWidth),
           viewportLeft: Math.max(viewport.left, 0), viewportRight: Math.min(viewport.right, viewportSize.width) };
@@ -255,9 +269,9 @@ export function tableControls(readonly: () => boolean) {
               showLine = true;
               insertionLine.style.transform = column ? 'translateX(-50%)' : 'translateY(-50%)';
               Object.assign(insertionLine.style, column ? {
-                left: `${boundary - g.origin.left}px`, top: `${g.bounds.top - g.origin.top}px`, width: 'var(--tano-table-stroke-width, 3px)', height: `${g.bounds.height}px`,
+                left: `${boundary - g.origin.left}px`, top: `${g.bounds.top - g.origin.top}px`, width: 'var(--tano-table-stroke-width, 2px)', height: `${g.bounds.height}px`,
               } : {
-                left: `${g.left - g.origin.left}px`, top: `${boundary - g.origin.top}px`, width: `${g.right - g.left}px`, height: 'var(--tano-table-stroke-width, 3px)',
+                left: `${g.left - g.origin.left}px`, top: `${boundary - g.origin.top}px`, width: `${g.right - g.left}px`, height: 'var(--tano-table-stroke-width, 2px)',
               });
             }
           }
@@ -300,16 +314,23 @@ export function tableControls(readonly: () => boolean) {
         const selectedDOM = selected ? cellDOM(selected.pos, selected.axis === 'row' ? selected.index : 0,
           selected.axis === 'column' ? selected.index : 0) : null;
         const selectedRect = selectedDOM?.getBoundingClientRect();
-        const x = (Math.max(g.left, g.cell.left) + Math.min(g.right, g.cell.right)) / 2;
-        const y = (g.cell.top + g.cell.bottom) / 2;
-        setHidden(grips.column, g.cell.right <= g.left || g.cell.left >= g.right);
-        setHidden(grips.row, false);
-        const selectedY = selected?.axis === 'column' ? g.bounds.top : y;
-        if (selected && (grips[selected.axis].hidden || selectedY < g.top || selectedY > g.bottom)) close();
-        grips.column.style.left = `${x - 14 - g.origin.left}px`;
-        grips.column.style.top = `${g.borderTop - 14 - g.origin.top}px`;
-        grips.row.style.left = `${Math.max(g.borderLeft, g.left, g.viewportLeft + 14) - 14 - g.origin.left}px`;
-        grips.row.style.top = `${y - 14 - g.origin.top}px`;
+        const resizingColumn = hasColResize() && !selected && !pending && menu.hidden;
+        if (g.cell && !resizingColumn) {
+          const x = (Math.max(g.left, g.cell.left) + Math.min(g.right, g.cell.right)) / 2;
+          const y = (g.cell.top + g.cell.bottom) / 2;
+          setHidden(grips.column, g.cell.right <= g.left || g.cell.left >= g.right);
+          setHidden(grips.row, false);
+          const selectedY = selected?.axis === 'column' ? g.bounds.top : y;
+          if (selected && (grips[selected.axis].hidden || selectedY < g.top || selectedY > g.bottom)) close();
+          grips.column.style.left = `${x - 14 - g.origin.left}px`;
+          grips.column.style.top = `${g.borderTop - 14 - g.origin.top}px`;
+          grips.row.style.left = `${Math.max(g.borderLeft, g.left, g.viewportLeft + 14) - 14 - g.origin.left}px`;
+          grips.row.style.top = `${y - 14 - g.origin.top}px`;
+        } else {
+          setHidden(grips.column, true);
+          setHidden(grips.row, true);
+          if (selected) close();
+        }
         if (selected) {
           const rect = selectedRect;
           if (rect) {
@@ -323,6 +344,73 @@ export function tableControls(readonly: () => boolean) {
         }
         applyInsertions();
         positionMenu();
+      };
+      const positionColResize = () => {
+        if (readonly() || view.isDestroyed || !menu.hidden || pending) { hideColResize(); return; }
+        const resizing = columnResizingPluginKey.getState(view.state);
+        if (!resizing || resizing.activeHandle < 0 || resizing.activeHandle >= view.state.doc.content.size) {
+          hideColResize();
+          return;
+        }
+        const dom = view.nodeDOM(resizing.activeHandle);
+        const cell = isHTMLElement(dom) ? dom : null;
+        const table = cell?.closest('table');
+        const wrapper = table?.closest('.tableWrapper') ?? table;
+        if (!cell || !table || !wrapper) { hideColResize(); return; }
+        const $cell = view.state.doc.resolve(resizing.activeHandle);
+        const tableNode = $cell.depth >= 2 ? $cell.node(-1) : null;
+        const cellNode = $cell.nodeAfter;
+        if (!tableNode || tableNode.type.name !== 'table' || !cellNode) { hideColResize(); return; }
+        const map = TableMap.get(tableNode);
+        const col = map.colCount($cell.pos - $cell.start(-1)) + (cellNode.attrs.colspan ?? 1) - 1;
+        const isLast = col === map.width - 1;
+        const origin = host.getBoundingClientRect();
+        const bounds = table.getBoundingClientRect();
+        const clip = wrapper.getBoundingClientRect();
+        const viewport = surface.getBoundingClientRect();
+        const cellRect = cell.getBoundingClientRect();
+        const ratio = window.devicePixelRatio || 1;
+        const left = Math.max(bounds.left, clip.left, viewport.left, 0);
+        const right = Math.min(bounds.right, clip.right, viewport.right, window.innerWidth);
+        const visibleTop = Math.max(bounds.top, viewport.top, 0);
+        const visibleBottom = Math.min(bounds.bottom, viewport.bottom, window.innerHeight);
+        if (bounds.height <= 0 || left >= right || visibleTop >= visibleBottom) { hideColResize(); return; }
+        const parsedBorder = Number.parseFloat(getComputedStyle(isLast ? table : cell).borderRightWidth);
+        const stroke = Number.isFinite(parsedBorder) ? parsedBorder : 1;
+        const seamRight = isLast ? bounds.right : cellRect.right;
+        const seamX = stroke > 0
+          ? (Math.round((seamRight - stroke) * ratio) + Math.round(stroke * ratio) / 2) / ratio
+          : Math.round(seamRight * ratio) / ratio;
+        if (seamX < left - 1 || seamX > right + 1) { hideColResize(); return; }
+        const pillY = bounds.height <= 32
+          ? bounds.height / 2
+          : Math.max(16, Math.min(bounds.height - 16, (visibleTop + visibleBottom) / 2 - bounds.top));
+        colResize.style.left = `${seamX - origin.left}px`;
+        colResize.style.top = `${bounds.top - origin.top}px`;
+        colResize.style.height = `${bounds.height}px`;
+        colResize.style.setProperty('--tano-col-resize-pill-y', `${pillY}px`);
+        colResize.classList.toggle('is-last', isLast);
+        colResize.classList.toggle('is-dragging', !!resizing.dragging);
+        colResize.classList.add('is-visible');
+      };
+      const onColResizeMove = () => {
+        if (colResizeMicrotask) return;
+        colResizeMicrotask = true;
+        queueMicrotask(() => {
+          colResizeMicrotask = false;
+          positionColResize();
+        });
+      };
+      const syncColResizeTracking = () => {
+        const dragging = !readonly() && !!columnResizingPluginKey.getState(view.state)?.dragging;
+        if (dragging && !trackingColResize) {
+          trackingColResize = true;
+          window.addEventListener('mousemove', onColResizeMove);
+          hide();
+        } else if (!dragging && trackingColResize) {
+          trackingColResize = false;
+          window.removeEventListener('mousemove', onColResizeMove);
+        }
       };
       const select = (target: TableTarget) => {
         const selection = tableLineSelection(view.state.doc, target);
@@ -498,9 +586,9 @@ export function tableControls(readonly: () => boolean) {
       };
       for (const axis of ['row', 'column'] as const) {
         const grip = grips[axis];
-        const target = (): TableTarget | null => hovered ? { pos: hovered.pos, axis, index: hovered[axis] } : null;
+        const target = (): TableTarget | null => hovered?.cell ? { pos: hovered.pos, axis, index: hovered.cell[axis] } : null;
         grip.addEventListener('pointerdown', event => {
-          if (event.button !== 0 || readonly()) return;
+          if (event.button !== 0 || readonly() || grip.hidden) return;
           const current = target();
           if (!current) return;
           event.preventDefault(); event.stopPropagation();
@@ -510,7 +598,7 @@ export function tableControls(readonly: () => boolean) {
         });
         grip.addEventListener('click', event => {
           event.preventDefault();
-          if (event.detail === 0 && !readonly()) { const current = target(); if (current) open(current); }
+          if (event.detail === 0 && !readonly() && !grip.hidden) { const current = target(); if (current) open(current); }
         });
       }
       const onMove = (event: PointerEvent) => {
@@ -534,7 +622,7 @@ export function tableControls(readonly: () => boolean) {
           let nearest = Infinity;
           let to = 0;
           for (let i = 0; i < (axis === 'row' ? map.height : map.width); i++) {
-            const dom = cellDOM(pending.target.pos, axis === 'row' ? i : hovered!.row, axis === 'column' ? i : 0);
+            const dom = cellDOM(pending.target.pos, axis === 'row' ? i : (hovered?.cell?.row ?? 0), axis === 'column' ? i : 0);
             if (!dom) continue;
             const rect = dom.getBoundingClientRect();
             const distance = Math.abs(axis === 'row' ? event.clientY - (rect.top + rect.bottom) / 2 : event.clientX - (rect.left + rect.right) / 2);
@@ -543,28 +631,20 @@ export function tableControls(readonly: () => boolean) {
           const g = geometry();
           const overTable = g && event.clientX >= g.left - 28 && event.clientX <= g.right + 28 && event.clientY >= g.top - 28 && event.clientY <= g.bottom + 28;
           pending.to = overTable ? to : null;
-          const dom = cellDOM(pending.target.pos, axis === 'row' ? to : hovered!.row, axis === 'column' ? to : 0);
+          const dom = cellDOM(pending.target.pos, axis === 'row' ? to : (hovered?.cell?.row ?? 0), axis === 'column' ? to : 0);
           const rect = dom?.getBoundingClientRect();
           marker.hidden = !overTable || to === pending.target.index || !rect;
           if (g && rect) Object.assign(marker.style, axis === 'row' ? {
-            left: `${g.left - g.origin.left}px`, top: `${(to > pending.target.index ? rect.bottom : rect.top) - g.origin.top}px`, width: `${g.right - g.left}px`, height: 'var(--tano-table-stroke-width, 3px)',
+            left: `${g.left - g.origin.left}px`, top: `${(to > pending.target.index ? rect.bottom : rect.top) - g.origin.top}px`, width: `${g.right - g.left}px`, height: 'var(--tano-table-stroke-width, 2px)',
           } : {
-            left: `${(to > pending.target.index ? rect.right : rect.left) - g.origin.left}px`, top: `${g.top - g.origin.top}px`, width: 'var(--tano-table-stroke-width, 3px)', height: `${g.bottom - g.top}px`,
+            left: `${(to > pending.target.index ? rect.right : rect.left) - g.origin.left}px`, top: `${g.top - g.origin.top}px`, width: 'var(--tano-table-stroke-width, 2px)', height: `${g.bottom - g.top}px`,
           });
           return;
         }
+        if (trackingColResize || columnResizingPluginKey.getState(view.state)?.dragging) return;
         if (!menu.hidden) return;
         if (!(isElement(event.target)) || controls.contains(event.target)) return;
-        let cell = event.target.closest('td, th');
-        if (!cell && surface.contains(event.target)) {
-          const table = [...view.dom.querySelectorAll('table')].find(table => {
-            const bounds = table.getBoundingClientRect();
-            const clip = (table.closest('.tableWrapper') ?? table).getBoundingClientRect();
-            return event.clientX >= Math.max(bounds.left, clip.left) - 28 && event.clientX <= Math.min(bounds.right, clip.right) + 12 &&
-              event.clientY >= bounds.top - 28 && event.clientY <= bounds.bottom + 12;
-          });
-          cell = table?.querySelector('td, th') ?? null;
-        }
+        const cell = event.target.closest('td, th');
         if (cell && view.dom.contains(cell)) {
           const resolved = view.state.doc.resolve(view.posAtDOM(cell, 0));
           for (let depth = resolved.depth; depth > 0; depth--) {
@@ -572,13 +652,30 @@ export function tableControls(readonly: () => boolean) {
             const pos = resolved.before(depth);
             const map = TableMap.get(resolved.node(depth));
             const rect = map.findCell(resolved.before(depth + 2) - pos - 1);
-            hovered = { pos, row: rect.top, column: rect.left };
+            hovered = { pos, cell: { row: rect.top, column: rect.left } };
             position();
             return;
           }
         }
-        const g = geometry();
-        if (!g || event.clientX < g.left - 24 || event.clientX > g.right + 12 || event.clientY < g.top - 24 || event.clientY > g.bottom + 12) hide();
+        if (surface.contains(event.target)) {
+          const table = [...view.dom.querySelectorAll('table')].find(table => {
+            const bounds = table.getBoundingClientRect();
+            const clip = (table.closest('.tableWrapper') ?? table).getBoundingClientRect();
+            return event.clientX >= Math.max(bounds.left, clip.left) - 28 && event.clientX <= Math.min(bounds.right, clip.right) + 12 &&
+              event.clientY >= bounds.top - 28 && event.clientY <= bounds.bottom + 12;
+          });
+          const anchor = table?.rows[0]?.cells[0] ?? table?.querySelector('td, th') ?? null;
+          if (anchor && view.dom.contains(anchor)) {
+            const resolved = view.state.doc.resolve(view.posAtDOM(anchor, 0));
+            for (let depth = resolved.depth; depth > 0; depth--) {
+              if (resolved.node(depth).type.name !== 'table') continue;
+              hovered = { pos: resolved.before(depth), cell: null };
+              position();
+              return;
+            }
+          }
+        }
+        if (hovered) hide();
       };
       const onUp = (event: PointerEvent) => {
         if (!pending || event.pointerId !== pending.id) return;
@@ -638,14 +735,18 @@ export function tableControls(readonly: () => boolean) {
       document.addEventListener('keydown', onDragKeyDown, true);
       window.addEventListener('blur', onCancel);
       surface.addEventListener('pointerleave', onLeave);
-      const reposition = () => { if (hovered) position(); };
+      const reposition = () => {
+        if (hovered) position();
+        if (hasColResize()) positionColResize();
+      };
       let positionFrame: number | undefined;
       const schedulePosition = (event?: Event) => {
-        if (!hovered) return;
+        const colResizing = hasColResize();
+        if (!hovered && !colResizing) return;
         const target = event?.target;
         if (event?.type === 'scroll' && isElement(target) && !target.contains(host) && !host.contains(target)) return;
         const ownScroll = event?.type === 'scroll' && target === scroll;
-        if (ownScroll && scroll && !selected && !pending && menu.hidden && scroll.scrollLeft === documentLeft) return;
+        if (ownScroll && scroll && !selected && !pending && menu.hidden && !colResizing && scroll.scrollLeft === documentLeft) return;
         if (positionFrame !== undefined) return;
         positionFrame = requestAnimationFrame(() => {
           positionFrame = undefined;
@@ -659,11 +760,17 @@ export function tableControls(readonly: () => boolean) {
       return {
         update(next, previous) {
           view = next;
+          syncColResizeTracking();
           if (readonly() || !previous.doc.eq(next.state.doc)) hide();
-          else if (hovered) position();
+          else if (hovered && !trackingColResize) position();
+          positionColResize();
         },
         destroy() {
-          hide(); stopPosition(); stopOther();
+          hide(); hideColResize(); stopPosition(); stopOther();
+          if (trackingColResize) {
+            trackingColResize = false;
+            window.removeEventListener('mousemove', onColResizeMove);
+          }
           if (positionFrame !== undefined) cancelAnimationFrame(positionFrame);
           document.removeEventListener('pointermove', onMove);
           document.removeEventListener('pointerup', onUp);

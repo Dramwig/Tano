@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
-import { vScrollFade } from '@tano.page/workbench/shell/layout/scroll-fade';
+import { t } from '@tano.page/workbench/i18n';
+import { vScrollFade } from '@tano.page/workbench/shell-workbench';
 defineProps<{ items: readonly { heading: { level: number; text: string }; index: number }[]; activeIndex: number; hasHeadings: boolean }>();
 const emit = defineEmits<{ select: [index: number] }>();
 </script>

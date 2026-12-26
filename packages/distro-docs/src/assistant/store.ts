@@ -1,15 +1,15 @@
 import { computed, onScopeDispose, ref, watch } from 'vue';
 import { defineStore, getActivePinia } from 'pinia';
 import {
-  fileHandlers,
   isAssistantModelId,
   parseAssistantSession,
   parseAssistantAnswers,
   relativeWorkspaceReference,
 } from '@tano.page/protocol';
-import type { AssistantQuestion, AssistantQuestionAnswer, AssistantUserInput, FileEntry } from '@tano.page/protocol';
+import type { AssistantQuestion, AssistantQuestionAnswer, AssistantUserInput } from '@tano.page/protocol';
 import type { AssistantActivity, AssistantConnection, AssistantQuotaResult, AssistantMessage, AssistantProposal, AssistantReasoningSelection, AssistantSession, AssistantSkillSummary, AssistantSource, AssistantTranscriptionRequest } from '@tano.page/protocol';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import { PERSONAL_SPACE_ID } from '@tano.page/workspace/adapter';
 import { nativeAttachments } from '@tano.page/workspace/files/attachments';
 import { recordHelpCompleted } from '@tano.page/workbench/help/help-checklist';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
@@ -19,9 +19,9 @@ import { runAssistant, AssistantWaitingError } from './engine';
 import { AssistantRunError } from './completion';
 import type { AssistantTextPhase } from './completion';
 import { assistantHistory, assistantToolLabel } from './results';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { uiLocale } from '@tano.page/workbench/i18n';
 import { assistantCopy, assistantTaskPrompts, formatAssistantText } from './language';
-import { assistantAttachmentBytes, describeAssistantAttachment, maxAssistantAttachments, readAssistantAttachments } from './context/attachments';
+import { readAssistantAttachments } from './context/attachments';
 import type { AssistantDraftAttachment } from './context/attachments';
 import { extractAttachment } from './distro/ports/document-ports';
 import { isReadableOfficeOrPdfPath } from './agents/office-reader';
@@ -33,7 +33,7 @@ import { createAssistantConnectionActions } from './context/connection-actions';
 import { loadCodingProjectRules, type ManagedDocumentBridge } from './agents/coding-harness';
 import { loadExternalMcpBridge } from './agents/mcp-client';
 import { buildAssistantPluginBridge } from './agents/plugin-bridge-builder';
-import { resolveTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
+import { resolveTrustedAssistantTools } from '@tano.page/workbench/protocol-registry';
 import type { AssistantAgentSuiteEvent } from '@tano.page/protocol';
 import { buildAssistantSkillRegistry, listAvailableSkills } from './skills';
 import { buildForkedSession, compactSessionWithLlm, rollbackCodeCheckpoint } from './context/compaction';
@@ -45,20 +45,8 @@ import {
   type StickyWorkflowMode,
 } from './composer/workflow-commands';
 import {
-  listAssistantSlashCommands,
-  parseSlashCommandInvocation,
-  slashCommandRequiresModel,
-} from './composer/slash-commands';
-import {
-  MAX_QUEUED_MESSAGES,
-  cloneDraftSnapshot,
-  createQueuedMessage,
   dequeueQueuedMessage,
-  enqueueQueuedMessage,
   hasDraftContent,
-  removeQueuedMessage,
-  reorderQueuedMessage,
-  takeLastQueuedMessage,
   type AssistantDraftSnapshot,
   type AssistantQueuedMessage,
 } from './composer/message-queue';
@@ -67,44 +55,32 @@ import {
   type AssistantBtwState,
   type AssistantSessionSlot,
 } from './session-slots';
+import {
+  autoReferenceActiveFilePreferenceKey,
+  codingModePreferenceKey,
+  displayModePreferenceKey,
+  eagerUiTreePreferenceKey,
+  preferredAutoReferenceActiveFile,
+  preferredCodingMode,
+  preferredDisplayMode,
+  preferredEagerUiTree,
+  savePreferenceFlag,
+} from './state/preferences';
+import { createAssistantAttachmentActions } from './state/attachment-actions';
+import {
+  createAssistantDraftQueue,
+  type QueuedSlashCommandHandler,
+  type QueuedSlashCommandResult,
+} from './state/draft-queue';
 
 export type { AssistantBtwState } from './session-slots';
+export type { QueuedSlashCommandHandler, QueuedSlashCommandResult } from './state/draft-queue';
 
 export type AssistantConnectionCheck = { fingerprint: string; elapsedMs?: number; checkedAt?: number; message: string; failed: boolean };
 
 export type AssistantDisplayMode = 'sidebar' | 'floating' | 'fullscreen' | 'window';
 
-export type QueuedSlashCommandResult =
-  | 'not-handled'
-  | 'continue'
-  | 'pause'
-  | { sendDraft: AssistantDraftSnapshot };
-export type QueuedSlashCommandHandler = (
-  draft: AssistantQueuedMessage,
-) => Promise<QueuedSlashCommandResult> | QueuedSlashCommandResult;
-
 export const assistantConnectionRequiredMessage = '请先配置模型连接';
-
-const displayModePreferenceKey = 'tano.preference.assistantDisplayMode';
-const codingModePreferenceKey = 'tano.preference.assistantCodingMode';
-const autoReferenceActiveFilePreferenceKey = 'tano.preference.assistantAutoReferenceActiveFile';
-const eagerUiTreePreferenceKey = 'tano.preference.assistantEagerUiTree';
-function preferredDisplayMode(): 'sidebar' | 'floating' {
-  try { return localStorage.getItem(displayModePreferenceKey) === 'sidebar' ? 'sidebar' : 'floating'; }
-  catch { return 'floating'; }
-}
-function preferredCodingMode(): boolean {
-  try { return localStorage.getItem(codingModePreferenceKey) !== '0'; }
-  catch { return true; }
-}
-function preferredAutoReferenceActiveFile(): boolean {
-  try { return localStorage.getItem(autoReferenceActiveFilePreferenceKey) !== '0'; }
-  catch { return true; }
-}
-function preferredEagerUiTree(): boolean {
-  try { return localStorage.getItem(eagerUiTreePreferenceKey) === '1'; }
-  catch { return false; }
-}
 
 export const useAssistantStore = defineStore('assistant', () => createAssistantState());
 export const useInlineAssistantStore = defineStore('inline-assistant', () => createAssistantState(true));
@@ -241,11 +217,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
   function setCodingMode(enabled: boolean) {
     if (inline || background || busy.value || loading.value || applying.value) return;
     codingMode.value = enabled;
-    try {
-      localStorage.setItem(codingModePreferenceKey, enabled ? '1' : '0');
-    } catch {
-      /* Storage may be unavailable. */
-    }
+    savePreferenceFlag(codingModePreferenceKey, enabled ? '1' : '0');
   }
   function toggleCodingMode() {
     if (!canUseCodingMode.value) return;
@@ -254,21 +226,13 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
   const autoReferenceActiveFile = ref(preferredAutoReferenceActiveFile());
   function setAutoReferenceActiveFile(enabled: boolean) {
     autoReferenceActiveFile.value = enabled;
-    try {
-      localStorage.setItem(autoReferenceActiveFilePreferenceKey, enabled ? '1' : '0');
-    } catch {
-      /* Storage may be unavailable. */
-    }
+    savePreferenceFlag(autoReferenceActiveFilePreferenceKey, enabled ? '1' : '0');
   }
   const eagerUiTree = ref<boolean>(inline || background ? false : preferredEagerUiTree());
   function setEagerUiTree(enabled: boolean) {
     if (inline || background) return;
     eagerUiTree.value = enabled;
-    try {
-      localStorage.setItem(eagerUiTreePreferenceKey, enabled ? '1' : '0');
-    } catch {
-      /* Storage may be unavailable. */
-    }
+    savePreferenceFlag(eagerUiTreePreferenceKey, enabled ? '1' : '0');
   }
   const displayMode = ref<AssistantDisplayMode>(inline ? 'floating' : preferredDisplayMode());
   const fullscreenTabId = ref('');
@@ -325,7 +289,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     displayMode.value = mode;
     // Fullscreen and detached window are transient layouts; remember the reusable in-window layout.
     if (!inline && mode !== 'fullscreen' && mode !== 'window') {
-      try { localStorage.setItem(displayModePreferenceKey, mode); } catch { /* Storage may be unavailable. */ }
+      savePreferenceFlag(displayModePreferenceKey, mode);
     }
     if (wasFullscreen && mode !== 'fullscreen' && wasAssistantTabActive) {
       leaveAssistantTab();
@@ -395,7 +359,6 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     get: () => sessionSlots.active.value.queuedMessages.value,
     set: (value: AssistantQueuedMessage[]) => { sessionSlots.active.value.queuedMessages.value = value; },
   });
-  let queuedSlashHandler: QueuedSlashCommandHandler | undefined;
   function togglePluginContext(key: string) {
     if (loading.value || applying.value || (!queueEnabled && busy.value)) return;
     pluginContextKeys.value = pluginContextKeys.value.includes(key)
@@ -433,111 +396,23 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     set: (value: string) => { sessionSlots.active.value.progress.value = value; },
   });
   const hasDraft = computed(() => !!(prompt.value.trim() || attachments.value.length));
-  function addClipboardAttachments(
-    pasted: readonly File[],
-    fingerprints?: readonly (string | undefined)[],
-    workspacePaths?: readonly (string | undefined)[],
-  ): { notice: string; items: AssistantDraftAttachment[] } {
-    if (!attachmentsEnabled || !workspace.workspace || loading.value || applying.value || (!queueEnabled && busy.value))
-      return { notice: t('当前无法添加附件'), items: [] };
-    let notice = '';
-    const next = [...attachments.value];
-    const items: AssistantDraftAttachment[] = [];
-    let bytes = next.reduce((total, item) => total + (item.workspacePath && item.kind !== 'image' ? 0 : item.file.size), 0);
-    for (const [index, file] of pasted.entries()) {
-      const attachment = describeAssistantAttachment(file, fingerprints?.[index], workspacePaths?.[index]);
-      if (!attachment) {
-        notice ||= t('无法读取附件：{0}', [file.name]);
-        continue;
-      }
-      // 同一张图片多次粘贴时复用已有附件，只上传一份，正文各处共享同一索引。
-      const existing = attachment.kind === 'image' && attachment.fingerprint
-        ? next.find(item => item.kind === 'image' && item.file.size === attachment.file.size && item.fingerprint === attachment.fingerprint)
-        : undefined;
-      if (existing) {
-        items.push(existing);
-        continue;
-      }
-      if (next.length >= maxAssistantAttachments) {
-        notice ||= t('一次最多添加 {0} 个附件', [maxAssistantAttachments]);
-        break;
-      }
-      if (next.some(item => item.name === attachment.name)) {
-        const dot = attachment.name.lastIndexOf('.');
-        const stem = dot > 0 ? attachment.name.slice(0, dot) : attachment.name;
-        const ext = dot > 0 ? attachment.name.slice(dot) : '';
-        let suffix = 2;
-        while (next.some(item => item.name === `${stem} (${suffix})${ext}`)) suffix++;
-        attachment.name = `${stem} (${suffix})${ext}`;
-      }
-      const countsTowardUpload = !(attachment.workspacePath && attachment.kind !== 'image');
-      if (countsTowardUpload && bytes + file.size > assistantAttachmentBytes.text + assistantAttachmentBytes.media) {
-        notice ||= t('附件超过大小限制：{0}', [attachment.name]);
-        continue;
-      }
-      next.push(attachment);
-      items.push(attachment);
-      if (countsTowardUpload) bytes += file.size;
-    }
-    attachments.value = next;
-    return { notice, items };
-  }
-  function removeAttachment(id: string) {
-    if (!loading.value && !applying.value && (queueEnabled || !busy.value)) attachments.value = attachments.value.filter(item => item.id !== id);
-  }
-  async function attachWorkspaceFileWithResult(
-    file: Pick<FileEntry, 'path' | 'name'>,
-  ): Promise<{ attached: boolean; alreadyAttached?: boolean; item?: AssistantDraftAttachment; notice: string }> {
-    const currentWorkspace = workspace.workspace;
-    const targetSessionId = session.value?.id;
-    if (!attachmentsEnabled || !currentWorkspace || (!queueEnabled && busy.value) || loading.value || applying.value) {
-      return { attached: false, notice: t('当前无法添加附件') };
-    }
-    const fingerprint = `workspace:${currentWorkspace.id}:${file.path}`;
-    const existing = attachments.value.find(item => item.fingerprint === fingerprint);
-    if (existing) return { attached: false, alreadyAttached: true, item: existing, notice: '' };
-    if (attachments.value.length >= maxAssistantAttachments) {
-      return { attached: false, notice: t('一次最多添加 {0} 个附件', [maxAssistantAttachments]) };
-    }
-    const attachmentService = runtime.attachments
-      ?? (runtime.native && runtime.adapter.mode === 'desktop' ? nativeAttachments : undefined);
-    let bytes: Uint8Array | undefined;
-    try {
-      if (attachmentService?.readAttachment) {
-        bytes = await attachmentService.readAttachment(currentWorkspace.id, file.path);
-      } else if (attachmentService?.imageUrl) {
-        const url = attachmentService.imageUrl(currentWorkspace, '', relativeWorkspaceReference('', file.path));
-        if (!url) return { attached: false, notice: t('无法读取附件：{0}', [file.path]) };
-        const response = await fetch(url);
-        if (!response.ok) return { attached: false, notice: t('无法读取附件：{0}', [file.path]) };
-        bytes = new Uint8Array(await response.arrayBuffer());
-      } else {
-        return { attached: false, notice: t('无法读取附件：{0}', [file.path]) };
-      }
-    } catch {
-      return { attached: false, notice: t('无法读取附件：{0}', [file.path]) };
-    }
-    if (
-      !opened.value ||
-      session.value?.id !== targetSessionId ||
-      (!queueEnabled && busy.value) ||
-      loading.value ||
-      applying.value ||
-      workspace.workspace?.id !== currentWorkspace.id
-    ) {
-      return { attached: false, notice: '' };
-    }
-    const afterExisting = attachments.value.find(item => item.fingerprint === fingerprint);
-    if (afterExisting) return { attached: false, alreadyAttached: true, item: afterExisting, notice: '' };
-    const mime = fileHandlers.resolve(file.path).mimeType;
-    const attachmentFile = new File([bytes.slice().buffer], file.name, { type: mime });
-    const added = addClipboardAttachments([attachmentFile], [fingerprint], [file.path]);
-    return { attached: added.items.length > 0, item: added.items[0], notice: added.notice };
-  }
-  async function attachWorkspaceFile(file: Pick<FileEntry, 'path' | 'name'>): Promise<boolean> {
-    const result = await attachWorkspaceFileWithResult(file);
-    return result.attached;
-  }
+  const {
+    addClipboardAttachments,
+    removeAttachment,
+    attachWorkspaceFileWithResult,
+    attachWorkspaceFile,
+  } = createAssistantAttachmentActions({
+    attachmentsEnabled,
+    queueEnabled,
+    workspace,
+    runtime,
+    opened,
+    session,
+    attachments,
+    loading,
+    applying,
+    busy,
+  });
   function setBuiltInPrompt(value: string) {
     const slot = sessionSlots.active.value;
     slot.builtInPrompt = value;
@@ -842,244 +717,51 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       return null;
     }
   }
-  function captureDraft(): AssistantDraftSnapshot {
-    return cloneDraftSnapshot({
-      prompt: prompt.value,
-      files: files.value,
-      selection: selection.value,
-      attachments: attachments.value,
-      pluginContextKeys: pluginContextKeys.value,
-      promptOrigin: keepsBuiltInPrompt(sessionSlots.active.value, prompt.value) ? 'builtin' : 'user',
-    });
-  }
-  function clearLiveComposer(clearSelection = false) {
-    prompt.value = '';
-    attachments.value = [];
-    pluginContextKeys.value = [];
-    if (clearSelection) selection.value = null;
-  }
-  function restoreDraftToComposer(draft: AssistantDraftSnapshot) {
-    if (draft.promptOrigin === 'builtin') setBuiltInPrompt(draft.prompt);
-    else prompt.value = draft.prompt;
-    files.value = [...draft.files];
-    selection.value = draft.selection ? { ...draft.selection } : null;
-    attachments.value = [...draft.attachments];
-    pluginContextKeys.value = [...draft.pluginContextKeys];
-  }
-  function parseQueuedSlashCommand(draft: AssistantDraftSnapshot, targetSession = session.value) {
-    const commands = listAssistantSlashCommands({
-      canUseCodingMode: canUseCodingMode.value,
-      codingMode: codingMode.value,
-      hasMessages: !!targetSession?.messages.length,
-      skillCount: availableSkills.value.length,
-      demo,
-    });
-    const parsed = parseSlashCommandInvocation(draft.prompt, commands);
-    if (!parsed) return null;
-    if (draft.attachments.length && !slashCommandRequiresModel(parsed)) return null;
-    return parsed;
-  }
-  function validateDraftForDispatch(draft: AssistantDraftSnapshot, targetSession = session.value): boolean {
-    if (!hasDraftContent(draft)) return false;
-    const slot = sessionSlots.forId(targetSession?.id);
-    const parsedSlash = parseQueuedSlashCommand(draft, targetSession);
-    const requiresModel = !parsedSlash || slashCommandRequiresModel(parsedSlash);
-    if (requiresModel) {
-      const { resolvedConnection, resolvedModel } = resolveSessionModel(targetSession);
-      if (!resolvedConnection) { slot.error.value = assistantConnectionRequiredMessage; return false; }
-      if (!isAssistantModelId(resolvedModel)) { slot.error.value = '请为当前对话选择模型'; return false; }
-    }
-    if (draft.prompt.length > 20_000) { slot.error.value = '问题超过 20,000 字，请缩短后发送'; return false; }
-    return true;
-  }
-  function enqueue(override?: Partial<AssistantDraftSnapshot>): boolean {
-    if (!transport || !queueEnabled || applying.value || loading.value) return false;
-    if (!override && !hasDraft.value) return false;
-    const draft = override
-      ? cloneDraftSnapshot({
-          prompt: override.prompt ?? '',
-          files: override.files ?? [],
-          selection: override.selection ?? null,
-          attachments: override.attachments ?? [],
-          pluginContextKeys: override.pluginContextKeys ?? [],
-          promptOrigin: override.promptOrigin ?? 'user',
-        })
-      : captureDraft();
-    if (!validateDraftForDispatch(draft)) return false;
-    const queued = createQueuedMessage(draft);
-    const result = enqueueQueuedMessage(queuedMessages.value, queued, MAX_QUEUED_MESSAGES);
-    if (!result.added) {
-      error.value = `待发送队列已满（最多 ${MAX_QUEUED_MESSAGES} 条）`;
-      return false;
-    }
-    queuedMessages.value = result.queue;
-    error.value = '';
-    if (!override) clearLiveComposer(true);
-    return true;
-  }
-  function setQueuedSlashCommandHandler(handler?: QueuedSlashCommandHandler): () => void {
-    queuedSlashHandler = handler;
-    return () => {
-      if (queuedSlashHandler === handler) queuedSlashHandler = undefined;
-    };
-  }
-  async function tryRunQueuedSlashCommand(
-    draft: AssistantQueuedMessage,
-    targetSession: AssistantSession | null,
-  ): Promise<QueuedSlashCommandResult> {
-    const isActive = !targetSession || session.value?.id === targetSession.id;
-    if (isActive && queuedSlashHandler) return queuedSlashHandler(draft);
-    const parsed = parseQueuedSlashCommand(draft, targetSession);
-    if (!parsed) return 'not-handled';
-    if (parsed.command.requiresModel && !parsed.command.allowWhileBusy) return 'not-handled';
-    switch (parsed.command.id) {
-      case 'btw': {
-        if (!isActive) return 'pause';
-        const question = parsed.args.trim();
-        if (!question) return 'pause';
-        void askBtw(question);
-        return 'continue';
-      }
-      case 'compact': {
-        if (!targetSession?.messages.length) return 'continue';
-        const completed = await compactCurrentSession(parsed.args || undefined, targetSession);
-        return completed && !sessionSlots.forId(targetSession.id).error.value ? 'continue' : 'pause';
-      }
-      case 'new': {
-        if (!isActive) return 'pause';
-        newSession({ preserveQueue: true, preserveDraft: true });
-        return parsed.args ? { sendDraft: { ...draft, prompt: parsed.args } } : 'continue';
-      }
-      case 'fork': {
-        if (!isActive) return 'pause';
-        const lastMessage = targetSession?.messages.at(-1);
-        if (!lastMessage) return parsed.args ? 'pause' : 'continue';
-        await forkSession(lastMessage.id, { preserveQueue: true, preserveDraft: true });
-        if (error.value) return 'pause';
-        return parsed.args ? { sendDraft: { ...draft, prompt: parsed.args } } : 'continue';
-      }
-      case 'coding': {
-        if (!isActive) return 'pause';
-        if (!canUseCodingMode.value) return parsed.args ? 'pause' : 'continue';
-        if (parsed.args) {
-          if (!codingMode.value) setCodingMode(true);
-          return { sendDraft: { ...draft, prompt: parsed.args } };
-        }
-        toggleCodingMode();
-        return 'continue';
-      }
-      default:
-        return 'pause';
-    }
-  }
-  async function dispatchQueuedDraft(draft: AssistantQueuedMessage, targetSession?: AssistantSession | null) {
-    let target = targetSession ?? session.value;
-    let current: AssistantQueuedMessage | undefined = draft;
-    while (current) {
-      const slot = sessionSlots.forId(target?.id);
-      if (!transport || slot.busy.value || slot.applying.value || loading.value) return;
-      const epoch = generation;
-      const wasActive = !target || session.value?.id === target.id;
-      const outcome = await tryRunQueuedSlashCommand(current, target);
-      if (outcome === 'not-handled') {
-        await executeDraft(current, false, target ?? undefined);
-        return;
-      }
-      if (wasActive && session.value && session.value.id !== target?.id) {
-        target = session.value;
-      }
-      const activeSlot = sessionSlots.forId(target?.id);
-      if (epoch !== generation || activeSlot.busy.value || activeSlot.applying.value || loading.value) return;
-      if (typeof outcome === 'object' && 'sendDraft' in outcome) {
-        await executeDraft(outcome.sendDraft, false, target ?? undefined);
-        return;
-      }
-      if (activeSlot.steerPending) {
-        current = activeSlot.steerPending;
-        activeSlot.steerPending = undefined;
-        continue;
-      }
-      if (outcome === 'pause' || activeSlot.pendingUserInput.value || !queueEnabled || !activeSlot.queuedMessages.value.length) return;
-      const next = dequeueQueuedMessage(activeSlot.queuedMessages.value);
-      activeSlot.queuedMessages.value = next.queue;
-      current = next.item;
-    }
-  }
-  function removeQueued(id: string) {
-    const result = removeQueuedMessage(queuedMessages.value, id);
-    queuedMessages.value = result.queue;
-  }
-  function reorderQueued(id: string, toIndex: number) {
-    if (!queueEnabled || applying.value || loading.value) return;
-    queuedMessages.value = reorderQueuedMessage(queuedMessages.value, id, toIndex);
-  }
-  function editQueued(id?: string): boolean {
-    if (!queueEnabled || applying.value || loading.value) return false;
-    const taken = id ? removeQueuedMessage(queuedMessages.value, id) : takeLastQueuedMessage(queuedMessages.value);
-    if (!taken.item) return false;
-    let nextQueue = taken.queue;
-    if (hasDraft.value) {
-      const current = createQueuedMessage(captureDraft());
-      const pushed = enqueueQueuedMessage(nextQueue, current, MAX_QUEUED_MESSAGES);
-      if (!pushed.added) {
-        error.value = `待发送队列已满（最多 ${MAX_QUEUED_MESSAGES} 条）`;
-        return false;
-      }
-      nextQueue = pushed.queue;
-    }
-    queuedMessages.value = nextQueue;
-    error.value = '';
-    restoreDraftToComposer(taken.item);
-    return true;
-  }
-  async function steerQueued(id: string) {
-    if (!transport || !queueEnabled || applying.value || loading.value) return;
-    const target = session.value;
-    const slot = sessionSlots.forId(target?.id);
-    const taken = removeQueuedMessage(slot.queuedMessages.value, id);
-    if (!taken.item) return;
-    if (!validateDraftForDispatch(taken.item, target)) return;
-    slot.queuedMessages.value = taken.queue;
-    if (slot.busy.value) {
-      if (slot.steerPending) slot.queuedMessages.value = [slot.steerPending, ...slot.queuedMessages.value];
-      slot.steerPending = taken.item;
-      slot.controller?.abort();
-      return;
-    }
-    await dispatchQueuedDraft(taken.item, target);
-  }
-  async function steerDraft() {
-    if (!transport || !queueEnabled || applying.value || loading.value || !hasDraft.value) return;
-    const target = session.value;
-    const slot = sessionSlots.forId(target?.id);
-    const draft = captureDraft();
-    if (!validateDraftForDispatch(draft, target)) return;
-    const item = createQueuedMessage(draft);
-    slot.error.value = '';
-    clearLiveComposer(true);
-    if (slot.busy.value) {
-      if (slot.steerPending) slot.queuedMessages.value = [slot.steerPending, ...slot.queuedMessages.value];
-      slot.steerPending = item;
-      slot.controller?.abort();
-      return;
-    }
-    if (slot.pendingUserInput.value) {
-      slot.pendingUserInput.value.request.status = 'cancelled';
-      delete slot.pendingUserInput.value.request.answers;
-      sessionSlots.setPendingUserInput(target?.id, null);
-      slot.answerUserInput = undefined;
-    }
-    await dispatchQueuedDraft(item, target);
-  }
-  async function resumeQueue() {
-    const target = session.value;
-    const slot = sessionSlots.forId(target?.id);
-    if (!transport || !queueEnabled || slot.busy.value || slot.applying.value || loading.value || !slot.queuedMessages.value.length) return;
-    const next = dequeueQueuedMessage(slot.queuedMessages.value);
-    if (!next.item) return;
-    slot.queuedMessages.value = next.queue;
-    await dispatchQueuedDraft(next.item, target);
-  }
+  const {
+    captureDraft,
+    clearLiveComposer,
+    validateDraftForDispatch,
+    enqueue,
+    setQueuedSlashCommandHandler,
+    dispatchQueuedDraft,
+    removeQueued,
+    reorderQueued,
+    editQueued,
+    steerQueued,
+    steerDraft,
+    resumeQueue,
+  } = createAssistantDraftQueue({
+    queueEnabled,
+    demo,
+    connectionRequiredMessage: assistantConnectionRequiredMessage,
+    hasTransport: () => !!transport,
+    getGeneration: () => generation,
+    sessionSlots,
+    session,
+    prompt,
+    files,
+    selection,
+    attachments,
+    pluginContextKeys,
+    queuedMessages,
+    hasDraft,
+    error,
+    loading,
+    applying,
+    canUseCodingMode,
+    codingMode,
+    availableSkills,
+    keepsBuiltInPrompt,
+    setBuiltInPrompt,
+    resolveSessionModel,
+    askBtw,
+    compactCurrentSession,
+    newSession,
+    forkSession,
+    setCodingMode,
+    toggleCodingMode,
+    executeDraft: (draft, clearLiveDraft, targetSession) => executeDraft(draft, clearLiveDraft, targetSession),
+  });
   async function executeDraft(draft: AssistantDraftSnapshot, clearLiveDraft: boolean, targetSession?: AssistantSession) {
     if (!transport || loading.value || !hasDraftContent(draft)) return;
     const requestLocale = uiLocale.value;
@@ -1610,7 +1292,8 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     const expected = scope(); loading.value = true; error.value = '';
     try {
       await reloadConnections();
-      const loaded = inline || background ? [] : await transport.loadSessions(expected.id);
+      const unmountedPersonalSpace = expected.id === PERSONAL_SPACE_ID && !expected.path;
+      const loaded = inline || background || unmountedPersonalSpace ? [] : await transport.loadSessions(expected.id);
       if (epoch !== generation) return;
       for (const target of loaded) for (const message of target.messages) {
         if (message.state === 'running' || message.state === 'waiting') {

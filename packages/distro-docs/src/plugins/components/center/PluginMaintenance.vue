@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { uiLocale, t } from '@tano.page/workbench/i18n/i18n';
+import { uiLocale, t } from '@tano.page/workbench/i18n';
 import { computed, inject, ref, watch } from 'vue';
 import { pluginCacheLimit, pluginPackageLimit } from '@tano.page/protocol';
 import { workbenchPrefsKey } from '@tano.page/workbench/shell/workbench-context';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { PluginPackageCache } from '@tano.page/workbench/plugins/catalog/packages';
+import { PluginPackageCache } from '@tano.page/workbench/plugins/packages';
 import type { PluginCacheEntry } from '@tano.page/workbench/plugins/runtime/cache-storage';
 const props = defineProps<{ id: string; developerMode?: boolean }>();
 const workbench = inject(workbenchPrefsKey, null);

@@ -4,7 +4,7 @@ const { window, document } = useWindowContext();
 
 import { isNode } from '@tano.page/editor/dom-realm';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import './review-card.css';
 import { relativeTime } from './review-time';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';

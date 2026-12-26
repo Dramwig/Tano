@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed, effectScope, ref, shallowRef, type ComputedRef, type Ref, type ShallowRef } from 'vue';
 import type { ApprovalPresenter } from '@tano.page/kernel';
-import type { WorkspaceCapabilities } from '@tano.page/editor/runtime';
+import type { WorkspaceCapabilities } from '@tano.page/protocol/editor-runtime';
 import type {
   FileEntry,
   FileRegistry,
@@ -13,7 +13,6 @@ import type {
   PluginAssistantContextProviderDefinition,
   PluginAssistantToolDefinition,
   PluginAutomationProvider,
-  PluginCatalogRelease,
   PluginCodeBlockRendererDefinition,
   PluginCommandDefinition,
   PluginConnection,
@@ -30,7 +29,6 @@ import type {
   PluginOAuthInput,
   PluginPackage,
   PluginPackageUsage,
-  PluginReleaseCatalog,
   PluginSettingField,
   PluginSlashCommandDefinition,
   PluginStatusBarItem,
@@ -49,6 +47,7 @@ import type {
   WorkspacePluginRule,
   WorkspaceRelation,
 } from '@tano.page/protocol';
+import type { PluginCatalogRelease, PluginReleaseCatalog } from '@tano.page/protocol/plugin-catalog';
 import type { PluginViewHeader } from '@tano.page/protocol/plugin-sdk';
 import type { CapabilityBridge } from '../../kernel-host/factory/capability-bridge';
 import type { DocumentIndexPort, ObjectRecord, OpenDocument } from '../../shell/contracts/workbench-session';
@@ -63,6 +62,22 @@ export interface PluginPackageRepository {
 }
 
 /** Supplied by the product host, never by a workspace or an executing plugin. */
+export interface PluginCatalogSource {
+  readonly id: string;
+  readonly url: string;
+  readonly label: string;
+  readonly kind: 'official' | 'custom';
+  readonly enabled: boolean;
+  readonly addedAt?: string;
+}
+
+export interface LoadedPluginCatalogSource {
+  readonly source: PluginCatalogSource;
+  readonly catalog?: PluginReleaseCatalog;
+  readonly error?: string;
+  readonly loadedAt?: string;
+}
+
 export interface PluginCatalogProvider {
   readonly source: string;
   list(signal: AbortSignal): Promise<PluginReleaseCatalog>;
@@ -361,6 +376,15 @@ export interface WorkspacePluginsStatePort {
   startPluginDevelopment: (id: string, url: string) => void;
   stopPluginDevelopment: () => void;
   pluginStorageUsage: (workspaceId: string, id: string) => { used: number; limit: number };
+  catalogSources: ComputedRef<readonly PluginCatalogSource[]>;
+  loadedPluginCatalogs: ComputedRef<readonly LoadedPluginCatalogSource[]>;
+  addCatalogSource: (url: string, label?: string) => PluginCatalogSource;
+  removeCatalogSource: (sourceId: string) => void;
+  toggleCatalogSource: (sourceId: string, enabled: boolean) => void;
+  loadAllPluginCatalogs: (signal: AbortSignal) => Promise<readonly LoadedPluginCatalogSource[]>;
+  loadPluginCatalogSource: (sourceId: string, signal: AbortSignal) => Promise<LoadedPluginCatalogSource>;
+  approveCatalogInstallation: (id: string, integrity: string, expectedWorkspace: string, signal: AbortSignal) => Promise<boolean>;
+  installFromCatalogSource: (sourceId: string, release: PluginCatalogRelease, expectedWorkspace: string, signal: AbortSignal, scope?: 'workspace' | 'user') => Promise<void>;
   loadPluginCatalog: (signal: AbortSignal) => Promise<PluginReleaseCatalog>;
   installCatalogRelease: (release: PluginCatalogRelease, expectedWorkspace: string, signal: AbortSignal, scope?: 'workspace' | 'user') => Promise<void>;
   cachePluginPackage: (content: string, binaryAssets?: Record<string, Uint8Array>) => Promise<string>;
@@ -548,6 +572,21 @@ export function createWorkspacePluginsHost(deps: WorkspacePluginsStateDeps) {
     stopPluginDevelopment: () => active.value?.stopPluginDevelopment(),
     pluginStorageUsage: (workspaceId: string, id: string) =>
       active.value?.pluginStorageUsage(workspaceId, id) ?? { used: 0, limit: 0 },
+    catalogSources: computed(() => active.value?.catalogSources.value ?? []),
+    loadedPluginCatalogs: computed(() => active.value?.loadedPluginCatalogs.value ?? []),
+    addCatalogSource: (url: string, label?: string) => {
+      if (!active.value) throw new Error('插件模块未启用');
+      return active.value.addCatalogSource(url, label);
+    },
+    removeCatalogSource: (sourceId: string) => active.value?.removeCatalogSource(sourceId),
+    toggleCatalogSource: (sourceId: string, enabled: boolean) => active.value?.toggleCatalogSource(sourceId, enabled),
+    loadAllPluginCatalogs: (signal: AbortSignal) => active.value?.loadAllPluginCatalogs(signal) ?? Promise.resolve([]),
+    loadPluginCatalogSource: (sourceId: string, signal: AbortSignal) =>
+      active.value ? active.value.loadPluginCatalogSource(sourceId, signal) : disabledError(),
+    approveCatalogInstallation: (id: string, integrity: string, expectedWorkspace: string, signal: AbortSignal) =>
+      active.value ? active.value.approveCatalogInstallation(id, integrity, expectedWorkspace, signal) : disabledError(),
+    installFromCatalogSource: (sourceId: string, release: PluginCatalogRelease, expectedWorkspace: string, signal: AbortSignal, scope?: 'workspace' | 'user') =>
+      active.value ? active.value.installFromCatalogSource(sourceId, release, expectedWorkspace, signal, scope) : disabledError(),
     loadPluginCatalog: (signal: AbortSignal) =>
       active.value ? active.value.loadPluginCatalog(signal) : disabledError(),
     installCatalogRelease: (release: PluginCatalogRelease, expectedWorkspace: string, signal: AbortSignal, scope?: 'workspace' | 'user') =>

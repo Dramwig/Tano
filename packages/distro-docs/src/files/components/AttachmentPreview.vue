@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import PreviewSkeleton from '@tano.page/workspace/documents/components/PreviewSkeleton.vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, type Component, ref, shallowRef, watch } from 'vue';
 import type { FileEntry } from '@tano.page/protocol';
 import { basename, fileHandlers, isEditableCodePath } from '@tano.page/protocol';

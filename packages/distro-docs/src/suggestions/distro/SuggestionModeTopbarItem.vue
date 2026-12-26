@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { inject, toRefs } from 'vue';
 import { MessageSquareDiff, X } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { workbenchDocumentsKey } from '@tano.page/workbench/shell/workbench-context';
 import type { OpenDocument } from '@tano.page/workspace/stores/workspace-types';
 import { useSuggestionStore } from '../store';

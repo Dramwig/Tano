@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, onScopeDispose, ref, watch } from 'vue';
 import { pluginConnectionMethods, type PluginConnection, type PluginConnectionAuthentication, type PluginConnectionMethod } from '@tano.page/protocol';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';

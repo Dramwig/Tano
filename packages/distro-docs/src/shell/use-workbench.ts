@@ -4,33 +4,33 @@ import { getActivePinia, storeToRefs } from 'pinia';
 import { version as appVersion } from '../../package.json';
 import { useDocumentActions } from '../composables/use-document-actions';
 import { useFileTreeController } from '../composables/use-file-tree-controller';
-import { useInlineAssistant } from '@tano.page/workbench/composables/use-inline-assistant';
-import { useWorkbenchHistory } from '@tano.page/workbench/composables/use-workbench-history';
+import { useInlineAssistant } from './use-inline-assistant';
+import { useWorkbenchHistory } from '@tano.page/workbench/shell-workbench';
 import { useWorkbenchModals } from '../composables/use-workbench-modals';
 import { useWorkbenchOutline } from '../composables/use-workbench-outline';
-import { useWorkbenchPreferences } from '@tano.page/workbench/composables/use-workbench-preferences';
+import { useWorkbenchPreferences } from '@tano.page/workbench/shell-workbench';
 import { useWorkbenchSettings } from '../composables/use-workbench-settings';
-import { useWorkbenchViews } from '@tano.page/workbench/composables/use-workbench-views';
+import { useWorkbenchViews } from '@tano.page/workbench/shell-workbench';
 import { resolveCompositionSession } from '@tano.page/workbench/distro/composition';
 import { resolveResourceUri } from '@tano.page/workbench/distro';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import { mobile } from '@tano.page/workbench/platform/platform';
+import { t } from '@tano.page/workbench/i18n';
+import { mobile } from '@tano.page/workbench/platform';
 import { createLocalExtensions, useWorkbenchRuntime, type WorkbenchActions } from '@tano.page/workbench/runtime';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { useWindowContext } from '@tano.page/workbench/windows/context';
-import { useAuxiliaryWindows } from '@tano.page/workbench/windows/manager';
-import { native } from '@tano.page/workbench/platform/platform';
+import { useAuxiliaryWindows } from '@tano.page/workbench/shell-workbench';
+import { native } from '@tano.page/workbench/platform';
 import type { WorkspaceImportRecord as ImportRecord } from '@tano.page/workbench/stores/ports/workspace-import-port';
-import { registerWorkbenchExtensionContributions } from '@tano.page/workbench/shell/contributions/extension-adapter';
-import { registerFactoryContributions } from '@tano.page/workbench/shell/contributions/factory';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
-import { useViewport } from '@tano.page/workbench/shell/layout/viewport';
+import { registerWorkbenchExtensionContributions } from '@tano.page/workbench/distro';
+import { registerFactoryContributions } from '@tano.page/workbench/distro';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
+import { useViewport } from '@tano.page/workbench/shell-workbench';
 import { bindWorkbenchInteractions } from './workbench/bind-interactions';
 import { buildWorkbenchContexts } from './workbench/build-contexts';
 import { useWorkbenchEntryNavigation } from './workbench/entry-navigation';
 import { createWorkbenchServiceBridges } from './workbench/service-bridges';
 import { bindWorkbenchShellUiTree } from './workbench/ui-tree-host';
-import { retainWorkbenchSession } from '@tano.page/workbench/shell/workbench-session';
+import { retainWorkbenchSession } from '@tano.page/workbench/shell-workbench';
 
 export interface WorkbenchProps {
   initialWorkspace?: string;
@@ -326,6 +326,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     createNewEntry: (kind, parent) => modals.createNewEntry(kind, parent),
     removeDocument: (target) => modals.removeDocument(target),
     removeDocuments: (entries) => modals.removeDocuments(entries),
+    exportWorkspace: (id) => modals.exportWorkspace(id),
   });
 
   const modals = useWorkbenchModals({
@@ -389,7 +390,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     showDiff: (value) => { selectedDiff.value = value; },
   };
 
-  const { workbenchCommands, help } = bindWorkbenchInteractions({
+  const { workbenchCommands, help, reloadWorkbench, refreshTab, tabRefreshRevisions } = bindWorkbenchInteractions({
     props,
     emitReady: () => emit('ready'),
     mainWindow,
@@ -510,6 +511,9 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     settingsCtrl,
     history,
     help,
+    reloadWorkbench,
+    refreshTab,
+    tabRefreshRevisions,
     workbenchCommands,
   });
 }

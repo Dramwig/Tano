@@ -150,10 +150,29 @@ pub fn unregister(
     crate::workspace_identity::unregister_identity(app_data, root, workspace_id)?;
     transaction.commit().map_err(|e| e.to_string())
 }
+/// Migration reads history without pruning offline roots or loading presentation metadata.
+pub(crate) fn recent_local_roots(cache: &Path) -> Result<Vec<(String, PathBuf)>, String> {
+    let db = connection(cache)?;
+    let mut stmt = db
+        .prepare(
+            "SELECT id,path FROM recent_workspaces WHERE id NOT IN
+        (SELECT id FROM recent_workspace_remotes) ORDER BY opened_at DESC, id",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok((r.get(0)?, PathBuf::from(r.get::<_, String>(1)?)))
+        })
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
+}
+
 pub fn recent(cache: &Path) -> Result<Vec<RecentWorkspace>, String> {
     let db = connection(cache)?;
     let mut statement = db
-        .prepare("SELECT w.id,w.name,w.path,w.opened_at,COALESCE(r.remote_json,'') FROM recent_workspaces w LEFT JOIN recent_workspace_remotes r ON r.id=w.id ORDER BY w.opened_at DESC")
+        .prepare("SELECT w.id,w.name,w.path,w.opened_at,COALESCE(r.remote_json,''),m.workspace_id IS NOT NULL
+                FROM recent_workspaces w LEFT JOIN recent_workspace_remotes r ON r.id=w.id
+                LEFT JOIN unified_mounts m ON m.workspace_id=w.id ORDER BY w.opened_at DESC")
         .map_err(|e| e.to_string())?;
     let rows = statement
         .query_map([], |row| {
@@ -164,22 +183,25 @@ pub fn recent(cache: &Path) -> Result<Vec<RecentWorkspace>, String> {
                 .flatten();
             #[cfg(not(desktop))]
             let _ = remote_raw;
-            Ok(RecentWorkspace {
-                id: row.get(0)?,
-                name: row.get(1)?,
-                path: row.get(2)?,
-                opened_at: row.get(3)?,
-                created_at: None,
-                icon: None,
-                #[cfg(all(desktop, feature = "ssh"))]
-                remote,
-            })
+            Ok((
+                RecentWorkspace {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    path: row.get(2)?,
+                    opened_at: row.get(3)?,
+                    created_at: None,
+                    icon: None,
+                    #[cfg(all(desktop, feature = "ssh"))]
+                    remote,
+                },
+                row.get::<_, bool>(5)?,
+            ))
         })
         .map_err(|e| e.to_string())?;
-    let rows: Vec<RecentWorkspace> = rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?;
+    let rows: Vec<_> = rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?;
     drop(statement);
     let mut valid = Vec::new();
-    for mut workspace in rows {
+    for (mut workspace, mounted) in rows {
         #[cfg(all(desktop, feature = "ssh"))]
         if crate::ssh::uri::is_remote_workspace_uri(&workspace.path) {
             valid.push(workspace);
@@ -187,8 +209,11 @@ pub fn recent(cache: &Path) -> Result<Vec<RecentWorkspace>, String> {
         }
         match fs::metadata(&workspace.path) {
             Ok(metadata) if metadata.is_dir() => {
-                workspace.icon = recent_icon(Path::new(&workspace.path));
-                workspace.created_at = recent_created_at(Path::new(&workspace.path), &workspace.id);
+                if !mounted {
+                    workspace.icon = recent_icon(Path::new(&workspace.path));
+                    workspace.created_at =
+                        recent_created_at(Path::new(&workspace.path), &workspace.id);
+                }
                 valid.push(workspace);
             }
             Ok(_) => {
@@ -284,7 +309,9 @@ pub fn known_identity(cache: &Path, root: &Path) -> Result<Option<String>, Strin
     Ok(None)
 }
 fn path(app_data: &Path, workspace_id: &str) -> Result<PathBuf, String> {
-    uuid::Uuid::parse_str(workspace_id).map_err(|_| "无效的工作空间身份")?;
+    if workspace_id != "tano-personal-space" {
+        uuid::Uuid::parse_str(workspace_id).map_err(|_| "无效的工作空间身份")?;
+    }
     let directory = app_data.join("sessions");
     fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
     Ok(directory.join(format!("{workspace_id}.json")))
@@ -456,9 +483,17 @@ fn validate(session: &WorkspaceSession) -> Result<(), String> {
                 && !plugin_tab(id)
                 && !generic_resource_tab(id)
                 // Folder tabs refer to stable file IDs; only the workspace root
-                // uses a special key. Never accept arbitrary directory paths.
+                // and unified-space mount roots use special keys. Never accept arbitrary directory paths.
                 && !id.strip_prefix("directory:").is_some_and(|file_id| {
-                    file_id == "/" || storage::is_short_id(file_id)
+                    file_id == "/"
+                        || storage::is_short_id(file_id)
+                        || file_id.strip_prefix("mount:").is_some_and(|mount_id| {
+                            !mount_id.is_empty()
+                                && mount_id.len() <= 128
+                                && mount_id.bytes().all(|byte| {
+                                    byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'
+                                })
+                        })
                 })
                 && !id.strip_prefix("workspace-view:").is_some_and(|view_id| {
                     !view_id.is_empty()
@@ -922,17 +957,19 @@ mod tests {
         let data = tempfile::tempdir().unwrap();
         let id = uuid::Uuid::new_v4().to_string();
         let mut saved = session();
-        saved
-            .tabs
-            .extend(["directory:/".into(), "directory:a12345".into()]);
+        saved.tabs.extend([
+            "directory:/".into(),
+            "directory:a12345".into(),
+            "directory:mount:ws-1".into(),
+        ]);
         saved.layout = Some(serde_json::json!({
             "kind": "split", "id": "split", "axis": "horizontal", "ratio": 0.6,
             "first": { "kind": "pane", "id": "left", "tabs": ["file-id", "blank:test"], "activeId": "file-id" },
-            "second": { "kind": "pane", "id": "right", "tabs": ["directory:/", "directory:a12345"], "activeId": "directory:a12345" }
+            "second": { "kind": "pane", "id": "right", "tabs": ["directory:/", "directory:a12345", "directory:mount:ws-1"], "activeId": "directory:a12345" }
         }));
         // Both the workspace root and ordinary folders are navigation tabs,
         // never fake documents. A later snapshot must update the same journal.
-        for active in ["directory:a12345", "directory:/"] {
+        for active in ["directory:a12345", "directory:/", "directory:mount:ws-1"] {
             saved.active_id = active.into();
             saved.layout.as_mut().unwrap()["second"]["activeId"] = active.into();
             saved.documents[0].draft.as_mut().unwrap().content.push('!');
@@ -960,6 +997,8 @@ mod tests {
         let original = fs::read(&record).unwrap();
         for invalid in [
             "directory:",
+            "directory:mount:",
+            "directory:mount:../outside",
             "directory:../outside",
             "directory:/folder",
             "directory:C:/folder",

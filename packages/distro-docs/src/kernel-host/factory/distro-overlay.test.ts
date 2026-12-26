@@ -21,7 +21,7 @@ import {
   composeUserDistroOverlay,
   writeTrustedModulePreference,
 } from '@tano.page/workbench/kernel-host';
-import { describeWorkbenchDistro } from '@tano.page/workbench/kernel-host/factory/distro-describe';
+import { describeWorkbenchDistro } from '@tano.page/workbench/distro';
 
 describe('W35-12..14 D11 distro composition, migration, provenance, and describe', () => {
   it('composes base -> product -> dev -> user deterministically without mutating inputs and records field provenance (W35-12)', () => {

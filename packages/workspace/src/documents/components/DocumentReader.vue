@@ -6,7 +6,7 @@ const cancelAnimationFrame = (id: number) => window.cancelAnimationFrame(id);
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { ChevronLeft, ChevronRight, PanelLeft, Minus, Plus, MoveHorizontal, Info, FileText, MoreHorizontal } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 
 const props = withDefaults(defineProps<{
   page: number; count: number; width?: number; height?: number; grid?: boolean; landscape?: boolean; continuous?: boolean;

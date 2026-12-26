@@ -3,7 +3,7 @@ import { useWindowContext } from '@tano.page/workbench/windows/context';
 const { window } = useWindowContext();
 
 import { computed, onBeforeUnmount, ref } from 'vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { settingExamples, type SettingExampleKey } from '@tano.page/workbench/settings/setting-examples';
 import { defaultCapabilities } from '@tano.page/editor/runtime';
 import { defaultSelectionContext } from '@tano.page/editor/selection-context';
@@ -13,7 +13,7 @@ import RenderedExample from './RenderedExample.vue';
 import SourceExample from './SourceExample.vue';
 import ExampleViewport from './ExampleViewport.vue';
 import InputSpacingExample from './InputSpacingExample.vue';
-import EditorToolbar from '@tano.page/workbench/shell/components/toolbar/EditorToolbar.vue';
+import EditorToolbar from '../../../documents/components/toolbar/EditorToolbar.vue';
 import DocumentTitle from '../../../documents/components/DocumentTitle.vue';
 import DocumentOutline from '../../../documents/components/DocumentOutline.vue';
 import DocumentDiscussionHeader from '../../../documents/components/review/DocumentDiscussionHeader.vue';

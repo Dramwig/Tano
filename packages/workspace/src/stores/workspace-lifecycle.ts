@@ -16,6 +16,7 @@ import type { OpenDocument } from '../documents/document-session';
 import type { InstalledObjectPlugin, WorkspacePluginsHost } from '@tano.page/workbench/stores/ports/workspace-plugins-port';
 import { layoutDirty } from '../workspace/workspace-document-layout';
 import type { WorkspaceLifecycle } from '../workspace/workspace-lifecycle';
+import { UnifiedSpaceAdapter } from '../workspace/mounts/unified-space-adapter';
 import { readStartupWorkspace, rememberStartupWorkspace } from '../workspace/workspace-startup';
 import { addWorkspaceWelcome, workspaceWelcomePath } from '../workspace/workspace-welcome';
 import type { createWorkspaceKnowledge } from './workspace-knowledge';
@@ -127,15 +128,19 @@ export function createWorkspaceLifecycle(deps: WorkspaceLifecycleDeps) {
       if (isWeb) await refreshWorkspaces();
     } else if (requestedWorkspace) {
       await openWorkspace(requestedWorkspace);
+    } else if (adapter instanceof UnifiedSpaceAdapter) {
+      // An empty path skips the picker. Only the adapter restores bound folders.
+      await openWorkspace('');
     } else if (adapter.recent && (await refreshWorkspaces())) {
       const savedId = readStartupWorkspace();
       const candidates = recent.value;
+      const latest = candidates.reduce<RecentWorkspace | undefined>(
+        (acc, item) => (!acc || item.openedAt > acc.openedAt ? item : acc),
+        undefined,
+      );
       const previous =
-        savedId === undefined
-          ? candidates.reduce<RecentWorkspace | undefined>(
-              (latest, item) => (!latest || item.openedAt > latest.openedAt ? item : latest),
-              undefined,
-            )
+        savedId === undefined || savedId === 'tano-personal-space'
+          ? latest
           : candidates.find((item) => item.id === savedId);
       if (previous) await openWorkspace(previous.path);
       else if (savedId) rememberStartupWorkspace(null);
@@ -268,6 +273,7 @@ export function createWorkspaceLifecycle(deps: WorkspaceLifecycleDeps) {
             tabsLayout.ensureTabNavigation(id);
           }
           if (accountActive) activeId.value = accountActive;
+          tabsLayout.ensureMainWindowHasTab({ autoFocus: false });
           tabsLayout.touchNavigation();
         }
         await Promise.all([
@@ -439,6 +445,61 @@ export function createWorkspaceLifecycle(deps: WorkspaceLifecycleDeps) {
     }
   }
 
+  async function refreshDocument(id: string) {
+    if (!workspace.value) return;
+    const expectedId = workspace.value.id;
+    const expectedPath = workspace.value.path;
+    try {
+      await serial(async () => {
+        if (workspace.value?.id !== expectedId || workspace.value.path !== expectedPath) return;
+        const doc = documents.value.find((item) => item.id === id);
+        if (!doc || doc.creating) return;
+        workspace.value = await adapter.refresh();
+        const entry = fileRegistry.value?.get(doc.id);
+        if (!entry) {
+          if (!doc.missing) activity('文件已在外部移除', doc.path, 'external');
+          doc.missing = true;
+          return;
+        }
+        if (doc.path !== entry.path) {
+          activity('文件已在外部重命名', `${doc.path} → ${entry.path}`, 'external');
+          doc.path = entry.path;
+        }
+        doc.missing = false;
+        knowledge.referenceDocumentCache.delete(doc.id);
+        await reconcile(doc, await adapter.read(doc.path));
+        await saveInternal(doc);
+        if (doc.format !== 'code') {
+          if (doc.tableLayout && !layoutDirty(doc.tableLayout)) await hydrateDocumentLayout(doc);
+          await saveTableLayout(doc);
+        }
+      });
+    } catch (error) {
+      knowledge.clearRevokedReferences(error);
+      report(error);
+    }
+  }
+
+  async function refreshWorkspaceIndex(options?: { objects?: boolean; dataTables?: boolean }) {
+    if (!workspace.value) return;
+    const expectedId = workspace.value.id;
+    const expectedPath = workspace.value.path;
+    try {
+      await serial(async () => {
+        if (workspace.value?.id !== expectedId || workspace.value.path !== expectedPath) return;
+        workspace.value = await adapter.refresh();
+        if (options?.objects) await knowledge.refreshObjects();
+        if (options?.dataTables) {
+          await dataTables.persistAll();
+          await dataTables.reload();
+        }
+      });
+    } catch (error) {
+      knowledge.clearRevokedReferences(error);
+      report(error);
+    }
+  }
+
   async function reveal() {
     try {
       await adapter.reveal();
@@ -455,6 +516,8 @@ export function createWorkspaceLifecycle(deps: WorkspaceLifecycleDeps) {
     leaveWorkspace,
     deleteWorkspace,
     refresh,
+    refreshDocument,
+    refreshWorkspaceIndex,
     reveal,
   };
 }

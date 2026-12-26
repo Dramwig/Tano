@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, ref, useId } from 'vue';
 import { CalendarPlus, Repeat2 } from 'lucide-vue-next';
 import { isActionableTask, isPlanCompleted, parseTaskRepeat, validEventDate, validEventTime } from '@tano.page/protocol';

@@ -16,26 +16,28 @@ import {
   type FileEntry,
 } from '@tano.page/protocol';
 import { resolveWikiLink } from '@tano.page/editor/content-references';
-import { native } from '@tano.page/workbench/platform/platform';
+import { native } from '@tano.page/workbench/platform';
 import { assistantSourceRange } from '../documents/source-selection';
 import {
   openExternalUrl,
   resourceMarkdown,
   type AttachmentService,
 } from '@tano.page/workspace/files/attachments';
-import type { DocumentExportFormat, DocumentExportOptions } from '@tano.page/workbench/shell/contracts/attachments';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import type { DocumentExportFormat, DocumentExportOptions } from '@tano.page/workbench/protocol-registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import { documentStatusItems, type DocumentSyncStatus } from '../documents/document-status';
 import { recordHelpCompleted } from '@tano.page/workbench/help/help-checklist';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import { isBlankPageTarget } from '@tano.page/workbench/shell/navigation/page-context-menu';
-import { layoutPanes } from '@tano.page/workbench/shell/layout/pane-layout';
+import { t } from '@tano.page/workbench/i18n';
+import { isBlankPageTarget } from '@tano.page/workbench/shell-workbench';
+import { layoutPanes } from '@tano.page/workbench/shell-workbench';
 import type { WorkbenchExtensions } from '@tano.page/workbench/runtime';
 import type { OpenDocument, useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import type { WindowContext } from '@tano.page/workbench/windows/context';
-import type { DocumentComments, MarkdownEditor, SourceEditor } from '@tano.page/workbench/shell/workbench-async-components';
+import type MarkdownEditor from '@tano.page/editor';
+import type SourceEditor from '@tano.page/editor/source-editor';
+import type { DocumentComments } from '@tano.page/workbench/shell-workbench';
 import type PageSearch from '@tano.page/workbench/shell/components/PageSearch.vue';
-import { pageLockPreferenceKey, readPreference } from '@tano.page/workbench/composables/use-workbench-preferences';
+import { pageLockPreferenceKey, readPreference } from '@tano.page/workbench/shell-workbench';
 
 export interface DocumentActionsDeps {
   store: ReturnType<typeof useWorkspaceStore>;

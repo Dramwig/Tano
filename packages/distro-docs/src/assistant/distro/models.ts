@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { claimNativeActivation, isNativeRuntime, type InvokeArgs } from '@tano.page/workbench/platform/native-bridge';
 import { createApp } from 'vue';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import { createSeedModelClient, provideModels } from '@tano.page/workbench/seed/models';
 
 const openers = new WeakMap<AbortSignal, () => Promise<void>>();

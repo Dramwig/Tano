@@ -22,6 +22,8 @@ const LAYER_RANK: Record<DistroOverlayLayer, number> = {
 
 const PRODUCT_DEV_SET_WHITELIST = new Set<keyof DistroModuleEntry>([
   'activationHints',
+  'exposure',
+  'hostModule',
   'name',
   'description',
   'enabledByDefault',

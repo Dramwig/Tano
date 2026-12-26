@@ -3,25 +3,25 @@ import type { ComputedRef, Ref } from 'vue';
 import type { WorkspaceAdapter } from '@tano.page/protocol';
 import type { useDocumentActions } from '../../composables/use-document-actions';
 import type { useFileTreeController } from '../../composables/use-file-tree-controller';
-import type { useInlineAssistant } from '@tano.page/workbench/composables/use-inline-assistant';
-import { useWorkbenchHelp } from '@tano.page/workbench/composables/use-workbench-help';
-import type { useWorkbenchHistory } from '@tano.page/workbench/composables/use-workbench-history';
+import type { useInlineAssistant } from '../use-inline-assistant';
+import { useWorkbenchHelp } from '@tano.page/workbench/shell-workbench';
+import type { useWorkbenchHistory } from '@tano.page/workbench/shell-workbench';
 import { useWorkbenchLifecycle } from '../../composables/use-workbench-lifecycle';
 import type { useWorkbenchModals } from '../../composables/use-workbench-modals';
 import type { useWorkbenchOutline } from '../../composables/use-workbench-outline';
-import type { useWorkbenchPreferences } from '@tano.page/workbench/composables/use-workbench-preferences';
+import type { useWorkbenchPreferences } from '@tano.page/workbench/shell-workbench';
 import type { useWorkbenchSettings } from '../../composables/use-workbench-settings';
-import { useWorkbenchShortcuts } from '@tano.page/workbench/composables/use-workbench-shortcuts';
-import type { useWorkbenchViews } from '@tano.page/workbench/composables/use-workbench-views';
+import { useWorkbenchShortcuts } from '@tano.page/workbench/shell-workbench';
+import type { useWorkbenchViews } from '@tano.page/workbench/shell-workbench';
 import type { WorkbenchExtensions } from '@tano.page/workbench/runtime';
 import type {
   WorkbenchHelpStorePort,
   WorkbenchLifecycleStorePort,
   WorkbenchShortcutsStorePort,
-} from '@tano.page/workbench/shell/contracts/workbench-store';
+} from '@tano.page/workbench/protocol-registry';
 import type { WindowContext } from '@tano.page/workbench/windows/context';
-import type { useAuxiliaryWindows } from '@tano.page/workbench/windows/manager';
-import type { retainWorkbenchSession } from '@tano.page/workbench/shell/workbench-session';
+import type { useAuxiliaryWindows } from '@tano.page/workbench/shell-workbench';
+import type { retainWorkbenchSession } from '@tano.page/workbench/shell-workbench';
 import type { useWorkbenchEntryNavigation } from './entry-navigation';
 import type { createWorkbenchServiceBridges } from './service-bridges';
 
@@ -252,7 +252,7 @@ export function bindWorkbenchInteractions(deps: BindWorkbenchInteractionsDeps) {
     updateLock,
   });
 
-  useWorkbenchLifecycle({
+  const { reloadWorkbench, refreshTab, tabRefreshRevisions } = useWorkbenchLifecycle({
     props,
     emitReady,
     mainWindow,
@@ -291,5 +291,5 @@ export function bindWorkbenchInteractions(deps: BindWorkbenchInteractionsDeps) {
     history,
   });
 
-  return { workbenchCommands, help };
+  return { workbenchCommands, help, reloadWorkbench, refreshTab, tabRefreshRevisions };
 }

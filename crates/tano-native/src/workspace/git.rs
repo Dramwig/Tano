@@ -4,7 +4,6 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
     fs,
-    io::Read,
     path::{Path, PathBuf},
     process::Stdio,
     sync::atomic::{AtomicBool, Ordering},
@@ -53,20 +52,7 @@ pub fn parse_args(command: &str, value: Value) -> Result<QueryArgs, String> {
     Ok(args)
 }
 pub fn read_bounded(path: &Path, limit: usize) -> Result<Vec<u8>, String> {
-    let metadata = fs::symlink_metadata(path).map_err(|_| "Git 查询需要的文件已不可用")?;
-    if metadata.file_type().is_symlink() || !metadata.is_file() || metadata.len() > limit as u64 {
-        return Err("Git 查询需要普通文件，且文件不能超过容量限制".into());
-    }
-    let mut result = Vec::new();
-    fs::File::open(path)
-        .map_err(|_| "无法读取 Git 查询文件")?
-        .take(limit as u64 + 1)
-        .read_to_end(&mut result)
-        .map_err(|_| "无法读取 Git 查询文件")?;
-    if result.len() > limit {
-        return Err("Git 查询文件超过容量限制".into());
-    }
-    Ok(result)
+    crate::storage::read_bounded(path, limit)
 }
 fn check_stop(stopped: &AtomicBool) -> Result<(), String> {
     if stopped.load(Ordering::SeqCst) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { EditorPreferences } from '@tano.page/editor/runtime';
+import type { EditorPreferences } from '@tano.page/protocol/editor-runtime';
 import {
   glassMaterials,
   type AppearanceSelection,
@@ -18,6 +18,7 @@ import { setUiLocale, uiLocale } from '../../../i18n/i18n';
 import type { ToolbarMode } from '../../../shells/workbench/layout/toolbar-preference';
 import type { ShortcutBindings } from '../../../shells/workbench/navigation/shortcuts';
 import type { WorkspaceSettings, WorkspaceSettingsPatch } from '../../../shell/contracts/workspace-settings';
+import { UNIFIED_PERSONAL_SPACE_ID } from '../navigation';
 import type { BuiltinSettingsBindings } from './index';
 
 export interface WorkbenchBuiltinSettingsSource {
@@ -96,7 +97,9 @@ export function createWorkbenchBuiltinBindings(
         ? '当前配色主题仅支持浅色。'
         : fixed === 'dark'
           ? '当前配色主题仅支持深色。'
-          : '选择浅色、深色或跟随系统，偏好在工作区间共用。';
+          : source.workspaceId === UNIFIED_PERSONAL_SPACE_ID
+            ? '选择浅色、深色或跟随系统。'
+            : '选择浅色、深色或跟随系统，偏好在工作区间共用。';
     },
     isFixedDisplayMode: () => !!fixedColorMode(source.appearance?.color),
     getAppearance: () => source.appearance,
@@ -177,6 +180,7 @@ export function createWorkbenchBuiltinBindings(
     },
     isSshVisible: () => source.native && !source.mobile,
     hasWorkspace: () => !!source.workspaceId,
+    isUnifiedSpace: () => source.workspaceId === UNIFIED_PERSONAL_SPACE_ID,
     getWorkspaceId: () => source.workspaceId,
     isWebMode: () => source.isWebMode,
     getWorkspaceSettings: () => source.workspaceSettings,

@@ -112,12 +112,20 @@ pub fn read(root: &Path, relative: &str) -> Result<Vec<u8>, String> {
     fs::read(target).map_err(|e| e.to_string())
 }
 
-pub fn write_spreadsheet(
+/// Descriptor for a verified binary file format accepted by [`write_conditional_binary`].
+#[derive(Clone, Copy, Debug)]
+pub struct BinaryAssetFormat {
+    pub extension: &'static str,
+    pub magic: &'static [u8],
+}
+
+pub fn write_conditional_binary(
     root: &Path,
     relative: &str,
     bytes: &[u8],
     expected: &str,
     backups: &Path,
+    allowed_formats: &[BinaryAssetFormat],
 ) -> Result<String, String> {
     let target = storage::resolve(root, relative, true)?;
     let extension = target
@@ -125,13 +133,17 @@ pub fn write_spreadsheet(
         .and_then(|s| s.to_str())
         .unwrap_or("")
         .to_lowercase();
-    if !matches!(extension.as_str(), "xls" | "xlsx") || bytes.len() as u64 > MAX_BYTES {
-        return Err("仅支持保存 50 MiB 以内的 Excel 工作簿".into());
+    let Some(format) = allowed_formats
+        .iter()
+        .find(|spec| spec.extension.eq_ignore_ascii_case(&extension))
+    else {
+        return Err("不支持保存此二进制文件格式".into());
+    };
+    if bytes.len() as u64 > MAX_BYTES {
+        return Err("仅支持保存 50 MiB 以内的二进制附件".into());
     }
-    if !(extension == "xlsx" && bytes.starts_with(b"PK\x03\x04")
-        || extension == "xls" && bytes.starts_with(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"))
-    {
-        return Err("工作簿内容与扩展名不符".into());
+    if !bytes.starts_with(format.magic) {
+        return Err("文件内容与扩展名不符".into());
     }
     let original = read(root, relative)?;
     if storage::hash(&original) != expected {
@@ -141,7 +153,7 @@ pub fn write_spreadsheet(
         .map_err(|e| e.to_string())?
         .permissions();
     if permissions.readonly() {
-        return Err("工作簿为只读文件".into());
+        return Err("目标文件为只读文件".into());
     }
     fs::create_dir_all(backups).map_err(|e| e.to_string())?;
     let backup = backups.join(format!("{}.{}", uuid::Uuid::new_v4(), extension));
@@ -217,7 +229,17 @@ pub fn respond(root: &Path, workspace_id: &str, request: &Request<Vec<u8>>) -> R
 mod tests {
     use super::*;
     #[test]
-    fn spreadsheet_save_backs_up_and_refuses_external_changes() {
+    fn conditional_binary_save_backs_up_and_refuses_external_changes() {
+        const FORMATS: &[BinaryAssetFormat] = &[
+            BinaryAssetFormat {
+                extension: "xlsx",
+                magic: b"PK\x03\x04",
+            },
+            BinaryAssetFormat {
+                extension: "xls",
+                magic: b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",
+            },
+        ];
         let temp = tempfile::tempdir().unwrap();
         let root = fs::canonicalize(temp.path()).unwrap();
         let backups = tempfile::tempdir().unwrap();
@@ -225,31 +247,34 @@ mod tests {
         let original = b"PK\x03\x04original";
         let updated = b"PK\x03\x04updated";
         fs::write(&path, original).unwrap();
-        let backup = write_spreadsheet(
+        let backup = write_conditional_binary(
             &root,
             "book.xlsx",
             updated,
             &storage::hash(original),
             backups.path(),
+            FORMATS,
         )
         .unwrap();
         assert_eq!(fs::read(backup).unwrap(), original);
         assert_eq!(fs::read(&path).unwrap(), updated);
-        assert!(write_spreadsheet(
+        assert!(write_conditional_binary(
             &root,
             "book.xlsx",
             original,
             &storage::hash(original),
-            backups.path()
+            backups.path(),
+            FORMATS,
         )
         .is_err());
         assert_eq!(fs::read(&path).unwrap(), updated);
-        assert!(write_spreadsheet(
+        assert!(write_conditional_binary(
             &root,
             "../book.xlsx",
             updated,
             &storage::hash(updated),
-            backups.path()
+            backups.path(),
+            FORMATS,
         )
         .is_err());
     }

@@ -18,18 +18,20 @@ import { assistantSourceRange } from '../context/source-selection';
 import { useAssistantStore, useInlineAssistantStore } from '../store';
 import type { InlineAssistantAnchor } from '../components/InlineAssistantInput.vue';
 import { isTableTab, tableFileId } from '../context/data-tables';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { panelCapabilities } from './ports/document-ports';
 import { inlineModel, rewriteSelection } from './ports/inline-model';
 import { useWorkbenchRuntime, type WorkbenchExtensions } from '@tano.page/workbench/runtime';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import type {
   WorkbenchButterflyHandle,
   WorkbenchSelectionTodoSession as SelectionTodoSession,
-} from '@tano.page/workbench/shell/contributions/types';
+} from '@tano.page/workbench/protocol-registry';
 import type { OpenDocument, useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import type { WindowContext } from '@tano.page/workbench/windows/context';
-import type { DocumentComments, MarkdownEditor, SourceEditor } from '@tano.page/workbench/shell/workbench-async-components';
+import type MarkdownEditor from '@tano.page/editor';
+import type SourceEditor from '@tano.page/editor/source-editor';
+import type { DocumentComments } from '@tano.page/workbench/shell-workbench';
 
 export type InlineAssistantTarget = {
   paneId: string;

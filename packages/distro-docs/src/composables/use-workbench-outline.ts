@@ -4,10 +4,12 @@ import { headings } from '@tano.page/markdown';
 import { HeadingViewport } from '../documents/outline/heading-viewport';
 import { recordHelpCompleted } from '@tano.page/workbench/help/help-checklist';
 import { focusedOutlineIndices } from '../documents/outline/outline-tree';
-import type { OpenDocument } from '@tano.page/workbench/shell/contracts/workbench-session';
+import type { OpenDocument } from '@tano.page/workbench/protocol-registry';
 import type { WindowContext } from '@tano.page/workbench/windows/context';
-import type { SourceEditor } from '@tano.page/workbench/shell/workbench-async-components';
-import { readPreference, savePreference } from '@tano.page/workbench/composables/use-workbench-preferences';
+import type SourceEditor from '@tano.page/editor/source-editor';
+import { readPreference, savePreference } from '@tano.page/workbench/shell-workbench';
+
+const OUTLINE_SCROLL_INTERVAL_MS = 40;
 
 export interface WorkbenchOutlineDeps {
   active: Ref<OpenDocument | undefined>;
@@ -61,6 +63,7 @@ export function useWorkbenchOutline(deps: WorkbenchOutlineDeps) {
   });
   let headingFrame: number | undefined;
   let headingWindow: Window | undefined;
+  let scrollSample: { window: Window; timer: number } | undefined;
 
   const outline = computed(() => headings(active.value?.content ?? ''));
   const visibleOutline = computed(() => {
@@ -78,60 +81,63 @@ export function useWorkbenchOutline(deps: WorkbenchOutlineDeps) {
   });
 
   const headingViewport = new HeadingViewport();
-  let pendingHeadingScroll: { top: number; coverBottom: number } | undefined;
+  let coverBottomAtTop: number | undefined;
 
-  function updateActiveHeading(snapshot?: typeof pendingHeadingScroll) {
+  function updateActiveHeading() {
     const container = documentScroll.value;
-    const cover = container?.querySelector<HTMLElement>('.document-cover');
-    const pane = container?.closest<HTMLElement>('.workspace-pane');
-    // Measure in the inspector's containing pane, including partially scrolled covers.
-    outlineCoverBottom.value =
-      snapshot?.coverBottom ??
-      (cover && pane
-        ? Math.max(0, cover.getBoundingClientRect().bottom - pane.getBoundingClientRect().top + 16)
-        : 0);
+    if (!showOutline.value || !container) return;
+    const position = container.scrollTop;
+    if (coverBottomAtTop === undefined) {
+      const cover = container.querySelector('.document-cover');
+      const pane = cover && container.closest('.workspace-pane');
+      // Cache the cover edge in content coordinates, relative to the inspector's pane.
+      coverBottomAtTop = cover && pane
+        ? cover.getBoundingClientRect().bottom - pane.getBoundingClientRect().top + position + 16
+        : -Infinity;
+    }
+    outlineCoverBottom.value = Math.max(0, coverBottomAtTop - position);
     const root = editorScroll.value;
-    if (!container || !root || source.value || !outline.value.length) return;
+    if (!root || source.value || !outline.value.length) return;
     activeHeading.value = Math.min(
-      headingViewport.active(root, container, 100, snapshot?.top),
+      headingViewport.active(root, container, 100, position),
       outline.value.length - 1,
     );
   }
 
+  function cancelScrollSample() {
+    if (!scrollSample) return;
+    scrollSample.window.clearTimeout(scrollSample.timer);
+    scrollSample = undefined;
+  }
+
   function scheduleActiveHeading(event?: Event) {
     const container = documentScroll.value;
-    if (event?.type === 'scroll' && event.target !== container) return;
-    if (event?.type === 'scroll' && container) {
-      // Read before animation-frame callbacks move floating controls. Even a
-      // scrollTop getter after those writes can force pending layout to finish.
-      const cover = container.querySelector<HTMLElement>('.document-cover');
-      const pane = container.closest<HTMLElement>('.workspace-pane');
-      pendingHeadingScroll = {
-        top: container.scrollTop,
-        coverBottom:
-          cover && pane
-            ? Math.max(
-                0,
-                cover.getBoundingClientRect().bottom - pane.getBoundingClientRect().top + 16,
-              )
-            : 0,
+    if (!showOutline.value || !container) return;
+    if (event && event.target !== container) return;
+    const targetWindow = ownerWindow(container);
+    if (event?.type === 'scroll' && outlineCoverBottom.value === 0) {
+      // Reading scrollTop can flush styles. Sample heading highlights at a
+      // lower rate while the compositor moves the document on every frame.
+      scrollSample ??= {
+        window: targetWindow,
+        timer: targetWindow.setTimeout(() => scheduleActiveHeading(), OUTLINE_SCROLL_INTERVAL_MS),
       };
-    } else pendingHeadingScroll = undefined;
-    const targetWindow = container ? ownerWindow(container) : activeWindow.value.window;
+      return;
+    }
+    cancelScrollSample();
     if (headingFrame !== undefined && headingWindow === targetWindow) return;
     if (headingFrame !== undefined) headingWindow?.cancelAnimationFrame(headingFrame);
     headingWindow = targetWindow;
     headingFrame = targetWindow.requestAnimationFrame(() => {
       headingFrame = undefined;
-      const snapshot = pendingHeadingScroll;
-      pendingHeadingScroll = undefined;
-      updateActiveHeading(snapshot);
+      updateActiveHeading();
     });
   }
 
   watch(showOutline, (visible) => {
     savePreference('showOutline', visible);
     if (!visible) {
+      cancelScrollSample();
       outlineSearchOpen.value = false;
       outlineSearch.value = '';
     } else void nextTick(scheduleActiveHeading);
@@ -260,16 +266,17 @@ export function useWorkbenchOutline(deps: WorkbenchOutlineDeps) {
     [documentScroll, editorScroll, showPageTitle],
     ([container, root], _, cleanup) => {
       const invalidate = () => {
+        coverBottomAtTop = undefined;
         headingViewport.invalidate();
         scheduleActiveHeading();
       };
       invalidate();
-      scheduleActiveHeading();
       if (!container) return;
       // A cover can be added or removed without changing the outline. Also follow
       // window/sidebar/split resizing and title or toolbar layout changes.
       const observer = new (ownerWindow(container).ResizeObserver)(invalidate);
       observer.observe(container);
+      container.addEventListener('scrollend', scheduleActiveHeading);
       for (const element of container.querySelectorAll('.document-main, .document-title'))
         observer.observe(element);
       // Font/image loading and folded/expanded node views can move headings without
@@ -278,12 +285,15 @@ export function useWorkbenchOutline(deps: WorkbenchOutlineDeps) {
         if (
           records.some((record) => {
             const element = isElement(record.target) ? record.target : record.target.parentElement;
+            if (record.attributeName && element?.getAttribute(record.attributeName) === record.oldValue)
+              return false;
             return (
-              element?.closest('.tano-prose') ||
+              element?.closest('.tano-prose, .document-cover') ||
               [...record.addedNodes, ...record.removedNodes].some(
                 (node) =>
                   isElement(node) &&
-                  (node.matches('.tano-prose') || node.querySelector('.tano-prose')),
+                  (node.matches('.tano-prose, .document-cover') ||
+                    node.querySelector('.tano-prose, .document-cover')),
               )
             );
           })
@@ -296,11 +306,14 @@ export function useWorkbenchOutline(deps: WorkbenchOutlineDeps) {
           childList: true,
           subtree: true,
           attributes: true,
+          attributeOldValue: true,
           characterData: true,
         });
         root.addEventListener('load', invalidate, true);
       }
       cleanup(() => {
+        cancelScrollSample();
+        container.removeEventListener('scrollend', scheduleActiveHeading);
         observer.disconnect();
         mutations.disconnect();
         root?.removeEventListener('load', invalidate, true);
@@ -310,6 +323,7 @@ export function useWorkbenchOutline(deps: WorkbenchOutlineDeps) {
   );
 
   onBeforeUnmount(() => {
+    cancelScrollSample();
     if (headingFrame !== undefined) headingWindow?.cancelAnimationFrame(headingFrame);
   });
 

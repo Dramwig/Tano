@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { CircleAlert, CirclePause, CircleStop } from 'lucide-vue-next';
 import type { AssistantMessage } from '@tano.page/protocol';
 import { assistantCopy, formatAssistantText } from '../language';
-import { uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { uiLocale } from '@tano.page/workbench/i18n';
 
 const props = defineProps<{ message: AssistantMessage }>();
 const copy = computed(() => assistantCopy(uiLocale.value).run);

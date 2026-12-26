@@ -2,10 +2,10 @@
 import { defineAsyncComponent, watch } from 'vue';
 import { EDITOR_INPUT_RULES_CAPABILITY, parsePluginInputRules } from '@tano.page/protocol';
 import { appearanceText } from '@tano.page/workbench/appearance/frontmatter-text';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import { useWorkbenchContributions, type FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions';
-import { loadingComponent } from '@tano.page/workbench/shell/loading-component';
-import { createDocumentOutlineProvider } from '@tano.page/workbench/ui-tree/providers/document-provider';
+import { t } from '@tano.page/workbench/i18n';
+import { useWorkbenchContributions, type FactoryContributionDefinition } from '@tano.page/workbench/distro';
+import { loadingComponent } from '@tano.page/workbench/loading-component';
+import { createDocumentOutlineProvider } from './document-provider';
 import DocumentComments from '../components/review/DocumentComments.vue';
 import DocumentInspector from '../components/DocumentInspector.vue';
 import DocumentLoading from '../components/DocumentLoading.vue';
@@ -75,6 +75,9 @@ export const markdownEditorContribution: FactoryContributionDefinition = {
       id: 'editor.markdown',
       component: MarkdownPane,
       matches: ({ document }) => !!document,
+      async refresh({ document }) {
+        if (document) await store.refreshDocument?.(document.id);
+      },
     }],
     regions: [
       { id: 'document-comments', component: DocumentComments },

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { inject, toRefs } from 'vue';
 import type { WorkspacePane } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import { shortcutAriaLabel, shortcutKeys } from '@tano.page/workbench/shell/navigation/shortcuts';
+import { t } from '@tano.page/workbench/i18n';
+import { shortcutAriaLabel, shortcutKeys } from '@tano.page/workbench/shortcuts';
 import {
   workbenchDocumentsKey,
   workbenchPrefsKey,

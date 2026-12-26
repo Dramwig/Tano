@@ -5,7 +5,7 @@ import {
   type AssistantSession,
   type AssistantTransport,
 } from '@tano.page/protocol';
-import { uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { uiLocale } from '@tano.page/workbench/i18n';
 import { canPluginToolExecute } from '@tano.page/workbench/plugins/agent-tools/contracts';
 import { resolveAssistantExtension, type useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { publishProposal } from '../distro/ports/document-ports';
@@ -22,7 +22,7 @@ import {
   SETTINGS_EXTENSION_NAMESPACE,
   SETTINGS_SET_ACTION,
 } from '@tano.page/workbench/settings/registry';
-import { resolveTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
+import { resolveTrustedAssistantTools } from '@tano.page/workbench/protocol-registry';
 import { resolveWorkbenchUiTreeHost } from '@tano.page/workbench/runtime';
 import type { AssistantExecutionResult } from '../execution';
 import { assistantCopy, formatAssistantText } from '../language';

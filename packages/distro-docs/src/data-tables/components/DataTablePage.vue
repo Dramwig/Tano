@@ -24,7 +24,7 @@ import {
   X,
 } from 'lucide-vue-next';
 import { parentPath } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { aggregateData, dataValueText } from '../data-tables';
 import { dataFieldIcons } from '../data-table-properties';
 import type { CommentAuthor } from '@tano.page/workspace/workspace/workspace-comments';
@@ -34,9 +34,9 @@ import DataTableCell from './DataTableCell.vue';
 import DataFieldMenu from './DataFieldMenu.vue';
 import DataFieldCreate from './DataFieldCreate.vue';
 import DocumentAppearance from '@tano.page/workspace/documents/components/DocumentAppearance.vue';
-import { useOptionalRegion } from '@tano.page/workbench/shell/contributions/registry';
+import { useOptionalRegion } from '@tano.page/workbench/protocol-registry';
 const DocumentComments = useOptionalRegion('document-comments');
-import DocumentScrollbar from '@tano.page/workbench/documents/components/DocumentScrollbar.vue';
+import DocumentScrollbar from '@tano.page/workspace/documents/components/DocumentScrollbar.vue';
 import DataTableCardsView from './DataTableCardsView.vue';
 import DataTableChartView from './DataTableChartView.vue';
 import WorkspaceIcon from '@tano.page/workspace/workspace/components/WorkspaceIcon.vue';
@@ -359,6 +359,7 @@ const {
               <label v-if="!embedded" class="data-search"
                 ><Search :size="14" /><input
                   v-model="query"
+                  data-view-search-input
                   :aria-label="t('搜索记录')"
                   :placeholder="t('搜索记录')" /></label
               ><button :class="{ active: settings }" @click="settings = !settings">

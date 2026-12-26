@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import '@tano.page/workbench/styles/overlays/mail.css';
+import '../styles/mail.css';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import {
   AlertTriangle,
@@ -30,7 +30,7 @@ import {
   Trash2,
   X,
 } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { useMailStore } from '../store';
 import { useCalendarPort } from '../distro/calendar';
 import { filterLabels, useMailRules } from '../rules/consumer';
@@ -573,6 +573,7 @@ async function downloadAttachment(att: MailAttachmentInfo) {
             <input
               v-model="searchInput"
               type="text"
+              data-view-search-input
               :aria-label="mail.isUnifiedInbox ? t('搜索所有邮箱…') : t('搜索主题、发件人或正文…')"
               :placeholder="mail.isUnifiedInbox ? t('搜索所有邮箱…') : t('搜索主题、发件人或正文…')"
               @input="!searchInput && mail.search('')"

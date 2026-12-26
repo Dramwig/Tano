@@ -5,7 +5,7 @@ const { window } = useWindowContext();
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import PreviewSkeleton from '../../documents/components/PreviewSkeleton.vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 const props = defineProps<{ document: PDFDocumentProxy; page: number; width: number; height: number; scale: number }>();
 const canvas = ref<HTMLCanvasElement>();
 const busy = ref(true), error = ref('');

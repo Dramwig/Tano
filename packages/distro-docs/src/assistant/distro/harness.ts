@@ -6,7 +6,7 @@ import { isNativeRuntime } from '@tano.page/workbench/platform/native-bridge';
 import { gatewayCommand, bindGatewayCommand } from './models/gateway-command';
 import { effectScope } from 'vue';
 import type { CapabilityCaller } from '@tano.page/kernel';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import { useAgentInboxController } from '../agents/agent-controller';
 
 export const harnessContribution: FactoryContributionDefinition = {

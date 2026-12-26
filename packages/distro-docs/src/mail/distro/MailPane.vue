@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { loadingComponent } from '@tano.page/workbench/shell/loading-component';
+import { loadingComponent } from '@tano.page/workbench/loading-component';
 
 const MailWorkspaceView = loadingComponent(
   () => import('../components/MailWorkspaceView.vue'),

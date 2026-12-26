@@ -3,7 +3,7 @@ import { useWindowContext } from '@tano.page/workbench/windows/context';
 const { window, document } = useWindowContext();
 
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { Settings2, ChevronRight } from 'lucide-vue-next';
 import { useDocumentSubmenu } from './use-document-submenu';
@@ -86,7 +86,7 @@ onBeforeUnmount(() => {
   <Teleport :to="document.body">
     <div v-surface-motion="'DocumentGlobalMenu:0'" v-if="open" :id="panelId" ref="panel" class="dropdown compact-action-menu document-global-menu page-context-menu workspace-options-menu" data-surface-role="popover"
       :style="position" role="menu" :aria-label="t('工作区选项')" tabindex="-1"
-      @pointerenter="cancelClose" @pointerleave="scheduleClose" @keydown="panelKeydown">
+      @contextmenu.stop.prevent @pointerenter="cancelClose" @pointerleave="scheduleClose" @keydown="panelKeydown">
       <slot />
     </div>
   </Teleport>

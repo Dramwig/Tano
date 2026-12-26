@@ -87,13 +87,27 @@ pub async fn workspace_plans_read_recent(
     workspace_id: String,
 ) -> Result<WorkspacePlansSnapshot, String> {
     let cache = crate::cache_path(&app)?;
+    let data = crate::app_data(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
+        let space = crate::workspace::space_store::root(&data)?;
+        if workspace_id == crate::PERSONAL_SPACE_ID {
+            return Ok(WorkspacePlansSnapshot {
+                workspace_id,
+                workspace_name: "我的空间".into(),
+                workspace_path: storage::display_path(&space),
+                objects: read_workspace_objects(&space)?,
+            });
+        }
         let recent = session_storage::recent(&cache)?;
         let entry = recent
             .into_iter()
-            .find(|item| item.id == workspace_id && item.remote.is_none())
+            .find(|item| item.id == workspace_id && Path::new(&item.path).is_absolute())
             .ok_or_else(|| "未找到对应的本地工作区".to_string())?;
-        let objects = read_workspace_objects(Path::new(&entry.path))?;
+        let mut objects = read_workspace_objects(Path::new(&entry.path))?;
+        if space.is_dir() {
+            // The active unified workspace already contributes these records.
+            objects.retain(|object| storage::resolve_storage(&space, &object.path, true).is_err());
+        }
         Ok(WorkspacePlansSnapshot {
             workspace_id: entry.id,
             workspace_name: entry.name,

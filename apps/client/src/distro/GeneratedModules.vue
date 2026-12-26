@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { SeedInstallation, SeedReview } from '@tano.page/workbench/seed';
 import type { CompositionSession, InstalledModuleChoice } from '@tano.page/workbench/distro/composition';
 import { computed, shallowRef, watch } from 'vue';

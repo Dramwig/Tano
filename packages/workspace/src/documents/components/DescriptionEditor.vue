@@ -2,7 +2,7 @@
 import { useWindowContext } from '@tano.page/workbench/windows/context';
 const { window, document } = useWindowContext();
 
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, getCurrentInstance, nextTick, ref, watch } from 'vue';
 import { Check, FileText, Link2, Pencil, X } from 'lucide-vue-next';
 import MarkdownEditor from '@tano.page/editor';

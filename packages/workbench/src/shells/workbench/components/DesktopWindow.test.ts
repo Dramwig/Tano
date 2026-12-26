@@ -25,7 +25,7 @@ async function flush() {
   await nextTick();
 }
 
-it('renders 10x10 Windows 11 caption SVGs for minimize, maximize, restore, and close', async () => {
+it('renders compact 16x16 rounded-stroke caption SVGs for minimize, maximize, restore, and close', async () => {
   let maximized = false;
   const minimize = vi.fn(async () => {});
   const close = vi.fn(async () => {});
@@ -59,9 +59,13 @@ it('renders 10x10 Windows 11 caption SVGs for minimize, maximize, restore, and c
   const svgs = [...actions!.querySelectorAll('svg')];
   expect(svgs).toHaveLength(3);
   for (const svg of svgs) {
-    expect(svg.getAttribute('width')).toBe('10');
-    expect(svg.getAttribute('height')).toBe('10');
-    expect(svg.getAttribute('viewBox')).toBe('0 0 10 10');
+    expect(svg.getAttribute('width')).toBe('16');
+    expect(svg.getAttribute('height')).toBe('16');
+    expect(svg.getAttribute('viewBox')).toBe('0 0 16 16');
+    expect(svg.getAttribute('fill')).toBe('none');
+    expect(svg.getAttribute('stroke')).toBe('currentColor');
+    expect(svg.getAttribute('stroke-linecap')).toBe('round');
+    expect(svg.getAttribute('stroke-linejoin')).toBe('round');
   }
   expect(actions!.querySelector('svg.desktop-window-minimize-icon')).not.toBeNull();
   expect(actions!.querySelector('svg.desktop-window-maximize-icon')).not.toBeNull();
@@ -81,7 +85,7 @@ it('renders 10x10 Windows 11 caption SVGs for minimize, maximize, restore, and c
   expect(actions!.querySelector('svg.desktop-window-maximize-icon')).toBeNull();
   const restoreSvg = actions!.querySelector('svg.desktop-window-restore-icon');
   expect(restoreSvg).not.toBeNull();
-  expect(restoreSvg!.getAttribute('viewBox')).toBe('0 0 10 10');
+  expect(restoreSvg!.getAttribute('viewBox')).toBe('0 0 16 16');
 
   buttons[2]!.click();
   expect(close).toHaveBeenCalledTimes(1);

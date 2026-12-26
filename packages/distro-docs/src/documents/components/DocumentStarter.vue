@@ -4,8 +4,8 @@ const { window, document } = useWindowContext();
 const getComputedStyle = (element: Element, pseudo?: string | null) => window.getComputedStyle(element, pseudo);
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import { vEnterStagger } from '@tano.page/workbench/shell/layout/enter-stagger';
+import { t } from '@tano.page/workbench/i18n';
+import { vEnterStagger } from '@tano.page/workbench/shell-workbench';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { CalendarDays, ClipboardList, LayoutTemplate, ListTodo, MoreHorizontal, Sparkles } from 'lucide-vue-next';
 const props = withDefaults(

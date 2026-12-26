@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { AssistantRequest } from '@tano.page/protocol';
-import type { TrustedAssistantToolsProvider } from '@tano.page/workbench/shell/contributions/assistant-tools';
+import type { TrustedAssistantToolsProvider } from '@tano.page/workbench/protocol-registry';
 import type { TemplatesModuleService } from './service';
 import { parseTemplateListPayload, parseTemplateRenderPayload } from './service';
 

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, ref, watch } from 'vue';
 import { Check, ChevronRight, FileText, Pencil, Plug, Search, Undo2, X } from 'lucide-vue-next';
 import { markdownDiff } from '@tano.page/markdown';
 import type { AssistantProposal, ReferenceIdentity } from '@tano.page/protocol';
 import { isDataTableFilePath } from '@tano.page/protocol';
 import { resolveAssistantExtension, useWorkbenchRuntime, type WorkbenchAssistantProposalCardDescriptor } from '@tano.page/workbench/runtime';
-import ChangeDiff from '@tano.page/workbench/shell/components/diff/ChangeDiff.vue';
+import ChangeDiff from '@tano.page/workspace/documents/components/ChangeDiff.vue';
 import PluginToolProposalCard from './PluginToolProposalCard.vue';
 import TaskProposalPreview from './TaskProposalPreview.vue';
 

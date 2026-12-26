@@ -9,7 +9,7 @@ import {
 import { interfaceFontPreferenceKey, type InterfaceFontChoice } from '../../../appearance/interface-font';
 import type { ThemePreference } from '../../../appearance/theme';
 import type { SplitFontSettings, VisualFontChoice } from '../../../appearance/editor-font';
-import type { EditorPreferences } from '@tano.page/editor/runtime';
+import type { EditorPreferences } from '@tano.page/protocol/editor-runtime';
 import type { SettingsSectionDefinition, TrustedSettingDefinition } from '../types';
 
 export interface AppearanceSettingsBindings {
@@ -45,14 +45,14 @@ const appearanceKindMeta: Record<
 > = {
   color: {
     label: '配色主题',
-    description: '从内置项和当前工作区已启用的插件中选择。',
+    description: '从内置项和已启用的插件中选择。',
     defaultLabel: '中性灰',
     keywords: 'theme 插件 风格 配色',
     order: 30,
   },
   icons: {
     label: '文件与目录图标',
-    description: '从内置项和当前工作区已启用的插件中选择。',
+    description: '从内置项和已启用的插件中选择。',
     defaultLabel: '同页线框',
     keywords: 'icon 文件夹 图标 插件',
     order: 40,

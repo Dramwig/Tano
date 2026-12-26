@@ -8,7 +8,7 @@ use std::{
 };
 use tauri::{
     utils::config::WindowConfig, webview::PageLoadEvent, AppHandle, Manager, RunEvent, State,
-    WebviewWindow, Wry,
+    Webview, Wry,
 };
 use uuid::Uuid;
 
@@ -143,7 +143,7 @@ fn log_failure(app: &AppHandle, failure: &Failure) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-fn recover(app: &AppHandle, main: &WebviewWindow, failure: &Failure) {
+fn recover(app: &AppHandle, main: &Webview, failure: &Failure) {
     if let Err(error) = log_failure(app, failure) {
         eprintln!("Unable to record main WebView watchdog recovery: {error}");
     }
@@ -165,7 +165,7 @@ fn supervise(app: AppHandle, stop: mpsc::Receiver<()>) {
     let state = app.state::<Mutex<Watchdog>>();
     let mut attempt = None;
     while stop.recv_timeout(INTERVAL) == Err(mpsc::RecvTimeoutError::Timeout) {
-        let main = app.get_webview_window(MAIN);
+        let main = app.get_webview(MAIN);
         let now = Instant::now();
         if let Some(recovery) = attempt.take() {
             let (recovering, config) = state
@@ -177,7 +177,7 @@ fn supervise(app: AppHandle, stop: mpsc::Receiver<()>) {
             }
             match recovery {
                 Attempt::Reload(started) if now.duration_since(started) >= RELOAD_GRACE => {
-                    if let (Some(window), Some(mut config)) = (main, config) {
+                    if let (Some(webview), Some(mut config)) = (main, config) {
                         config.visible = false;
                         if let Ok(mut watchdog) = state.lock() {
                             // A new page may have answered between polling and closing.
@@ -186,7 +186,7 @@ fn supervise(app: AppHandle, stop: mpsc::Receiver<()>) {
                             }
                             watchdog.rebuilding = Some(RebuildPhase::Closing);
                         }
-                        if let Err(error) = window.destroy() {
+                        if let Err(error) = webview.window().destroy() {
                             eprintln!("Unable to close the unresponsive main WebView: {error}");
                             if let Ok(mut watchdog) = state.lock() {
                                 watchdog.rebuilding = None;
@@ -212,7 +212,8 @@ fn supervise(app: AppHandle, stop: mpsc::Receiver<()>) {
             }
             continue;
         }
-        let eligible = main.as_ref().is_some_and(|window| {
+        let eligible = main.as_ref().is_some_and(|webview| {
+            let window = webview.window();
             matches!(window.is_visible(), Ok(true)) && matches!(window.is_minimized(), Ok(false))
         });
         let failure = state
@@ -274,11 +275,11 @@ pub(crate) fn plugin() -> tauri::plugin::TauriPlugin<Wry> {
 
 #[tauri::command]
 pub(crate) fn main_webview_heartbeat(
-    window: WebviewWindow,
+    webview: Webview,
     state: State<'_, Mutex<Watchdog>>,
     pulse: Heartbeat,
 ) -> Result<bool, String> {
-    if window.label() != MAIN
+    if webview.label() != MAIN
         || pulse.root.as_ref().is_some_and(|id| {
             id.len() > 128
                 || !id

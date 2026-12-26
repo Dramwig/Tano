@@ -1,4 +1,4 @@
-use crate::{identity_manifest, storage};
+use crate::{identity_manifest, storage, SessionMode};
 use serde::Deserialize;
 use std::path::Path;
 
@@ -13,16 +13,18 @@ pub struct FileChangeRequest {
 }
 
 pub fn change(
+    mode: SessionMode,
     root: &Path,
     workspace_id: &str,
     cache: &Path,
     request: &FileChangeRequest,
     recycle: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<storage::WriteResult, String> {
-    change_checked(root, workspace_id, cache, request, recycle, false)
+    change_checked(mode, root, workspace_id, cache, request, recycle, false)
 }
 
 pub fn delete_object(
+    mode: SessionMode,
     root: &Path,
     workspace_id: &str,
     cache: &Path,
@@ -35,10 +37,11 @@ pub fn delete_object(
     {
         return Err("对象删除路径无效".into());
     }
-    change_checked(root, workspace_id, cache, request, recycle, true)
+    change_checked(mode, root, workspace_id, cache, request, recycle, true)
 }
 
 fn change_checked(
+    mode: SessionMode,
     root: &Path,
     workspace_id: &str,
     cache: &Path,
@@ -49,16 +52,19 @@ fn change_checked(
     if request.workspace_id != workspace_id {
         return Err("工作区已切换".into());
     }
-    storage::assert_workspace_identity(root, workspace_id)?;
+    mode.check_path(&request.path)?;
+    if mode == SessionMode::Managed {
+        storage::assert_workspace_identity(root, workspace_id)?;
+    }
     let source = if object_delete {
         storage::resolve_storage(root, &request.path, false)?
     } else {
         storage::resolve(root, &request.path, false)?
     };
-    if !object_delete && !(storage::is_markdown(&source) || storage::is_data_table(&source)) {
+    if !object_delete && !(storage::is_markdown(&source) || storage::is_structured_doc(&source)) {
         return Err("只能操作普通 Markdown 文档或数据表".into());
     }
-    let workspace = storage::scan(root, workspace_id, cache)?;
+    let workspace = storage::scan_mode(root, workspace_id, cache, mode)?;
     let Some(file) = workspace
         .files
         .iter()
@@ -75,14 +81,17 @@ fn change_checked(
     }
     if let Some(destination) = &request.destination {
         let target = storage::resolve(root, destination, false)?;
-        if !(storage::is_markdown(&target) || storage::is_data_table(&target))
-            || storage::is_data_table(&source) != storage::is_data_table(&target)
+        if !(storage::is_markdown(&target) || storage::is_structured_doc(&target))
+            || storage::is_structured_doc(&source) != storage::is_structured_doc(&target)
             || destination == &request.path
         {
             return Err("目标文档路径无效".into());
         }
         // rename uses a no-clobber filesystem operation and preserves the stable file ID.
-        storage::rename(root, workspace_id, &request.path, destination, cache)?;
+        storage::rename_mode(root, workspace_id, &request.path, destination, cache, mode)?;
+    } else if mode != SessionMode::Managed {
+        recycle(&source)?;
+        storage::mark_deleted(cache, workspace_id, &request.path)?;
     } else {
         identity_manifest::begin_delete(root, workspace_id, cache, &request.path)?;
         // Preparing the identity journal performs I/O. Recheck before recycling.
@@ -129,28 +138,53 @@ mod tests {
             expected_hash: storage::hash(b"original"),
             destination: None,
         };
-        assert!(change(&root, &id, &cache, &request, |_| panic!(
-            "assistant cannot delete objects"
-        ))
+        assert!(change(
+            SessionMode::Managed,
+            &root,
+            &id,
+            &cache,
+            &request,
+            |_| panic!("assistant cannot delete objects")
+        )
         .is_err());
         fs::write(root.join(path), "external").unwrap();
         assert!(matches!(
-            delete_object(&root, &id, &cache, &request, |_| panic!("stale delete")).unwrap(),
+            delete_object(
+                SessionMode::Managed,
+                &root,
+                &id,
+                &cache,
+                &request,
+                |_| panic!("stale delete")
+            )
+            .unwrap(),
             storage::WriteResult::Conflict { .. }
         ));
         request.expected_hash = storage::hash(b"external");
         let recycled = temp.path().join("recycled.json");
         assert!(matches!(
-            delete_object(&root, &id, &cache, &request, |source| fs::rename(
-                source, &recycled
+            delete_object(
+                SessionMode::Managed,
+                &root,
+                &id,
+                &cache,
+                &request,
+                |source| fs::rename(source, &recycled).map_err(|e| e.to_string())
             )
-            .map_err(|e| e.to_string()))
             .unwrap(),
             storage::WriteResult::Saved { .. }
         ));
         assert_eq!(fs::read_to_string(recycled).unwrap(), "external");
         request.path = ".tano/relations.tano-relations.json".into();
-        assert!(delete_object(&root, &id, &cache, &request, |_| panic!("wrong path")).is_err());
+        assert!(delete_object(
+            SessionMode::Managed,
+            &root,
+            &id,
+            &cache,
+            &request,
+            |_| panic!("wrong path")
+        )
+        .is_err());
     }
 
     #[test]
@@ -177,16 +211,40 @@ mod tests {
             expected_hash: storage::hash(b"table bytes"),
             destination: Some("wrong.md".into()),
         };
-        assert!(change(&root, &id, &cache, &request, |_| panic!("must not delete")).is_err());
+        assert!(change(
+            SessionMode::Managed,
+            &root,
+            &id,
+            &cache,
+            &request,
+            |_| panic!("must not delete")
+        )
+        .is_err());
         request.destination = Some("renamed.table.json".into());
         fs::write(root.join("table.table.json"), "external").unwrap();
         assert!(matches!(
-            change(&root, &id, &cache, &request, |_| panic!("must not delete")).unwrap(),
+            change(
+                SessionMode::Managed,
+                &root,
+                &id,
+                &cache,
+                &request,
+                |_| panic!("must not delete")
+            )
+            .unwrap(),
             storage::WriteResult::Conflict { .. }
         ));
         request.expected_hash = storage::hash(b"external");
         assert!(matches!(
-            change(&root, &id, &cache, &request, |_| panic!("must not delete")).unwrap(),
+            change(
+                SessionMode::Managed,
+                &root,
+                &id,
+                &cache,
+                &request,
+                |_| panic!("must not delete")
+            )
+            .unwrap(),
             storage::WriteResult::Saved { .. }
         ));
         let moved = storage::scan(&root, &id, &cache).unwrap();
@@ -203,10 +261,14 @@ mod tests {
         request.destination = None;
         let recovered = temp.path().join("recycled.table.json");
         assert!(matches!(
-            change(&root, &id, &cache, &request, |source| fs::rename(
-                source, &recovered
+            change(
+                SessionMode::Managed,
+                &root,
+                &id,
+                &cache,
+                &request,
+                |source| fs::rename(source, &recovered).map_err(|e| e.to_string())
             )
-            .map_err(|e| e.to_string()))
             .unwrap(),
             storage::WriteResult::Saved { .. }
         ));
@@ -239,19 +301,43 @@ mod tests {
         };
         fs::write(root.join("note.md"), "external").unwrap();
         assert!(matches!(
-            change(&root, &id, &cache, &request, |_| panic!("must not delete")).unwrap(),
+            change(
+                SessionMode::Managed,
+                &root,
+                &id,
+                &cache,
+                &request,
+                |_| panic!("must not delete")
+            )
+            .unwrap(),
             storage::WriteResult::Conflict { .. }
         ));
         request.expected_hash = storage::hash(b"external");
         fs::write(root.join("renamed.md"), "occupied").unwrap();
-        assert!(change(&root, &id, &cache, &request, |_| panic!("must not delete")).is_err());
+        assert!(change(
+            SessionMode::Managed,
+            &root,
+            &id,
+            &cache,
+            &request,
+            |_| panic!("must not delete")
+        )
+        .is_err());
         assert_eq!(
             fs::read_to_string(root.join("renamed.md")).unwrap(),
             "occupied"
         );
         request.destination = Some("moved.md".into());
         assert!(matches!(
-            change(&root, &id, &cache, &request, |_| panic!("must not delete")).unwrap(),
+            change(
+                SessionMode::Managed,
+                &root,
+                &id,
+                &cache,
+                &request,
+                |_| panic!("must not delete")
+            )
+            .unwrap(),
             storage::WriteResult::Saved { .. }
         ));
         let moved = storage::scan(&root, &id, &cache).unwrap();
@@ -267,14 +353,26 @@ mod tests {
         request.path = "moved.md".into();
         request.destination = None;
         request.file_id = "ffffff".into();
-        assert!(change(&root, &id, &cache, &request, |_| panic!("must not delete")).is_err());
+        assert!(change(
+            SessionMode::Managed,
+            &root,
+            &id,
+            &cache,
+            &request,
+            |_| panic!("must not delete")
+        )
+        .is_err());
         request.file_id = file_id;
         let recovered = temp.path().join("recycled.md");
         assert!(matches!(
-            change(&root, &id, &cache, &request, |source| fs::rename(
-                source, &recovered
+            change(
+                SessionMode::Managed,
+                &root,
+                &id,
+                &cache,
+                &request,
+                |source| fs::rename(source, &recovered).map_err(|e| e.to_string())
             )
-            .map_err(|e| e.to_string()))
             .unwrap(),
             storage::WriteResult::Saved { .. }
         ));

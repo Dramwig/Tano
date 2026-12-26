@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-import { splitFrontmatter } from '@tano.page/editor/syntax';
 import {
   frontmatterValue,
   removeFrontmatterProperty,
+  splitFrontmatter,
   updateFrontmatterProperty,
-} from '@tano.page/editor/frontmatter-display';
+} from '@tano.page/protocol/frontmatter';
 
 export type AppearanceProperty = 'icon' | 'cover';
 

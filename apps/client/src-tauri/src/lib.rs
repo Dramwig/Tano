@@ -250,15 +250,15 @@ fn main_window_config() -> tauri::utils::config::WindowConfig {
 }
 
 #[tauri::command]
-fn startup_ready(window: tauri::WebviewWindow) -> Result<(), String> {
+fn startup_ready(webview: tauri::Webview) -> Result<(), String> {
     #[cfg(debug_assertions)]
-    eprintln!("[startup] frontend ready: {}", window.label());
+    eprintln!("[startup] frontend ready: {}", webview.label());
     #[cfg(desktop)]
-    if window.label() == "main" || window.label().starts_with("file-") {
-        window.show().map_err(|error| error.to_string())?;
+    if webview.label() == "main" || webview.label().starts_with("file-") {
+        webview.window().show().map_err(|error| error.to_string())?;
     }
     #[cfg(mobile)]
-    let _ = window;
+    let _ = webview;
     Ok(())
 }
 

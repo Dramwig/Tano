@@ -10,7 +10,7 @@ import { createAppearanceOverrides } from '../../appearance/module-overrides';
 import type { ProfileTicket } from '../../composition/profiles';
 import { requestKernelPluginApproval } from '../../plugins/runtime/kernel-plugin-bridge';
 import { createWorkbenchContributionRegistry } from '../../shell/contributions/registry';
-import { createFactoryWorkbenchShell } from '../factory-shell';
+import { createFactoryWorkbenchShell } from '../../shells/workbench/factory-shell';
 import { createFactoryAgentRestore } from '../kernel/restore-agent';
 import { createShellManager } from '../shell-manager';
 import { createTrustedMinimalSurface, type TrustedSurfaceTrigger } from './index';

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChevronDown, CornerDownLeft, GripVertical, ListOrdered, Pencil, Play, X } from 'lucide-vue-next';
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { queuedMessagePreview, type AssistantQueuedMessage } from '../composer/message-queue';
 
 const props = defineProps<{

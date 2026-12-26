@@ -724,6 +724,28 @@ describe('workspace file reconciliation', () => {
     await expect(store.readGraphDocument({ id: 'other', path: 'other' }, file)).rejects.toThrow('工作区已切换');
     await expect(store.readGraphDocument(store.workspace!, { ...file, path: 'moved.md' })).rejects.toThrow('文档已移动或删除');
   });
+  it('does not block workspace mutations behind graph document reads', async () => {
+    const file = store.workspace!.files.find(file => file.id === 'note-id')!;
+    let releaseRead!: () => void;
+    const originalRead = backend.read.bind(backend);
+    const readSpy = vi.spyOn(backend, 'read').mockImplementation(async (path) => {
+      if (path === file.path) {
+        await new Promise<void>((resolve) => {
+          releaseRead = resolve;
+        });
+      }
+      return originalRead(path);
+    });
+    // Close active document so readGraphDocument hits adapter.read instead of draft cache.
+    await store.close(file.id);
+    const pendingGraphRead = store.readGraphDocument(store.workspace!, file);
+    // Creating a new document uses the workspace serial queue and must complete without waiting for the graph read.
+    await store.create('Unblocked.md', false, 'ok');
+    expect(store.workspace!.files.some((entry) => entry.path === 'Unblocked.md')).toBe(true);
+    releaseRead();
+    expect(await pendingGraphRead).toBeTypeOf('string');
+    readSpy.mockRestore();
+  });
   it('reports metadata loss while retaining the unsaved draft in application data', async () => {
     store.edit('unsaved draft');
     await vi.waitFor(() => expect(backend.session?.documents[0]?.draft?.content).toBe('unsaved draft'));
@@ -818,6 +840,39 @@ describe('workspace file reconciliation', () => {
     expect(store.tabs.map((tab) => tab.blank)).toEqual([false, false, true]);
     await store.close(remainingBlank);
     expect(store.tabs).toHaveLength(2);
+  });
+  it('falls back to a single new tab when closing the last tab and keeps the sole new tab open', async () => {
+    expect(store.tabs.map((tab) => tab.id)).toEqual(['note-id']);
+    await store.close('note-id');
+    expect(store.tabs).toHaveLength(1);
+    expect(store.tabs[0].blank).toBe(true);
+    const soleBlankId = store.activeId;
+    expect(soleBlankId.startsWith('blank:')).toBe(true);
+    // Closing the sole new tab in the main window keeps it open instead of dropping to 0 tabs.
+    await store.close(soleBlankId);
+    expect(store.tabs.map((tab) => tab.id)).toEqual([soleBlankId]);
+    expect(store.activeId).toBe(soleBlankId);
+    // Opening a workspace with an empty saved session also starts with a new tab.
+    backend.session = {
+      version: 1,
+      activeId: '',
+      tabs: [],
+      layout: { kind: 'pane', id: 'pane-main', tabs: [], activeId: '' },
+      dataTables: [],
+      documents: [],
+    };
+    await store.openWorkspace();
+    expect(store.tabs).toHaveLength(1);
+    expect(store.tabs[0].blank).toBe(true);
+    expect(store.activeId).toBe(store.tabs[0].id);
+  });
+  it('keeps a new tab in the main window when moving its last tab to an auxiliary window', () => {
+    expect(store.tabs.map((tab) => tab.id)).toEqual(['note-id']);
+    store.moveTabToAuxiliaryWindow('note-id', 'aux-sole');
+    expect(store.activeId).toBe('note-id');
+    const mainTabs = store.windowLayouts.main.layout.kind === 'pane' ? store.windowLayouts.main.layout.tabs : [];
+    expect(mainTabs).toHaveLength(1);
+    expect(mainTabs[0].startsWith('blank:')).toBe(true);
   });
   it('keeps the current tab and draft when a save fails during replacement', async () => {
     await backend.create('other.md', 'other');
@@ -1950,4 +2005,19 @@ describe('conflict copy durability', () => {
     expect(store.active!.content).toBe('local draft');
     expect(copies()).toHaveLength(1);
   });
+});
+
+it('refreshes only the targeted document without modifying other open documents', async () => {
+  await store.create('second.md', false);
+  const second = store.workspace!.files.find(file => file.path === 'second.md')!;
+  await store.openFileInNewTab(second);
+  const originalSecond = store.documents.find(doc => doc.id === second.id)!.content;
+
+  backend.files.get('note.md')!.content = 'externally updated note';
+  backend.files.get('second.md')!.content = 'externally updated second';
+
+  await store.refreshDocument('note-id');
+
+  expect(store.documents.find(doc => doc.id === 'note-id')?.content).toBe('externally updated note');
+  expect(store.documents.find(doc => doc.id === second.id)?.content).toBe(originalSecond);
 });

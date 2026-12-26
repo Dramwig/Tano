@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { watch } from 'vue';
 import { Globe } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { claimNativeActivation } from '@tano.page/workbench/platform/native-bridge';
-import { useWorkbenchStore } from '@tano.page/workbench/shell/contracts/workbench-store';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import { useWorkbenchStore } from '@tano.page/workbench/protocol-registry';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import { createNativeBrowserBackend } from '../client';
 import BrowserTabView from '../components/BrowserTabView.vue';
 import { useBrowserStore } from '../store';
@@ -12,8 +12,10 @@ import {
   BROWSER_SCHEME,
   BROWSER_VIEW_ID,
   browserTabId,
+  isBrowserBlankUrl,
   isBrowserTab,
   parseBrowserSessionId,
+  resolveBrowserTabFavicon,
 } from '../types';
 
 export interface BrowserTabsCapability {
@@ -52,12 +54,21 @@ export const browserContribution: FactoryContributionDefinition = {
           multiInstance: true,
           lifetime: 'open',
           matches: ({ tabId }) => isBrowserTab(tabId),
+          async refresh({ tabId }) {
+            const id = parseBrowserSessionId(tabId);
+            const session = id ? browserStore.sessions[id] : undefined;
+            if (id && session?.mounted && !isBrowserBlankUrl(session.url)) {
+              await browserStore.reload(id);
+              return 'handled';
+            }
+          },
           resolveTab: (tabId) => {
             const id = parseBrowserSessionId(tabId);
             const session = id ? browserStore.sessions[id] : undefined;
             return {
               label: session?.title || t('网页'),
               icon: Globe,
+              iconUrl: resolveBrowserTabFavicon(session),
               scope: 'account',
               detachable: false,
               detachBlockedMessage: t('内置浏览器标签页暂不支持拆分到独立窗口。'),

@@ -5,12 +5,12 @@ const requestAnimationFrame = (callback: FrameRequestCallback) => window.request
 const cancelAnimationFrame = (id: number) => window.cancelAnimationFrame(id);
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
 import { isElement } from '@tano.page/editor/dom-realm';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import './review-card.css';
 import { captureReviewRail, updateReviewRail, removeReviewRail } from './review-rail';
 import { computed, nextTick, onBeforeUnmount, onBeforeUpdate, onMounted, ref, watch } from 'vue';
 import { AlertTriangle, Check, Loader2, RotateCw, X } from 'lucide-vue-next';
-import { readableError } from '@tano.page/workbench/shell/error-text';
+import { readableError } from '@tano.page/workbench/shell-workbench';
 import type { createHeadlessMarkdown } from '@tano.page/editor/headless';
 import type { CommentMention, SuggestionDecorations } from '@tano.page/protocol';
 import { suggestionReviewThread } from '@tano.page/protocol';
@@ -19,7 +19,7 @@ import ReviewCard from './ReviewCard.vue';
 import type { CommentMessageEdit, CommentMessageRemoval } from '@tano.page/workspace/workspace/workspace-comments';
 import { useSuggestionReview } from '@tano.page/workspace/workspace/suggestions/review';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { subscribeBackgroundRefresh } from '@tano.page/workbench/shell/background-refresh';
+import { subscribeBackgroundRefresh } from '@tano.page/workbench/shell-workbench';
 import type { OpenDocument } from '@tano.page/workspace/stores/workspace';
 import { preserveSuggestedSource } from '../../document-suggestions';
 

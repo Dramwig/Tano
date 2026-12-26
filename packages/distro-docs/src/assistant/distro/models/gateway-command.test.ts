@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { it, expect, vi } from 'vitest';
-import type { FactoryCapabilityContext } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryCapabilityContext } from '@tano.page/workbench/protocol-registry';
 import { gatewayConsumer } from './gateway-command';
 
 it('pins a user-selected alias, never asks for a direct fallback and drops a retired reply', async () => {

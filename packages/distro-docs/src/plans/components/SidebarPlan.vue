@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import LoadingSkeleton from '@tano.page/workbench/shell/components/LoadingSkeleton.vue';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import LoadingSkeleton from '@tano.page/workbench/components/LoadingSkeleton.vue';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import { computed, nextTick, onBeforeUnmount, onBeforeUpdate, onMounted, onUpdated, ref, useId, watch } from 'vue';
 import {
   CalendarDays,
@@ -39,10 +39,11 @@ import type { PlanDateValue } from '../plan-date';
 import { isPlanCompletionLocked, withPlanCompleted } from '@tano.page/protocol';
 import type { WorkspaceObject } from '@tano.page/protocol';
 import PlanEventContextMenu from './PlanEventContextMenu.vue';
+import PlanDateContextMenu from './calendar/PlanDateContextMenu.vue';
 import PlanSourceRow from './PlanSourceRow.vue';
 import PlanCollapse from './PlanCollapse.vue';
 import SidebarMonthPicker from './SidebarMonthPicker.vue';
-import { vScrollFade } from '@tano.page/workbench/shell/layout/scroll-fade';
+import { vScrollFade } from '@tano.page/workbench/shell-workbench';
 
 const props = withDefaults(
   defineProps<{ date: Date; viewportRange?: CalendarDateRange; active?: boolean; workspaceOnly?: boolean }>(),
@@ -67,8 +68,6 @@ const CELEBRATION_MS = 900;
 const celebrating = ref(new Map<string, boolean>());
 const celebrationTimers = new Set<ReturnType<typeof setTimeout>>();
 function syncLayout() { listMotion?.sync(); }
-const completedBump = ref(false);
-let completedBumpTimer: ReturnType<typeof setTimeout> | undefined;
 const sourcesListId = useId();
 const workspaceGroupExpanded = ref(true);
 const personalGroupExpanded = ref(true);
@@ -90,17 +89,6 @@ const otherLocalWorkspaces = computed(() =>
 function connectionProvider(accountId: string) {
   return sync.accounts.find((a) => a.id === accountId)?.provider;
 }
-const totalSourceCount = computed(
-  () => (store.workspace ? 1 : 0) + workspaceConnections.value.length + otherLocalWorkspaces.value.length + 1 + personalConnections.value.length,
-);
-const visibleSourceCount = computed(
-  () =>
-    (store.workspace && sync.isSourceVisible(workspaceSourceId.value, isWorkspaceOnly.value) ? 1 : 0) +
-    workspaceConnections.value.filter((c) => sync.isSourceVisible(`conn:${c.id}`, isWorkspaceOnly.value)).length +
-    otherLocalWorkspaces.value.filter((w) => plans.isWorkspaceAggregated(w.id)).length +
-    (sync.isSourceVisible('local:personal', isWorkspaceOnly.value) ? 1 : 0) +
-    personalConnections.value.filter((c) => sync.isSourceVisible(`conn:${c.id}`, isWorkspaceOnly.value)).length,
-);
 function sourceColor(connection: (typeof sync.connections)[number], index: number) {
   return connectionColorCss(sync.colorOfConnection(connection, index));
 }
@@ -148,27 +136,17 @@ const completed = computed(() => allPlanned.value.filter(isEventCompleted));
 const completedShown = computed(() =>
   celebrating.value.size ? completed.value.filter((record) => celebrating.value.get(planKey(record)) !== true) : completed.value,
 );
-watch(
-  () => completedShown.value.length,
-  (next, previous) => {
-    if (next <= previous) return;
-    completedBump.value = false;
-    clearTimeout(completedBumpTimer);
-    void nextTick(() => {
-      completedBump.value = true;
-      completedBumpTimer = setTimeout(() => (completedBump.value = false), 700);
-    });
-  },
-);
 onBeforeUnmount(() => {
-  clearTimeout(completedBumpTimer);
   for (const timer of celebrationTimers) clearTimeout(timer);
 });
 const completedExpanded = ref(false);
 const completedListId = useId();
 const contextMenuId = `plan-event-menu-${useId()}`;
+const dateContextMenuId = `plan-date-menu-${useId()}`;
 const context = ref<{ key: string; x: number; y: number }>();
+const dateContext = ref<{ date: Date; x: number; y: number }>();
 let contextTrigger: HTMLElement | null = null;
+let dateContextTrigger: HTMLElement | null = null;
 const contextRecord = computed(
   () =>
     events.value.find((record) => planKey(record) === context.value?.key) ??
@@ -185,7 +163,14 @@ function closeContextMenu(restoreFocus = false) {
   context.value = undefined;
   if (restoreFocus) restoreContextFocus();
 }
+function closeDateContextMenu(restoreFocus = false) {
+  dateContext.value = undefined;
+  if (restoreFocus && dateContextTrigger?.isConnected) {
+    void nextTick(() => dateContextTrigger?.focus({ preventScroll: true }));
+  }
+}
 function openContextMenu(record: ObjectRecord, event: MouseEvent | KeyboardEvent) {
+  dateContext.value = undefined;
   const row = event.currentTarget as HTMLElement;
   contextTrigger = row.querySelector<HTMLElement>('.plan-event-detail');
   const rect = row.getBoundingClientRect();
@@ -193,6 +178,17 @@ function openContextMenu(record: ObjectRecord, event: MouseEvent | KeyboardEvent
     key: planKey(record),
     x: event instanceof MouseEvent ? event.clientX : rect.left + 24,
     y: event instanceof MouseEvent ? event.clientY : rect.bottom,
+  };
+}
+function openDateContextMenu(date: Date, event: MouseEvent | KeyboardEvent) {
+  context.value = undefined;
+  const button = event.currentTarget as HTMLElement;
+  dateContextTrigger = button;
+  const rect = button.getBoundingClientRect();
+  dateContext.value = {
+    date,
+    x: event instanceof MouseEvent ? event.clientX : rect.left + 12,
+    y: event instanceof MouseEvent ? event.clientY : rect.bottom + 4,
   };
 }
 async function contextAction(action: 'details' | 'complete' | 'archive') {
@@ -209,7 +205,23 @@ async function contextAction(action: 'details' | 'complete' | 'archive') {
   else await updateEvent(record, { archived: true });
   if (props.active) restoreContextFocus(trigger);
 }
-watch(() => [props.active, plans.view, selected.value, store.workspace?.id, completedExpanded.value], () => closeContextMenu());
+function dateContextAction(action: 'new-event' | 'new-task' | 'open-daily-note' | 'today') {
+  const current = dateContext.value;
+  closeDateContextMenu();
+  if (!current) return;
+  if (action === 'today') {
+    goToToday();
+    return;
+  }
+  if (action === 'new-event' || action === 'new-task') {
+    chooseDay(current.date);
+    addEvent(action === 'new-task' ? 'task' : 'event', localDayKey(current.date));
+  }
+}
+watch(() => [props.active, plans.view, selected.value, store.workspace?.id, completedExpanded.value], () => {
+  closeContextMenu();
+  closeDateContextMenu();
+});
 watch(contextRecord, record => { if (!record) closeContextMenu(); });
 const days = computed(() => {
   const entriesByDay = sidebarDayIndex.value.entriesByDay;
@@ -265,7 +277,7 @@ interface EventDraft extends QuickCreateDraft {
   workspaceId?: string;
 }
 const draft = ref<EventDraft>();
-function addEvent(kind: 'event' | 'task') {
+function addEvent(kind: 'event' | 'task', dateKey?: string) {
   if (cannotAdd.value || saving.value) return;
   if (draft.value) return;
   previousCreateFocus = document.activeElement as HTMLElement | null;
@@ -283,14 +295,15 @@ function addEvent(kind: 'event' | 'task') {
     ? (canCreatePersonal.value ? 'personal' : 'workspace')
     : (canCreateWorkspace.value ? 'workspace' : 'personal');
   error.value = '';
+  const targetDate = dateKey ?? selected.value;
   draft.value = {
     scope,
     workspaceId: store.workspace?.id,
     name: '',
     checkable: kind === 'task',
     planDate: kind === 'task'
-      ? { date: '', time: '', end: '' }
-      : { date: selected.value, time: '09:00', end: `${selected.value}T10:00` },
+      ? { date: dateKey ?? '', time: '', end: '' }
+      : { date: targetDate, time: '09:00', end: `${targetDate}T10:00` },
   };
 }
 function closeCreate() {
@@ -494,6 +507,12 @@ function chooseMonth(year: number, monthIndex: number) {
   void resetScroll(target);
 }
 async function onDayKeydown(event: KeyboardEvent, date: Date) {
+  if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+    event.preventDefault();
+    event.stopPropagation();
+    openDateContextMenu(date, event);
+    return;
+  }
   const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
   if (offset === undefined) return;
   event.preventDefault();
@@ -664,6 +683,7 @@ onBeforeUnmount(() => {
           data-no-press
           data-no-selection-pop
           @click="chooseDay(day.date)"
+          @contextmenu.stop.prevent="openDateContextMenu(day.date, $event)"
           @keydown="onDayKeydown($event, day.date)"
         >
           <span>{{
@@ -689,7 +709,6 @@ onBeforeUnmount(() => {
       <div class="plan-section-heading" data-plan-layout="agenda-heading">
         <h3>
           {{ selectedTitle }}
-          <small>{{ agenda.length }}</small>
         </h3>
         <button
           type="button"
@@ -732,7 +751,6 @@ onBeforeUnmount(() => {
             @click="unscheduledExpanded = !unscheduledExpanded"
           >
             <span>{{ t('未安排') }}</span>
-            <small>{{ unscheduled.length }}</small>
             <ChevronDown :size="13" aria-hidden="true" />
           </button>
         </h3>
@@ -779,7 +797,6 @@ onBeforeUnmount(() => {
           @click="completedExpanded = !completedExpanded"
         >
           <span>{{ t('已完成') }}</span>
-          <small :class="{ 'is-bump': completedBump }">{{ completedShown.length }}</small>
           <ChevronDown :size="13" aria-hidden="true" />
         </button>
       </h3>
@@ -818,7 +835,6 @@ onBeforeUnmount(() => {
             @click="sourcesExpanded = !sourcesExpanded"
           >
             <span>{{ t('日历与来源') }}</span>
-            <small>{{ visibleSourceCount }}/{{ totalSourceCount }}</small>
             <ChevronDown :size="13" aria-hidden="true" />
           </button>
         </h3>
@@ -923,6 +939,15 @@ onBeforeUnmount(() => {
       :disabled="!plans.canEdit(contextRecord) || pending.includes(context.key)"
       @action="contextAction"
       @close="closeContextMenu"
+    />
+    <PlanDateContextMenu
+      v-if="dateContext"
+      :id="dateContextMenuId"
+      :date="dateContext.date"
+      :position="dateContext"
+      :can-create="!cannotAdd && !saving"
+      @action="dateContextAction"
+      @close="closeDateContextMenu"
     />
     </div>
   </div>
@@ -1234,33 +1259,6 @@ onBeforeUnmount(() => {
   color: var(--text-secondary);
   font-size: 12px;
   font-weight: 600;
-}
-.sidebar-calendar-agenda h3 small {
-  display: inline-grid;
-  place-items: center;
-  min-width: 18px;
-  height: 16px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--hover);
-  color: var(--muted);
-  font-size: 10.5px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  transition: background-color 200ms ease, color 200ms ease;
-}
-.sidebar-calendar-agenda h3 small.is-bump {
-  background: color-mix(in srgb, var(--green) 16%, transparent);
-  color: var(--green);
-  animation: plan-count-bump 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-@keyframes plan-count-bump {
-  0% { transform: scale(1); }
-  40% { transform: scale(1.35); }
-  100% { transform: scale(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sidebar-calendar-agenda h3 small.is-bump { animation: none; }
 }
 .sidebar-calendar-empty {
   display: flex;

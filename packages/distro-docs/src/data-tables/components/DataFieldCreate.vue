@@ -4,7 +4,7 @@ const { window, document } = useWindowContext();
 
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { localizedDataFieldTypes as dataFieldTypes } from '@tano.page/workbench/i18n/ui-labels';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { CSSProperties } from 'vue';
 import { ArrowLeft, Plus, Search, X } from 'lucide-vue-next';

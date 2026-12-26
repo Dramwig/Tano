@@ -2,21 +2,23 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { buildPlugin, buildPluginZip, verifyPlugin } from './plugin-build.mjs';
 import { startPluginWatch } from './plugin-watch.mjs';
-import { preparePluginRelease, buildPluginCatalog } from './plugin-catalog.mjs';
+import { preparePluginRelease, buildPluginCatalog, initPluginCatalog } from './plugin-catalog.mjs';
 import { createPlugin } from './plugin-create.mjs';
 
 const [command, input, ...args] = process.argv.slice(2);
-const help = 'Usage: npm run plugin -- create <directory> [--template vanilla|vue|react] | pack <directory> [output] [--format json|zip] | verify <package.json|archive.zip> | watch <directory> --origin <app-origin> [--port <port>] | release <package.json> <new-directory> --publisher <id> --source <https-url> --license <license> [--notes <file>] | catalog <reviewed-index.json> <new-directory> --packages <directory> (--previous <published-index.json> | --initial)';
-if (!input || !['create', 'pack', 'verify', 'watch', 'release', 'catalog'].includes(command)) throw new Error(help);
+const help = 'Usage: npm run plugin -- create <directory> [--template vanilla|vue|react] | pack <directory> [output] [--format json|zip] | verify <package.json|archive.zip> | watch <directory> --origin <app-origin> [--port <port>] | release <package.json> <new-directory> --publisher <id> --source <https-url> --license <license> [--notes <file>] [--category <id>] [--tags <a,b>] [--readme <file>] | catalog-init <reviewed-package-directory> <new-directory> --name <name> --publisher <id> --source <https-url> --license <license> | catalog <reviewed-index.json> <new-directory> --packages <directory> (--previous <published-index.json> | --initial)';
+if (!input || !['create', 'pack', 'verify', 'watch', 'release', 'catalog', 'catalog-init'].includes(command)) throw new Error(help);
 const target = resolve(input);
 if (command === 'create') {
   if (args.length && (args.length !== 2 || args[0] !== '--template')) throw new Error(help);
   await createPlugin(target, args[1] ?? 'vanilla');
   console.log(`Created ${target}. Edit manifest.json and main.ts, then run npm run plugin -- pack "${target}".`);
-} else if (command === 'release' || command === 'catalog') {
+} else if (command === 'release' || command === 'catalog' || command === 'catalog-init') {
   if (!args[0]) throw new Error(help);
   const options = {};
-  const allowed = command === 'release' ? ['publisher', 'source', 'license', 'notes'] : ['packages', 'previous', 'initial'];
+  const releaseOptions = ['publisher', 'source', 'license', 'notes', 'category', 'tags', 'readme'];
+  const allowed = command === 'catalog' ? ['packages', 'previous', 'initial']
+    : command === 'catalog-init' ? [...releaseOptions, 'name', 'homepage'] : releaseOptions;
   for (let i = 1; i < args.length; i++) {
     const key = args[i].slice(2);
     if (!args[i].startsWith('--') || !allowed.includes(key) || Object.hasOwn(options, key)) throw new Error(help);
@@ -26,6 +28,9 @@ if (command === 'create') {
   if (command === 'release') {
     const release = await preparePluginRelease(target, resolve(args[0]), options);
     console.log(`Prepared submission ${release.manifest.id}@${release.manifest.version}\nSHA-256 ${release.integrity}\nThis is not published. Submit release.json and packages/ for catalog maintainer review.`);
+  } else if (command === 'catalog-init') {
+    const catalog = await initPluginCatalog(target, resolve(args[0]), options);
+    console.log('Built ' + catalog.name + ' with ' + catalog.releases.length + ' releases.');
   } else {
     if (!options.packages) throw new Error(help);
     const catalog = await buildPluginCatalog(target, resolve(args[0]), options);

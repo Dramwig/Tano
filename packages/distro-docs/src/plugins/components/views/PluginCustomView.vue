@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import type { PluginJson, PluginUiBundle } from '@tano.page/protocol';
-import { mountOverlayKernelView, type KernelViewFrame } from '@tano.page/workbench/kernel-host/kernel/view-host';
+import { mountOverlayKernelView, type KernelViewFrame } from '@tano.page/workbench/kernel-host/view-host';
 import type { PluginInteraction } from '@tano.page/workbench/plugins/workbench';
 const props = defineProps<{ bundle: PluginUiBundle; state: PluginJson; workspaceId: string; pluginId: string; instanceId: string; viewId: string; fill?: boolean; compact?: boolean;
   execute: (interaction: PluginInteraction) => Promise<void> }>();

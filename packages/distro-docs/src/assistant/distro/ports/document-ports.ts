@@ -2,7 +2,7 @@
 import type { Pinia } from 'pinia';
 import type { AssistantProposal } from '@tano.page/protocol';
 import { useWorkbenchRuntime, type WorkbenchRuntime } from '@tano.page/workbench/runtime';
-import type { FactoryCapabilityContext } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryCapabilityContext } from '@tano.page/workbench/protocol-registry';
 
 type Owner = 'panel' | 'harness';
 type Consumers = Partial<Record<Owner, FactoryCapabilityContext>>;

@@ -12,20 +12,22 @@ import { bindDirectoryRenderer } from '../../files/folder-home/contribution';
 import FileMetadataPanel from '../../files/components/FileMetadataPanel.vue';
 import FileTree from '../../files/components/FileTree.vue';
 import ResourceIcon from '../../files/components/ResourceIcon.vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import SearchHeaderItem from '@tano.page/workbench/shell/contributions/SearchHeaderItem.vue';
 import {
   useWorkbenchContributions,
   type FactoryContributionDefinition,
   type PaneContentContext,
-} from '@tano.page/workbench/shell/contributions';
+} from '@tano.page/workbench/distro';
 import { useWorkspaceStore } from '../../stores/workspace';
-import { createSidebarFilesProvider } from '@tano.page/workbench/ui-tree/providers/sidebar-files-provider';
+import { createSidebarFilesProvider } from './sidebar-files-provider';
 import CapabilitySyntax from '../components/CapabilitySyntax.vue';
+import MountedFoldersSettings from '../components/MountedFoldersSettings.vue';
 import WorkspaceDeletionSettings from '../components/WorkspaceDeletionSettings.vue';
 import WorkspaceGeneralSettings from '../components/WorkspaceGeneralSettings.vue';
 import WorkspaceIcon from '../components/WorkspaceIcon.vue';
 import WorkspacePickerMenu from '../components/WorkspacePickerMenu.vue';
+import { MountedSpaceTree } from '../mounts';
 
 export const WORKSPACE_CAPABILITY_NAMES = {
   session: 'workspace.session',
@@ -99,9 +101,11 @@ export const workspaceContribution: FactoryContributionDefinition<ReturnType<typ
     regions: [
       { id: 'file-metadata-panel', component: FileMetadataPanel },
       { id: 'workspace-file-tree', component: FileTree },
+      { id: 'workspace-space-tree', component: MountedSpaceTree },
       { id: 'workspace-picker-menu', component: WorkspacePickerMenu },
       { id: 'workspace-general-settings', component: WorkspaceGeneralSettings },
       { id: 'workspace-deletion-settings', component: WorkspaceDeletionSettings },
+      { id: 'mounted-folders-settings', component: MountedFoldersSettings },
       { id: 'capability-syntax', component: CapabilitySyntax },
       { id: 'workspace-icon', component: WorkspaceIcon },
       { id: 'resource-icon', component: ResourceIcon },

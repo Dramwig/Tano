@@ -30,7 +30,7 @@ import { createWorkbenchContributionRegistry } from '../shell/contributions/regi
 import { createAppearanceOverrides } from '../appearance/module-overrides';
 import { factoryAgentSuite } from './agent-suite';
 import { checkSandboxModule } from './kernel/preflight';
-import { createFactoryWorkbenchShell } from './factory-shell';
+import { createFactoryWorkbenchShell } from '../shells/workbench/factory-shell';
 import { createShellManager } from './shell-manager';
 import { createTrustedMinimalSurface } from './trust-surface';
 import {

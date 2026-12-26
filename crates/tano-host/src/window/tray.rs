@@ -3,7 +3,7 @@ use std::sync::Mutex;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, WebviewWindow,
+    AppHandle, Emitter, Manager, Webview,
 };
 
 pub(crate) const TRAY_ID: &str = "tano-tray";
@@ -88,7 +88,7 @@ pub fn restore_main(app: &AppHandle) {
             guard.hidden_to_tray = false;
         }
     }
-    if let Some(window) = app.get_webview_window("main") {
+    if let Some(window) = app.get_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
@@ -131,7 +131,7 @@ fn ensure_tray(app: &AppHandle, show_label: &str, quit_label: &str) -> Result<()
                         guard.hidden_to_tray = false;
                     }
                 }
-                if app.get_webview_window("main").is_some() {
+                if app.get_webview("main").is_some() {
                     let _ = app.emit_to("main", "tano:tray-quit", ());
                 } else {
                     app.exit(0);
@@ -183,8 +183,8 @@ pub(crate) fn window_set_minimize_to_tray(
 }
 
 #[tauri::command]
-pub(crate) fn window_hide_to_tray(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
-    if window.label() != "main" {
+pub(crate) fn window_hide_to_tray(app: AppHandle, webview: Webview) -> Result<(), String> {
+    if webview.label() != "main" {
         return Err("只有主窗口支持最小化到系统托盘".into());
     }
     let (show_text, quit_text) = {
@@ -198,7 +198,7 @@ pub(crate) fn window_hide_to_tray(app: AppHandle, window: WebviewWindow) -> Resu
             guard.hidden_to_tray = true;
         }
     }
-    window.hide().map_err(|error| error.to_string())
+    webview.window().hide().map_err(|error| error.to_string())
 }
 
 #[cfg(test)]

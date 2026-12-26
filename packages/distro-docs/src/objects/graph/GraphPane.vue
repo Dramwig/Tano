@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { inject } from 'vue';
+import { defineAsyncComponent, inject } from 'vue';
 import type { WorkspacePane } from '@tano.page/protocol';
-import { loadingComponent } from '@tano.page/workbench/shell/loading-component';
 import { workbenchPrefsKey, workbenchShellKey } from '@tano.page/workbench/shell/workbench-context';
+import RelationGraphSkeleton from '../components/RelationGraphSkeleton.vue';
 
-const RelationGraph = loadingComponent(
-  () => import('../components/RelationGraph.vue'),
-  'document',
-);
+const RelationGraph = defineAsyncComponent({
+  loader: () => import('../components/RelationGraph.vue'),
+  delay: 0,
+  loadingComponent: RelationGraphSkeleton,
+});
 
 defineOptions({ inheritAttrs: false });
 defineProps<{ pane: WorkspacePane; isAuxiliaryWindow: boolean }>();

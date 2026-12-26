@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { readOffice } from '../client';
 import { type OfficePreview } from '../model';
 import PreviewSkeleton from '@tano.page/workspace/documents/components/PreviewSkeleton.vue';

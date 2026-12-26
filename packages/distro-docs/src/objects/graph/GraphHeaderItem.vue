@@ -2,8 +2,8 @@
 import { inject } from 'vue';
 import { GitFork } from 'lucide-vue-next';
 import { GRAPH_TAB_ID } from '@tano.page/workspace/documents/document-graph';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { t } from '@tano.page/workbench/i18n';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import { workbenchShellKey } from '@tano.page/workbench/shell/workbench-context';
 import { vUiNode } from '@tano.page/workbench/ui-tree/vue';
 

@@ -4,8 +4,12 @@ import type { CommentKind } from '@tano.page/protocol';
 import { preloadableAsyncComponent, preloadSettingsPage } from '../settings/settings-pages';
 import { readSettingsPage } from '../settings/settings-preference';
 
-export declare const MarkdownEditor: typeof import('@tano.page/editor')['default'];
-export declare const SourceEditor: typeof import('@tano.page/editor/source-editor')['default'];
+export interface WorkbenchEditorHandle {
+  blockShortcut(action: string): unknown;
+  command(name: string, argument?: string): unknown;
+}
+
+export declare const MarkdownEditor: abstract new () => WorkbenchEditorHandle;
 export declare const DocumentComments: abstract new () => {
   beginAnnotation(): Promise<void>;
   showDiscussion(): Promise<void>;

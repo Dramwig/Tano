@@ -1,8 +1,18 @@
 import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
-import { installInteractionMotion } from '@tano.page/editor/motion';
-import { installOverlayScrollbars } from '@tano.page/editor/overlay-scrollbar';
+import { installInteractionMotion } from '../../../primitives/motion';
+import { installOverlayScrollbars } from '../../../primitives/overlay-scrollbar';
 import type { WindowEventBridgeStorePort } from '../../../shell/contracts/workbench-store';
 import type { WindowContext } from './context';
+import {
+  claimGlobalContextMenuGuard,
+  guardGlobalContextMenu,
+  installGlobalContextMenuGuard,
+} from './context-menu-guard';
+import {
+  claimGlobalNativeShortcutGuard,
+  guardNativeBrowserShortcut,
+  installGlobalNativeShortcutGuard,
+} from './native-shortcut-guard';
 import type { AuxiliaryEntry, useAuxiliaryWindows } from './manager';
 
 export interface WindowEventBridgeDeps {
@@ -52,6 +62,19 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
     mobileBack,
   } = deps;
 
+  const handleWindowContextMenu = (event: MouseEvent) => {
+    outsideContextMenu(event);
+    guardGlobalContextMenu(event);
+  };
+  const handleWindowKeydown = (event: KeyboardEvent) => {
+    keydown(event);
+    guardNativeBrowserShortcut(event, {
+      activePaneId: store.windowLayouts[activeWindow.value.id]?.activePaneId,
+    });
+  };
+  let releaseMainContextGuard: (() => void) | undefined;
+  let releaseMainShortcutGuard: (() => void) | undefined;
+
   function bindAuxiliaryEvents(entry: AuxiliaryEntry) {
     const { context, kind } = entry;
     const stopInteractionMotion = installInteractionMotion(context.document);
@@ -60,11 +83,19 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
     // Tool/panel windows (AUTP DevTools, standalone Settings, standalone Assistant)
     // must not steal activeWindow or forward clicks/Escape into main workbench overlays.
     if (kind !== 'tab') {
+      const stopContextGuard =
+        kind === 'devtools' ? undefined : installGlobalContextMenuGuard(context.window);
+      const stopShortcutGuard =
+        kind === 'devtools' ? undefined : installGlobalNativeShortcutGuard(context.window);
       return () => {
+        stopContextGuard?.();
+        stopShortcutGuard?.();
         stopMotion();
         if (activeWindow.value === context) activeWindow.value = mainWindow;
       };
     }
+    const releaseAuxContextGuard = claimGlobalContextMenuGuard(context.window);
+    const releaseAuxShortcutGuard = claimGlobalNativeShortcutGuard(context.window);
     const focus = () => {
       activeWindow.value = context;
       const paneId = store.windowLayouts[context.id]?.activePaneId;
@@ -76,9 +107,9 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
       ['keydown', routeConfiguredEditorShortcut as EventListener, true],
       ['keydown', handleWorkbenchShortcut as EventListener, true],
       ['keydown', handlePageSearchShortcut as EventListener, true],
-      ['keydown', keydown as EventListener, false],
+      ['keydown', handleWindowKeydown as EventListener, false],
       ['click', outsideClick as EventListener, false],
-      ['contextmenu', outsideContextMenu as EventListener, false],
+      ['contextmenu', handleWindowContextMenu as EventListener, false],
       ['scroll', dismissPageContextMenu, true],
       ['scroll', closeOutlineContextMenu, true],
       ['resize', dismissPageContextMenu, false],
@@ -95,6 +126,8 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
     return () => {
       for (const [name, handler, capture] of handlers)
         context.window.removeEventListener(name, handler, capture);
+      releaseAuxContextGuard();
+      releaseAuxShortcutGuard();
       stopMotion();
       if (activeWindow.value === context) activeWindow.value = mainWindow;
     };
@@ -127,12 +160,14 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
   window.addEventListener('pointerdown', focusMain, true);
 
   onMounted(() => {
+    releaseMainContextGuard = claimGlobalContextMenuGuard(mainWindow.window);
+    releaseMainShortcutGuard = claimGlobalNativeShortcutGuard(mainWindow.window);
     window.addEventListener('keydown', handleWorkbenchShortcut, true);
-    window.addEventListener('keydown', keydown);
+    window.addEventListener('keydown', handleWindowKeydown);
     window.addEventListener('keydown', handlePageSearchShortcut, true);
     window.addEventListener('beforeunload', beforeUnload);
     window.addEventListener('click', outsideClick);
-    window.addEventListener('contextmenu', outsideContextMenu);
+    window.addEventListener('contextmenu', handleWindowContextMenu);
     window.addEventListener('scroll', dismissFileContextMenu, true);
     window.addEventListener('scroll', closeDirectoryContextMenu, true);
     if (dismissBreadcrumbContextMenu) window.addEventListener('scroll', dismissBreadcrumbContextMenu, true);
@@ -149,16 +184,20 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
   });
 
   onBeforeUnmount(() => {
+    releaseMainContextGuard?.();
+    releaseMainContextGuard = undefined;
+    releaseMainShortcutGuard?.();
+    releaseMainShortcutGuard = undefined;
     window.removeEventListener('focus', focusMain);
     window.removeEventListener('pointerdown', focusMain, true);
     for (const dispose of auxiliaryEventDisposers.values()) dispose();
     auxiliaryEventDisposers.clear();
     window.removeEventListener('keydown', handleWorkbenchShortcut, true);
-    window.removeEventListener('keydown', keydown);
+    window.removeEventListener('keydown', handleWindowKeydown);
     window.removeEventListener('keydown', handlePageSearchShortcut, true);
     window.removeEventListener('beforeunload', beforeUnload);
     window.removeEventListener('click', outsideClick);
-    window.removeEventListener('contextmenu', outsideContextMenu);
+    window.removeEventListener('contextmenu', handleWindowContextMenu);
     window.removeEventListener('scroll', dismissFileContextMenu, true);
     window.removeEventListener('scroll', closeDirectoryContextMenu, true);
     if (dismissBreadcrumbContextMenu) window.removeEventListener('scroll', dismissBreadcrumbContextMenu, true);

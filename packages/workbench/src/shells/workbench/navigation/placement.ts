@@ -51,7 +51,6 @@ export interface PaneTopbarPlacement {
 /**
  * Places global status, view status and view actions in the pane topbar.
  * `document-status` is rendered separately by the topbar and excluded here.
- * Legacy 0.x `topbarItems` keep their recorded section.
  */
 export function paneTopbarPlacement(registry: Registry, context: PaneContentContext): PaneTopbarPlacement {
   const visible = <T extends { component?: unknown; matches?(context: PaneContentContext): boolean }>(item: T) =>
@@ -62,9 +61,9 @@ export function paneTopbarPlacement(registry: Registry, context: PaneContentCont
   );
   const actions = byOrder<ViewSlotContribution>(registry.entries('viewActionItems').filter(visible));
   return {
-    leading: [...viewStatus, ...status.filter(item => item.section === 'leading')],
+    leading: viewStatus,
     trailing: [
-      ...status.filter(item => item.section !== 'leading'),
+      ...status,
       ...actions.filter(item => (item.order ?? 0) < TRAILING_VIEW_ACTION_ORDER),
     ],
     last: actions.filter(item => (item.order ?? 0) >= TRAILING_VIEW_ACTION_ORDER),

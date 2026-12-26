@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CircleAlert, Eye, EyeOff } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import PlanProviderIcon from './PlanProviderIcon.vue';
 
 /** One toggleable calendar source in the sidebar: color chip, name, optional provider mark. */

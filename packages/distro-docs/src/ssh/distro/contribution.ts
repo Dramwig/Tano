@@ -2,8 +2,8 @@
 import { defineAsyncComponent } from 'vue';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { registerWorkspaceOpener } from '@tano.page/workspace/workspace/adapter';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import { t } from '@tano.page/workbench/i18n';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import { claimNativeActivation, isNativeRuntime } from '@tano.page/workbench/platform/native-bridge';
 import { createSshClient } from '../client';
 import { useSshStore } from '../store';

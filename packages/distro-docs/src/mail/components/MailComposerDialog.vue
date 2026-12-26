@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import '@tano.page/workbench/styles/overlays/mail.css';
+import '../styles/mail.css';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { AlertTriangle, Paperclip, Send, X } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { useMailStore } from '../store';
 import { markdownToEmailHtml } from '../mail-markdown';
 import { composerSession } from './composer-session';

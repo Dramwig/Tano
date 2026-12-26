@@ -6,6 +6,7 @@
 import * as tauriCore from '@tauri-apps/api/core';
 import * as tauriDpi from '@tauri-apps/api/dpi';
 import * as tauriEvent from '@tauri-apps/api/event';
+import * as tauriMenu from '@tauri-apps/api/menu';
 import * as tauriWebviewWindow from '@tauri-apps/api/webviewWindow';
 import * as tauriWindow from '@tauri-apps/api/window';
 import * as tauriDialog from '@tauri-apps/plugin-dialog';
@@ -137,20 +138,40 @@ export function claimNativeActivation(moduleId: string, onLost?: () => void) {
       }
     }, Math.min(60_000, Math.max(1, lease.ttlMs / 3)));
   }
-  const claim = nativeInvoke<NativeLease>('host_claim_activation', { moduleId });
-  const ready = claim.then(lease => { schedule(lease); });
+  const claim = nativeInvoke<NativeLease>('host_claim_activation', { moduleId }).catch(
+    async (error) => {
+      if (isNativeCapabilityAbsentError(error)) {
+        const caps = await getNativeHostCapabilities();
+        if (caps && !caps.commands.includes('host_claim_activation')) {
+          return null;
+        }
+      }
+      throw error;
+    },
+  );
+  const ready = claim.then(lease => {
+    if (lease) schedule(lease);
+  });
   function release(): Promise<void> {
     closed = true;
     clearTimeout(renewal);
     return releasing ??= claim.then(
-      ({ token }) => nativeInvoke<void>('host_release_activation', { token }),
+      (lease) => (lease ? nativeInvoke<void>('host_release_activation', { token: lease.token }) : undefined),
       () => {},
     );
   }
   async function invoke<T>(command: string, args?: tauriCore.InvokeArgs): Promise<T> {
     if (closed) throw absent();
     const lease = await claim;
-    if (closed || !lease.commands.includes(command)) throw absent();
+    if (closed) throw absent();
+    if (!lease) {
+      const value = args === undefined
+        ? await nativeInvoke<T>(command)
+        : await nativeInvoke<T>(command, args);
+      if (closed) throw absent();
+      return value;
+    }
+    if (!lease.commands.includes(command)) throw absent();
     const value = await nativeInvoke<T>(command, args, { headers: { 'x-tano-activation': lease.token } });
     if (closed) throw absent();
     return value;
@@ -224,4 +245,129 @@ export function nativeOpenDialog<T extends tauriDialog.OpenDialogOptions>(
 
 export function nativeSaveDialog(...args: Parameters<typeof tauriDialog.save>) {
   return tauriDialog.save(...args);
+}
+
+export type NativePopupMenuItem =
+  | {
+      kind: 'item';
+      id?: string;
+      text: string;
+      enabled?: boolean;
+      accelerator?: string;
+      action?: () => void;
+    }
+  | {
+      kind: 'check';
+      id?: string;
+      text: string;
+      checked: boolean;
+      enabled?: boolean;
+      action?: () => void;
+    }
+  | {
+      kind: 'separator';
+    }
+  | {
+      kind: 'submenu';
+      id?: string;
+      text: string;
+      enabled?: boolean;
+      items: NativePopupMenuItem[];
+    };
+
+type BuiltMenuEntry =
+  | tauriMenu.MenuItem
+  | tauriMenu.CheckMenuItem
+  | tauriMenu.PredefinedMenuItem
+  | tauriMenu.Submenu;
+
+let activePopupMenuResources: Array<{ close(): Promise<void> }> = [];
+
+function releaseActivePopupMenuResources(): void {
+  if (!activePopupMenuResources.length) return;
+  const toClose = activePopupMenuResources;
+  activePopupMenuResources = [];
+  for (const resource of toClose) {
+    void resource.close().catch(() => {});
+  }
+}
+
+async function buildNativeMenuEntry(
+  item: NativePopupMenuItem,
+  created: Array<{ close(): Promise<void> }>,
+): Promise<BuiltMenuEntry> {
+  if (item.kind === 'separator') {
+    const entry = await tauriMenu.PredefinedMenuItem.new({ item: 'Separator' });
+    created.push(entry);
+    return entry;
+  }
+  if (item.kind === 'submenu') {
+    const children = await Promise.all(
+      item.items.map((child) => buildNativeMenuEntry(child, created)),
+    );
+    const entry = await tauriMenu.Submenu.new({
+      id: item.id,
+      text: item.text,
+      enabled: item.enabled,
+      items: children,
+    });
+    created.push(entry);
+    return entry;
+  }
+  if (item.kind === 'check') {
+    const entry = await tauriMenu.CheckMenuItem.new({
+      id: item.id,
+      text: item.text,
+      checked: item.checked,
+      enabled: item.enabled,
+      action: item.action ? () => item.action?.() : undefined,
+    });
+    created.push(entry);
+    return entry;
+  }
+  const entry = await tauriMenu.MenuItem.new({
+    id: item.id,
+    text: item.text,
+    enabled: item.enabled,
+    accelerator: item.accelerator,
+    action: item.action ? () => item.action?.() : undefined,
+  });
+  created.push(entry);
+  return entry;
+}
+
+/**
+ * Displays a native OS popup menu on the current window at the given logical
+ * coordinates (relative to the window's top-left corner). Native menus float
+ * above child webviews without requiring them to be hidden.
+ * Returns `false` when not running inside a native Tauri runtime.
+ */
+export async function nativePopupMenu(
+  items: NativePopupMenuItem[],
+  at?: { x: number; y: number },
+): Promise<boolean> {
+  if (!isNativeRuntime()) return false;
+  releaseActivePopupMenuResources();
+  const created: Array<{ close(): Promise<void> }> = [];
+  try {
+    const builtItems = await Promise.all(
+      items.map((item) => buildNativeMenuEntry(item, created)),
+    );
+    const menu = await tauriMenu.Menu.new({ items: builtItems });
+    created.push(menu);
+    activePopupMenuResources = created;
+    const position = at
+      ? new tauriDpi.LogicalPosition(Math.round(at.x), Math.round(at.y))
+      : undefined;
+    await menu.popup(position);
+    return true;
+  } catch (error) {
+    for (const resource of created) {
+      void resource.close().catch(() => {});
+    }
+    if (activePopupMenuResources === created) {
+      activePopupMenuResources = [];
+    }
+    throw error;
+  }
 }

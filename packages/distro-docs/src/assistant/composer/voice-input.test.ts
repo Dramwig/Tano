@@ -12,7 +12,7 @@ import {
   type VoiceInputController,
   type VoiceInputState,
 } from './voice-input';
-import type { ShortcutBinding } from '@tano.page/workbench/shell/navigation/shortcuts';
+import type { ShortcutBinding } from '@tano.page/workbench/shortcuts';
 
 describe('voice input utilities', () => {
   it('inserts transcripts at caret with smart ASCII spacing and maxLength bounds', () => {

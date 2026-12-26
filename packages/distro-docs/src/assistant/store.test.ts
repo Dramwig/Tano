@@ -6,7 +6,7 @@ import { parseAssistantSession } from '@tano.page/protocol';
 import { configureWorkbench, useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { ASSISTANT_TAB_ID } from './context/navigation';
 import { useAssistantStore, useInlineAssistantStore } from './store';
-import { setUiLocale, preloadUiLocale } from '@tano.page/workbench/i18n/i18n';
+import { setUiLocale, preloadUiLocale } from '@tano.page/workbench/i18n';
 import { assistantLanguagePolicy, assistantTaskPrompts } from './language';
 import { assistantAnswerText, assistantDisplayParts } from './results';
 
@@ -1293,6 +1293,6 @@ describe('assistant session coordination', () => {
 });
 
 beforeAll(async () => {
-  const { uiLocales } = await import('@tano.page/workbench/i18n/locale');
+  const { uiLocales } = await import('@tano.page/workbench/locale');
   await Promise.all(uiLocales.map(preloadUiLocale));
 });

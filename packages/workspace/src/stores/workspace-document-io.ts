@@ -1,6 +1,7 @@
+import { pluginCatalogDetailTabId } from '@tano.page/workbench/plugins/catalog/catalog-sources';
 import { ref, shallowRef, type Ref } from 'vue';
 import { getActivePinia } from 'pinia';
-import { resolveCompositionSession, suggestResource } from '@tano.page/workbench/distro/composition';
+import { resolveCompositionSession, suggestMarketplaceResource, suggestResource } from '@tano.page/workbench/distro/composition';
 import {
   documentLayoutPath,
   editableDocumentKind,
@@ -25,8 +26,9 @@ import type { useDocumentIndex } from '../documents/document-index';
 import { conflictCopyPath, documentDirty as dirty, type OpenDocument } from '../documents/document-session';
 import { indexFolderHomes } from '../files/folder-home';
 import type { optimisticFiles } from '../files/optimistic-files';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import { recordHelpCompleted } from '@tano.page/workbench/help/help-checklist';
-import type { createHelpEditQueue } from '@tano.page/workbench/help/help-edit-queue';
+import type { createHelpEditQueue } from '../help/help-edit-queue';
 import {
   PLUGINS_TAB_ID,
   type MarketplaceBreadcrumbPage,
@@ -34,7 +36,7 @@ import {
   type PluginWorkbenchFileHandler,
   type WorkspacePluginsHost,
 } from '@tano.page/workbench/stores/ports/workspace-plugins-port';
-import type { SessionJournal } from '@tano.page/workbench/shell/session-journal';
+import type { SessionJournal } from '@tano.page/workbench/shell-workbench';
 import {
   DocumentLayoutConflict,
   layoutDirty,
@@ -358,6 +360,13 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     return !!fileEditorHandler(file);
   }
 
+  function suggestFileHandler(path: string, fallback: boolean) {
+    if (!pinia) return;
+    const composition = resolveCompositionSession(pinia);
+    if (composition) suggestResource(composition, path, fallback);
+    else suggestMarketplaceResource(useWorkbenchContributions(pinia).service('plugins'), path);
+  }
+
   async function openFile(
     file: FileEntry,
     options?: { historyIndex?: number; rawSource?: boolean },
@@ -365,6 +374,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     if (!options?.rawSource && filePreviewHandler(file)) return openAttachment(file, options);
     const editorHandler = options?.rawSource ? undefined : fileEditorHandler(file);
     if (editorHandler && (await openFileWithEditorHandler(file, editorHandler))) return;
+    if (!options?.rawSource && options?.historyIndex === undefined && isMarkdown(file.path)) suggestFileHandler(file.path, false);
     const creationAtRequest = fileOps.getCreationRevision();
     const request = ++fileOpenRevision;
     const paneId = tabsLayout.activePaneId.value;
@@ -416,6 +426,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
       if (!options?.rawSource && filePreviewHandler(file)) return openAttachmentInNewTab(file);
       const editorHandler = options?.rawSource ? undefined : fileEditorHandler(file);
       if (editorHandler && (await openFileWithEditorHandler(file, editorHandler))) return;
+      if (!options?.rawSource && isMarkdown(file.path)) suggestFileHandler(file.path, false);
       await serial(async () => {
         if (file.kind === 'file' && isDataTableFilePath(file.path)) {
           const target = tableTabId(dataTableFileId(file.id));
@@ -468,7 +479,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     const usePlugin =
       !!handler && plugins.pluginViews.value.some((view) => view.key === handler.viewKey);
     if (pinia && !usePlugin && options?.historyIndex === undefined && fileHandlers.resolve(file.path).preview === 'binary') {
-      suggestResource(resolveCompositionSession(pinia), file.path);
+      suggestFileHandler(file.path, true);
     }
     const id = usePlugin && handler ? handler.viewKey : target;
     const opened = await openPageTab(id, {
@@ -535,7 +546,13 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
         const moving = new Set(
           files.map((file) => (isDataTableFilePath(file!.path) ? tableTabId(file!.id) : file!.id)),
         );
-        const following = tabIds.value.slice(Math.max(0, index)).filter((id) => !moving.has(id));
+        const soleBlankId =
+          tabIds.value.length === 1 && tabIds.value[0].startsWith('blank:')
+            ? tabIds.value[0]
+            : undefined;
+        const following = tabIds.value
+          .slice(Math.max(0, index))
+          .filter((id) => !moving.has(id) && id !== soleBlankId);
         for (const file of files) {
           await openInternal(file!);
           if (tabsLayout.active.value?.id === file!.id) recordHelpCompleted('welcome');
@@ -544,6 +561,10 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
           const target = following.find((tabId) => tabIds.value.includes(tabId));
           if (target) tabsLayout.moveDocument(id, target, 'before');
           else tabsLayout.placeTab(id, tabIds.value.length);
+        }
+        if (soleBlankId && tabIds.value.includes(soleBlankId) && tabIds.value.length > 1) {
+          tabIds.value = tabIds.value.filter((id) => id !== soleBlankId);
+          tabsLayout.removeTabNavigation(soleBlankId);
         }
       });
     } catch (error) {
@@ -619,10 +640,25 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
 
   async function openPluginDetail(
     pluginId: string,
-    options?: { newTab?: boolean; historyIndex?: number },
+    options?: { newTab?: boolean; historyIndex?: number; sourceId?: string },
   ) {
-    if (tabsLayout.pluginDetailManifest(`plugin:${pluginId}`))
-      await openPageTab(`plugin:${pluginId}`, options);
+    const sourceId = options?.sourceId;
+    const tabId = sourceId ? pluginCatalogDetailTabId(pluginId, sourceId) : 'plugin:' + pluginId;
+    if (sourceId && !tabsLayout.pluginDetailManifest(tabId)) {
+      const enabled = plugins.catalogSources.value.some(
+        (source) => source.id === sourceId && source.enabled,
+      );
+      const loaded = plugins.loadedPluginCatalogs.value.some(
+        (entry) => entry.source.id === sourceId,
+      );
+      if (enabled && !loaded) {
+        const expectedWorkspace = workspace.value?.id;
+        const result = await plugins.loadPluginCatalogSource(sourceId, AbortSignal.timeout(15000));
+        if (workspace.value?.id !== expectedWorkspace) return;
+        if (result.error) throw new Error(result.error);
+      }
+    }
+    if (tabsLayout.pluginDetailManifest(tabId)) await openPageTab(tabId, options);
   }
 
   const marketplaceNavigation = ref<{ section: MarketplaceSection; seq: number }>();
@@ -651,11 +687,13 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     if (workspace.value && activeId.value === PLUGINS_TAB_ID) recordHelpCompleted('plugins');
   }
 
-  function readGraphDocument(
+  async function readGraphDocument(
     expectedWorkspace: Pick<Workspace, 'id' | 'path'>,
     file: Pick<FileEntry, 'id'> & Partial<Pick<FileEntry, 'path'>>,
   ) {
-    return serial(async () => {
+    // Keep graph reads off the workspace mutation serial queue so scanning
+    // large workspaces never stalls document open, save, edit, or rename.
+    const assertValid = () => {
       if (
         workspace.value?.id !== expectedWorkspace.id ||
         workspace.value.path !== expectedWorkspace.path
@@ -669,11 +707,14 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
         !isMarkdown(entry.path)
       )
         throw new Error('文档已移动或删除');
-      const draft = documentIndex.byId.value.get(file.id);
-      if (draft) return draft.content;
-      const snapshot = await adapter.read(entry.path);
-      return documentIndex.byId.value.get(file.id)?.content ?? snapshot.content;
-    });
+      return entry;
+    };
+    const entry = assertValid();
+    const draft = documentIndex.byId.value.get(file.id);
+    if (draft) return draft.content;
+    const snapshot = await adapter.read(entry.path);
+    assertValid();
+    return documentIndex.byId.value.get(file.id)?.content ?? snapshot.content;
   }
 
   function edit(content: string) {
@@ -797,6 +838,10 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
   }
 
   async function close(id: string) {
+    if (tabsLayout.isSoleMainBlankTab(id)) {
+      activeId.value = id;
+      return;
+    }
     if (isTableTab(id) && !(await flush())) {
       report('数据表尚有未保存的修改，请先处理保存错误。');
       return;
@@ -813,6 +858,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
       tabsLayout.removeTabAlias(id);
       tabsLayout.removeTabNavigation(id);
       if (activeId.value === id) activeId.value = nextTab();
+      tabsLayout.ensureMainWindowHasTab();
       return;
     }
     if (!(await flush())) {
@@ -846,6 +892,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     if (!tabIds.value.some((tabId) => tabsLayout.tabTarget(tabId) === target))
       documents.value = documents.value.filter((d) => d.id !== target);
     if (activeId.value === id) activeId.value = nextTab();
+    tabsLayout.ensureMainWindowHasTab();
   }
 
   async function resolveConflict(doc: OpenDocument, openCopy: boolean) {

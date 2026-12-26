@@ -89,7 +89,7 @@ npm run plugin -- catalog ./reviewed-index.json ./dist-next --packages ./package
 VITE_TANO_PLUGIN_CATALOG_URL=https://plugins.example.org/tano/index.json
 ```
 
-这是产品构建配置，变更后需重新启动开发服务器或重新构建。公共本地产品和浏览器演示未配置时显示“社区目录尚未配置”，内置插件与文件导入仍然可用。官方在线工作区默认读取所连接服务的 `/api/plugins/catalog/index.json`；官方桌面默认读取 `https://api.tano.page/api/plugins/catalog/index.json`，可由该构建变量覆盖。自有宿主也可以实现 `PluginCatalogProvider`，通过 `WorkbenchRuntime.plugins.catalog` 注入；公共 HTTP 实现在 `@tano/workbench/plugins/catalog`。
+这是产品构建配置，变更后需重新启动开发服务器或重新构建。公共本地产品和浏览器演示可以只用随包插件和自定义源。官方在线工作区默认读取所连接服务的 `/api/plugins/catalog/index.json`，官方桌面默认读取 `https://api.tano.page/api/plugins/catalog/index.json`。自有宿主可以通过 `WorkbenchRuntime.plugins.catalog` 注入 `PluginCatalogProvider`，也可使用 `@tano.page/workbench/plugins/catalog` 的 HTTP 实现。
 
 社区目录页提供按名称、插件 ID、发布者搜索，以及版本、源码、许可证、更新说明和权限预览。管理员选择精确版本后，宿主校验完整包，再走原有工作区安装通路；在线工作区会先上传至工作区包存储，再写入共享规则。安装不会自动授予代码执行权限；新摘要需要每个成员在各自设备确认。更新保留已有共享设置、必需/推荐等规则和历史版本，不自动追踪“最新版”。
 
@@ -100,3 +100,19 @@ VITE_TANO_PLUGIN_CATALOG_URL=https://plugins.example.org/tano/index.json
 客户端在下载前后重新读取目录，拒绝已撤回或已变化的条目；详情中仍保留该版本和撤回原因。撤回阻止通过最新目录安装，不远程删除已安装插件或用户内容，也不是对已授权代码的即时停机机制。原包保留供既有工作区按摘要恢复；工作区管理员可通过共享规则停用插件。
 
 在线工作区的 API Key 代理、OAuth 和本地桌面的系统凭据库见[插件服务连接](plugins.md#服务连接与凭据)，本地桌面另有[公共客户端 OAuth](plugins.md#桌面本地账号连接)和[受控 Git 查询](plugins.md#桌面-git-能力)。在线宿主另提供[后台自动化](plugins.md#云端自动化入口)的隔离执行器、所有者管理入口、Webhook 和可由部署管理员配置的外部唤醒；更多本机能力仍待扩展。目录与包托管本身不运行社区代码。
+
+## 自定义目录源
+
+在「市场 → 插件 → 目录源」输入 HTTPS 地址及选填名称。地址需以 /index.json 结尾，且不含凭据、查询参数或片段。每个本机账号最多添加 10 个自定义源，可单独启停、刷新或移除。设置保存在设备应用数据中，目录列表不随工作区同步。
+
+市场按来源区分同 ID 的插件。所选来源会在下载前后复核该版本是否仍上架。客户端核对包的规范字节长度、清单和 SHA-256 摘要，再通过工作区或全局安装路径保存。代码运行需要设备授权，并继续遵循团队工作区的个人代码插件策略。
+
+Format 1 目录可附加 `description`、`categories`、`labels`，发布条目可附加 `category`、`tags`、`keywords`、`readme`、`icon`。分类和标签字典使用 `id` 与 `label`。README 支持最多 32,768 字符的 Markdown。图标可用相对目录索引的路径或无凭据 HTTPS URL。宿主和目录工具从 `@tano.page/protocol/plugin-catalog` 导入支持这些字段的解析器。协议根入口的旧解析器继续支持原有索引。
+
+运营者可从本地审核过的包建立首版静态目录。将格式为 .tano-plugin.json 或 .tano-plugin.zip 的包放入同一目录，运行以下命令。ZIP 所含插件需要能完整转换为 Format 1 的 JSON 包，外部二进制资产会在构建时被拒绝。
+
+```sh
+npm run plugin -- catalog-init ./reviewed ./site --name "Team Catalog" --publisher team --source https://example.com/source/commit --license Apache-2.0
+```
+
+在静态 HTTPS 站点同时发布生成的 `index.json` 与 `packages` 目录。为目录和包响应配置允许同页应用读取的 CORS 响应头。更新已发布目录时，使用 catalog 命令和 --previous 指向上一版索引，保留已发布版本及撤回记录。

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { getActivePinia, type Pinia } from 'pinia';
 import { claimNativeActivation, nativeInvoke, type InvokeArgs } from '@tano.page/workbench/platform/native-bridge';
-import type { FactoryCapabilityContext } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryCapabilityContext } from '@tano.page/workbench/protocol-registry';
 
 const catalog = new Set([
   'assistant_protocol_version', 'assistant_connections', 'assistant_connection_key',

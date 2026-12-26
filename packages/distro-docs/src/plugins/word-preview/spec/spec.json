@@ -1,0 +1,54 @@
+{
+  "specVersion": 1,
+  "moduleId": "word-preview",
+  "moduleVersion": "1.0.0",
+  "goal": "Render DOC and DOCX attachments offline as read-only paginated document previews inside an isolated sandbox view.",
+  "capabilitiesRequired": [
+    "attachments.read",
+    "ui"
+  ],
+  "capabilitiesProvided": [
+    "view.document",
+    "command.open"
+  ],
+  "dataContracts": [
+    {
+      "id": "word-attachments-readonly",
+      "version": 1,
+      "storageTier": "workspace-files",
+      "paths": [
+        "**/*.doc",
+        "**/*.docx"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "compatibility": "additive"
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "word-preview-renders",
+      "title": "Open isolated sample Word document and verify preview surface renders",
+      "targetRoot": "module:word-preview",
+      "sideEffects": "isolated-only",
+      "steps": [
+        {
+          "kind": "autp-assert",
+          "target": "module:word-preview/document",
+          "expect": {
+            "visible": true
+          }
+        }
+      ]
+    }
+  ]
+}

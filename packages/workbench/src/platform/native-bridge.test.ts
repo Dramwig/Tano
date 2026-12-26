@@ -4,6 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mock = vi.hoisted(() => ({
   isTauri: vi.fn(() => true),
   invoke: vi.fn(),
+  menuNew: vi.fn(),
+  menuItemNew: vi.fn(),
+  checkMenuItemNew: vi.fn(),
+  submenuNew: vi.fn(),
+  predefinedMenuItemNew: vi.fn(),
 }));
 
 vi.mock('@tauri-apps/api/core', () => ({
@@ -12,8 +17,20 @@ vi.mock('@tauri-apps/api/core', () => ({
   convertFileSrc: vi.fn((p: string) => p),
   Channel: class {},
 }));
-vi.mock('@tauri-apps/api/dpi', () => ({ PhysicalPosition: class {} }));
+vi.mock('@tauri-apps/api/dpi', () => ({
+  PhysicalPosition: class {},
+  LogicalPosition: class {
+    constructor(public x: number, public y: number) {}
+  },
+}));
 vi.mock('@tauri-apps/api/event', () => ({ emit: vi.fn(), emitTo: vi.fn(), listen: vi.fn() }));
+vi.mock('@tauri-apps/api/menu', () => ({
+  Menu: { new: mock.menuNew },
+  MenuItem: { new: mock.menuItemNew },
+  CheckMenuItem: { new: mock.checkMenuItemNew },
+  Submenu: { new: mock.submenuNew },
+  PredefinedMenuItem: { new: mock.predefinedMenuItemNew },
+}));
 vi.mock('@tauri-apps/api/webviewWindow', () => ({ WebviewWindow: class {} }));
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: vi.fn(),
@@ -31,6 +48,7 @@ import {
   hasNativeCommand,
   isNativeCapabilityAbsentError,
   nativeInvokeOptional,
+  nativePopupMenu,
   resetNativeHostCapabilitiesCache,
 } from './native-bridge';
 
@@ -84,6 +102,7 @@ describe('instance-bound native activations', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     mock.invoke.mockReset();
+    mock.isTauri.mockReturnValue(true);
   });
   afterEach(() => { vi.useRealTimers(); });
 
@@ -131,5 +150,92 @@ describe('instance-bound native activations', () => {
     expect(lost).toHaveBeenCalledOnce();
     await expect(scope.invoke('read')).rejects.toThrow(NATIVE_CAPABILITY_ABSENT_PREFIX);
     expect(mock.invoke).toHaveBeenLastCalledWith('host_release_activation', { token: 'first' });
+  });
+
+  it('falls back to direct nativeInvoke when host binary does not link host_claim_activation', async () => {
+    resetNativeHostCapabilitiesCache();
+    mock.invoke
+      .mockRejectedValueOnce(new Error(`${NATIVE_CAPABILITY_ABSENT_PREFIX} host_claim_activation`))
+      .mockResolvedValueOnce({
+        hostVersion: '0.23.1',
+        platform: 'windows',
+        mobile: false,
+        modules: ['native.mail'],
+        capabilities: ['native.mail'],
+        commands: ['host_capabilities', 'mail_accounts_list'],
+      })
+      .mockResolvedValueOnce(['acc-1']);
+    const scope = claimNativeActivation('tano.mail');
+    await scope.ready;
+    expect(await scope.invoke('mail_accounts_list')).toEqual(['acc-1']);
+    expect(mock.invoke).toHaveBeenLastCalledWith('mail_accounts_list');
+    await scope.release();
+    expect(mock.invoke).toHaveBeenCalledTimes(3);
+  });
+
+  it('stays fail-closed when host links host_claim_activation and denies the claim', async () => {
+    resetNativeHostCapabilitiesCache();
+    mock.invoke
+      .mockRejectedValueOnce(new Error(`${NATIVE_CAPABILITY_ABSENT_PREFIX} tano.mail`))
+      .mockResolvedValueOnce({
+        hostVersion: '0.23.1',
+        platform: 'windows',
+        mobile: false,
+        modules: ['native.activation'],
+        capabilities: ['native.activation'],
+        commands: ['host_capabilities', 'host_claim_activation'],
+      });
+    const scope = claimNativeActivation('tano.mail');
+    await expect(scope.ready).rejects.toThrow(NATIVE_CAPABILITY_ABSENT_PREFIX);
+  });
+});
+
+describe('nativePopupMenu', () => {
+  beforeEach(() => {
+    mock.isTauri.mockReset();
+    mock.isTauri.mockReturnValue(true);
+    mock.menuNew.mockReset();
+    mock.menuItemNew.mockReset();
+    mock.checkMenuItemNew.mockReset();
+    mock.submenuNew.mockReset();
+    mock.predefinedMenuItemNew.mockReset();
+  });
+
+  it('returns false outside Tauri runtimes', async () => {
+    mock.isTauri.mockReturnValue(false);
+    expect(await nativePopupMenu([{ kind: 'item', text: 'Print' }])).toBe(false);
+    expect(mock.menuNew).not.toHaveBeenCalled();
+  });
+
+  it('builds menu items, pops up at logical coordinates, and releases previous resources', async () => {
+    const closeItem = vi.fn(async () => {});
+    const closeMenu = vi.fn(async () => {});
+    const popup = vi.fn(async () => {});
+    mock.menuItemNew.mockResolvedValue({ close: closeItem });
+    mock.predefinedMenuItemNew.mockResolvedValue({ close: closeItem });
+    mock.checkMenuItemNew.mockResolvedValue({ close: closeItem });
+    mock.submenuNew.mockResolvedValue({ close: closeItem });
+    mock.menuNew.mockResolvedValue({ popup, close: closeMenu });
+
+    const opened = await nativePopupMenu(
+      [
+        { kind: 'item', id: 'find', text: 'Find', accelerator: 'CmdOrCtrl+F' },
+        { kind: 'separator' },
+        {
+          kind: 'submenu',
+          id: 'engines',
+          text: 'Engine',
+          items: [{ kind: 'check', id: 'bing', text: 'Bing', checked: true }],
+        },
+      ],
+      { x: 100.4, y: 40.6 },
+    );
+
+    expect(opened).toBe(true);
+    expect(popup).toHaveBeenCalledWith(expect.objectContaining({ x: 100, y: 41 }));
+
+    await nativePopupMenu([{ kind: 'item', text: 'Second' }]);
+    expect(closeMenu).toHaveBeenCalledTimes(1);
+    expect(closeItem).toHaveBeenCalled();
   });
 });

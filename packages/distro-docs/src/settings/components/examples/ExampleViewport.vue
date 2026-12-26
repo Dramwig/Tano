@@ -6,7 +6,7 @@ const cancelAnimationFrame = (id: number) => window.cancelAnimationFrame(id);
 const getComputedStyle = (element: Element, pseudo?: string | null) => window.getComputedStyle(element, pseudo);
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 const props = withDefaults(defineProps<{
   width?: number; gutter?: number; fitHeight?: boolean; contentReady?: boolean;
 }>(), { width: 320, gutter: 0, contentReady: true });

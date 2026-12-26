@@ -4,7 +4,7 @@ const { window, document } = useWindowContext();
 
 import { isNode } from '@tano.page/editor/dom-realm';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 import { CalendarDays, Check, ChevronDown, Clock3, ListTodo } from 'lucide-vue-next';
 import type { PlanDateValue } from '../plan-date';

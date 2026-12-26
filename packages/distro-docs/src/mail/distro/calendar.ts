@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { getActivePinia, type Pinia } from 'pinia';
 import type { CalendarPort } from '@tano.page/protocol';
-import type { FactoryCapabilityContext } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryCapabilityContext } from '@tano.page/workbench/protocol-registry';
 
 const contexts = new WeakMap<Pinia, FactoryCapabilityContext>();
 export function bindCalendar(pinia: Pinia, ctx: FactoryCapabilityContext) {

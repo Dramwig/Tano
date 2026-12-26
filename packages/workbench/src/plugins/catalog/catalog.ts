@@ -1,4 +1,5 @@
-import { canonicalPluginJson, parsePluginCatalog, parsePluginPackage, pluginCatalogHttps, pluginCatalogLimit, type PluginCatalogRelease, type PluginPackage } from '@tano.page/protocol';
+import { canonicalPluginJson, parsePluginPackage, type PluginPackage } from '@tano.page/protocol';
+import { parsePluginCatalog, pluginCatalogHttps, pluginCatalogLimit, type PluginCatalogRelease } from '@tano.page/protocol/plugin-catalog';
 import type { PluginCatalogProvider } from '../../stores/ports/workspace-plugins-port';
 import { fetchPluginText, pluginIntegrity } from './packages';
 
@@ -8,15 +9,21 @@ export async function verifyCatalogPackage(release: PluginCatalogRelease, pkg: P
   if (new TextEncoder().encode(canonical).length !== release.bytes || await pluginIntegrity(pkg) !== release.integrity ||
       canonicalPluginJson(pkg.manifest) !== canonicalPluginJson(release.manifest)) throw new Error('下载的插件与目录版本不一致，未安装');
 }
+export function pluginCatalogIndexUrl(url: string): string {
+  const href = pluginCatalogHttps(url);
+  if (!new URL(href).pathname.endsWith('/index.json') || /[?#]/.test(href)) {
+    throw new Error('插件目录地址必须以 /index.json 结尾且不带查询参数或片段');
+  }
+  return href;
+}
+
 /** Index and packages use the same HTTPS origin. No credentials, redirects or arbitrary download URLs. */
 export class HttpPluginCatalog implements PluginCatalogProvider {
   readonly source: string;
   private readonly base: URL;
   constructor(url: string) {
-    this.source = pluginCatalogHttps(url);
-    const parsed = new URL(this.source);
-    if (!parsed.pathname.endsWith('/index.json') || parsed.search) throw new Error('插件目录地址必须以 /index.json 结尾且不带查询参数');
-    this.base = new URL('./', parsed);
+    this.source = pluginCatalogIndexUrl(url);
+    this.base = new URL('./', this.source);
   }
   async list(signal: AbortSignal) {
     const scoped = AbortSignal.any([signal, AbortSignal.timeout(15000)]);

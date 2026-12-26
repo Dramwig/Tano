@@ -66,5 +66,19 @@
       "other-one": "Se importaron {0} elementos; se omitió {1} elemento duplicado o cancelado.",
       "other": "Se importaron {0} elementos; se omitieron {1} elementos duplicados o cancelados."
     }
+  },
+  "{0} 天前": {
+    "count": 0,
+    "forms": {
+      "one": "Hace {0} día",
+      "other": "Hace {0} días"
+    }
+  },
+  "{0} 条命令": {
+    "count": 0,
+    "forms": {
+      "one": "{0} comando",
+      "other": "{0} comandos"
+    }
   }
 }

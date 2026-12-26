@@ -181,6 +181,7 @@ pub(super) enum Failure {
     Exhausted(Option<Duration>),
     RateLimited(Duration),
     Unauthorized,
+    #[cfg(test)]
     Interrupted,
     Ambiguous,
 }

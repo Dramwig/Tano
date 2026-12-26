@@ -1,19 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, toRefs } from 'vue';
 import { PanelLeftOpen } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import { mobile } from '@tano.page/workbench/platform/platform';
+import { t } from '@tano.page/workbench/i18n';
+import { mobile } from '@tano.page/workbench/platform';
 import AppMenu from '@tano.page/workbench/shell/components/AppMenu.vue';
-import AppTooltip from '@tano.page/workbench/shell/components/AppTooltip.vue';
+import AppTooltip from '@tano.page/workbench/app-tooltip';
 import WorkbenchContextMenus from '@tano.page/workbench/shell/components/WorkbenchContextMenus.vue';
 import WorkbenchModals from '@tano.page/workbench/shell/components/WorkbenchModals.vue';
 import WorkbenchPanes from '@tano.page/workbench/shell/components/WorkbenchPanes.vue';
 import WorkbenchSidebar from '@tano.page/workbench/shell/components/sidebar/WorkbenchSidebar.vue';
 import WorkspacePanes from '@tano.page/workbench/shell/components/WorkspacePanes.vue';
-import { runWorkbenchCommandOrPlugin } from '@tano.page/workbench/shell/navigation/use-workbench-commands';
+import { runWorkbenchCommandOrPlugin } from '@tano.page/workbench/shell-workbench';
 import { useWorkbench, type WorkbenchProps } from './shell/use-workbench';
 import ContributedPaneViews from '@tano.page/workbench/shell/contributions/ContributedPaneViews.vue';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import { provideWorkbenchContexts } from '@tano.page/workbench/shell/workbench-context';
 import DesktopTabs from '@tano.page/workbench/tabs/components/DesktopTabs.vue';
 import AuxiliaryWindows from '@tano.page/workbench/windows/AuxiliaryWindows.vue';

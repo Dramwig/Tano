@@ -1,0 +1,55 @@
+{
+  "specVersion": 1,
+  "moduleId": "import-source-documents",
+  "moduleVersion": "1.0.0",
+  "goal": "Convert HTML, DOCX, CSV/TSV, OPML, PDF, EPUB, and Trello/Roam JSON files into workspace Markdown documents inside the sandbox.",
+  "capabilitiesRequired": [],
+  "capabilitiesProvided": [
+    "service.import.source"
+  ],
+  "dataContracts": [
+    {
+      "id": "imported-document-markdown",
+      "version": 1,
+      "storageTier": "workspace-files",
+      "paths": [
+        "**/*.md"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "markdown": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "markdown"
+        ]
+      },
+      "compatibility": "additive"
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "import-source-documents-describe",
+      "title": "Expose supported document formats and convert isolated sample payload",
+      "targetRoot": "module:import-source-documents",
+      "sideEffects": "isolated-only",
+      "steps": [
+        {
+          "kind": "capability-call",
+          "target": "module:import-source-documents/service.import.source",
+          "input": {
+            "op": "describe"
+          },
+          "expect": {
+            "ok": true
+          }
+        }
+      ]
+    }
+  ]
+}

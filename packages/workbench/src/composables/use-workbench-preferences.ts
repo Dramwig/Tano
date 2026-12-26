@@ -1,6 +1,6 @@
 import { computed, inject, onBeforeUnmount, onMounted, provide, ref, watch, type Ref } from 'vue';
-import { installInteractionMotion } from '@tano.page/editor/motion';
-import { installOverlayScrollbars } from '@tano.page/editor/overlay-scrollbar';
+import { installInteractionMotion } from '../primitives/motion';
+import { deferOverlayScrollbarResizes, installOverlayScrollbars } from '../primitives/overlay-scrollbar';
 import {
   defaultEditorPreferences,
   normalizeChineseInput,
@@ -8,7 +8,7 @@ import {
   normalizeMarkdownAutocomplete,
   normalizeSelectionWrapping,
   type EditorPreferences,
-} from '@tano.page/editor/runtime';
+} from '@tano.page/protocol/editor-runtime';
 import { appearanceOverridesKey } from '../appearance/module-overrides';
 import { AppearanceController } from '../appearance/appearance';
 import { effectivePageWidth, withPageWidth } from '../appearance/frontmatter-text';
@@ -178,10 +178,17 @@ export function useWorkbenchPreferences(deps: WorkbenchPreferencesDeps) {
   // Sidebar width & pointer/keyboard resize
   const sidebarWidth = ref<number | null>(null);
   const resizingSidebar = ref(false);
-  let sidebarResizePointerId: number | null = null;
-  let sidebarResizeCaptureElement: HTMLElement | null = null;
-  let sidebarResizeStartX = 0;
-  let sidebarResizeStartWidth = 0;
+  let sidebarDrag: {
+    pointerId: number;
+    shell: HTMLElement;
+    drawer: HTMLElement;
+    titlebar: HTMLElement | null;
+    startX: number;
+    startWidth: number;
+    resumeScrollbars: () => void;
+    pendingWidth?: number;
+    frame?: number;
+  } | undefined;
   let sidebarSnapRestoreWidth: number | null = null;
   let preferredSidebarWidth: number | null = null;
 
@@ -197,14 +204,19 @@ export function useWorkbenchPreferences(deps: WorkbenchPreferencesDeps) {
   }
 
   function setSidebarWidth(width: number, preservePreference = false) {
-    const { document } = mainWindow;
     const requestedWidth = Math.round(width);
-    sidebarWidth.value = Math.max(
-      SIDEBAR_MIN_WIDTH,
-      Math.min(sidebarWidthLimit(), requestedWidth),
-    );
-    preferredSidebarWidth = preservePreference ? requestedWidth : sidebarWidth.value;
-    document.documentElement.style.setProperty('--sidebar-width', `${sidebarWidth.value}px`);
+    const next = Math.max(SIDEBAR_MIN_WIDTH, Math.min(sidebarWidthLimit(), requestedWidth));
+    preferredSidebarWidth = preservePreference ? requestedWidth : next;
+    if (sidebarDrag && sidebarWidth.value === next) return;
+    sidebarWidth.value = next;
+    // Changing an inherited property on :root restyles the entire document.
+    // During a drag only the drawer and the native titlebar need the live value.
+    if (sidebarDrag) {
+      sidebarDrag.drawer.style.width = `${next}px`;
+      sidebarDrag.titlebar?.style.setProperty('--sidebar-width', `${next}px`);
+    } else {
+      mainWindow.document.documentElement.style.setProperty('--sidebar-width', `${next}px`);
+    }
   }
 
   function currentSidebarWidth() {
@@ -234,41 +246,75 @@ export function useWorkbenchPreferences(deps: WorkbenchPreferencesDeps) {
   }
 
   function startSidebarResize(event: PointerEvent) {
-    if (compactPanes.value || event.button !== 0) return;
+    if (compactPanes.value || event.button !== 0 || sidebarDrag) return;
     event.preventDefault();
     const handle = event.currentTarget as HTMLElement;
-    handle.focus();
-    sidebarResizePointerId = event.pointerId;
-    sidebarResizeStartX = event.clientX;
-    sidebarResizeStartWidth = currentSidebarWidth();
-    resizingSidebar.value = true;
+    const shell = handle.closest<HTMLElement>('.app-shell')!;
+    const drawer = handle.closest<HTMLElement>('.sidebar')!;
+    handle.focus({ preventScroll: true });
     // The shell stays visible after snapping the sidebar closed, so the same
     // gesture can still expand it again before the pointer is released.
-    sidebarResizeCaptureElement = handle.closest<HTMLElement>('.app-shell')!;
-    sidebarResizeCaptureElement.setPointerCapture(event.pointerId);
+    shell.setPointerCapture(event.pointerId);
+    sidebarDrag = {
+      pointerId: event.pointerId,
+      shell,
+      drawer,
+      titlebar: mainWindow.document.querySelector('.desktop-window-titlebar'),
+      startX: event.clientX,
+      startWidth: drawer.getBoundingClientRect().width,
+      resumeScrollbars: deferOverlayScrollbarResizes(shell.ownerDocument),
+    };
+    resizingSidebar.value = true;
+  }
+
+  function paintSidebarResize() {
+    if (!sidebarDrag) return;
+    sidebarDrag.frame = undefined;
+    if (sidebarDrag.pendingWidth !== undefined) setSidebarWidth(sidebarDrag.pendingWidth);
+    sidebarDrag.pendingWidth = undefined;
   }
 
   function moveSidebarResize(event: PointerEvent) {
-    if (event.pointerId !== sidebarResizePointerId) return;
-    const width = sidebarResizeStartWidth + event.clientX - sidebarResizeStartX;
+    const drag = sidebarDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const width = drag.startWidth + event.clientX - drag.startX;
+    // Detect threshold crossings even when several moves share a single frame.
     if (width <= SIDEBAR_COLLAPSE_WIDTH) {
-      sidebarSnapRestoreWidth = sidebarResizeStartWidth;
+      drag.pendingWidth = undefined;
+      sidebarSnapRestoreWidth = drag.startWidth;
       sidebar.value = false;
       workspaceMenu.value = false;
-    } else if (sidebar.value || width >= SIDEBAR_MIN_WIDTH) {
+    } else if (!sidebar.value && width >= SIDEBAR_MIN_WIDTH) {
+      // The enter hook measures the target width as soon as the drawer opens.
       sidebarSnapRestoreWidth = null;
-      sidebar.value = true;
       setSidebarWidth(width);
+      sidebar.value = true;
+    } else if (sidebar.value) {
+      drag.pendingWidth = width;
+      drag.frame ??= mainWindow.window.requestAnimationFrame(paintSidebarResize);
     }
   }
 
-  function finishSidebarResize(event: PointerEvent) {
-    if (event.pointerId !== sidebarResizePointerId) return;
-    sidebarResizePointerId = null;
+  function releaseSidebarDrag() {
+    const drag = sidebarDrag;
+    if (!drag) return;
+    sidebarDrag = undefined;
+    if (drag.frame !== undefined) mainWindow.window.cancelAnimationFrame(drag.frame);
+    drag.drawer.style.removeProperty('width');
+    drag.titlebar?.style.removeProperty('--sidebar-width');
+    drag.resumeScrollbars();
+    if (drag.shell.hasPointerCapture(drag.pointerId)) drag.shell.releasePointerCapture(drag.pointerId);
     resizingSidebar.value = false;
-    if (sidebarResizeCaptureElement?.hasPointerCapture(event.pointerId))
-      sidebarResizeCaptureElement.releasePointerCapture(event.pointerId);
-    sidebarResizeCaptureElement = null;
+  }
+  onBeforeUnmount(releaseSidebarDrag);
+
+  function finishSidebarResize(event: PointerEvent) {
+    const drag = sidebarDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    releaseSidebarDrag();
+    // A quick release can precede the scheduled frame. Commit the last move once.
+    const finalWidth = drag.pendingWidth ?? sidebarWidth.value;
+    if (finalWidth !== null) setSidebarWidth(finalWidth);
     const width = sidebarSnapRestoreWidth ?? sidebarWidth.value;
     if (width !== null) saveTextPreference('sidebarWidth', String(width));
   }

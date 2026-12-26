@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import { localDayKey, monthDays } from '../../calendar';
 import { calendarMonthKey } from '../../calendar-zoom-motion';
 import type { PlanDayIndex } from '../../plan-index';
@@ -18,6 +18,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'select-month': [date: Date];
   'open-day-popover': [day: Date, event: MouseEvent];
+  'context-day': [day: Date, event: MouseEvent | KeyboardEvent];
 }>();
 
 interface YearMonthGrid {
@@ -93,6 +94,7 @@ function dayCount(dayKey: string) {
                 :aria-expanded="cell.key === dayPopoverKey"
                 :aria-controls="cell.key === dayPopoverKey ? dayPopoverId : undefined"
                 @click="emit('open-day-popover', cell.day, $event)"
+                @contextmenu.stop.prevent="emit('context-day', cell.day, $event)"
               >
                 <span class="calendar-year-date" :data-zoom-num="cell.key">{{ cell.day.getDate() }}</span>
                 <i v-if="dayCount(cell.key) > 0" class="calendar-year-event-dot" aria-hidden="true" />

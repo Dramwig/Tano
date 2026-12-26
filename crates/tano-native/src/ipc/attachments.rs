@@ -35,12 +35,16 @@ pub(crate) async fn import_attachment(
     }
     tauri::async_runtime::spawn_blocking(move || {
         with_workspace_mutating_session(&workspace_id, app.state::<AppState>(), &app, |s| {
+            if s.mode == crate::SessionMode::SpaceStore {
+                return Err("附件需要选择挂载目录".into());
+            }
+            let cache = cache_path(&app)?;
             assets::import(
                 &s.root,
                 &name,
                 &bytes,
                 require_image,
-                Some((&s.id, &cache_path(&app)?)),
+                (s.mode == crate::SessionMode::Managed).then_some((&s.id, &cache)),
             )
         })
     })
@@ -69,6 +73,7 @@ pub(crate) async fn read_attachment<R: tauri::Runtime>(
     }
     tauri::async_runtime::spawn_blocking(move || {
         with_workspace_session(&workspace_id, app.state::<AppState>(), |s| {
+            s.mode.check_path(&path)?;
             let bytes = assets::read(&s.root, &path)?;
             Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
         })
@@ -98,6 +103,7 @@ pub(crate) async fn export_attachment(
     }
     tauri::async_runtime::spawn_blocking(move || {
         with_workspace_session(&workspace_id, app.state::<AppState>(), |s| {
+            s.mode.check_path(&path)?;
             let bytes = assets::read(&s.root, &path)?;
             write_export(&app, &destination, &bytes)
         })
@@ -139,8 +145,19 @@ pub(crate) async fn write_spreadsheet(
         .await;
     }
     tauri::async_runtime::spawn_blocking(move || {
+        const WORKBOOK_FORMATS: &[assets::BinaryAssetFormat] = &[
+            assets::BinaryAssetFormat {
+                extension: "xlsx",
+                magic: b"PK\x03\x04",
+            },
+            assets::BinaryAssetFormat {
+                extension: "xls",
+                magic: b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",
+            },
+        ];
         with_workspace_mutating_session(&workspace_id, app.state::<AppState>(), &app, |s| {
-            assets::write_spreadsheet(
+            s.mode.check_path(&path)?;
+            assets::write_conditional_binary(
                 &s.root,
                 &path,
                 &bytes,
@@ -148,6 +165,7 @@ pub(crate) async fn write_spreadsheet(
                 &app_data(&app)?
                     .join("spreadsheet-backups")
                     .join(storage::hash(s.id.as_bytes())),
+                WORKBOOK_FORMATS,
             )
         })
     })

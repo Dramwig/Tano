@@ -7,6 +7,7 @@ import { useWorkbenchContributions } from '../../../shell/contributions/registry
 import ContributedFileView from '../../../shell/contributions/ContributedFileView.vue';
 import ContributedPaneViews from '../../../shell/contributions/ContributedPaneViews.vue';
 import { useWindowContext } from '../windows/context';
+import { handleWindowDragDblClick, handleWindowDragMouseDown } from '../windows/window-drag';
 import {
   workbenchDocumentsKey,
   workbenchModalsKey,
@@ -23,11 +24,13 @@ import type { DocumentTab, OpenDocument } from '../../../shell/contracts/workben
 
 const windowContext = useWindowContext();
 const isAuxiliaryWindow = windowContext.id !== 'main';
-function dragPaneWindow(event: MouseEvent) {
-  if (event.button === 0 && event.detail === 1) void windowContext.native?.startDragging();
+function dragPaneWindow(event: MouseEvent, isTopRow: boolean) {
+  if (!native.value || mobile || !isTopRow) return;
+  handleWindowDragMouseDown(event, windowContext.native);
 }
-function maximizePaneWindow() {
-  void windowContext.native?.toggleMaximize();
+function maximizePaneWindow(event: MouseEvent, isTopRow: boolean) {
+  if (!native.value || mobile || !isTopRow) return;
+  handleWindowDragDblClick(event, windowContext.native);
 }
 
 const shell = inject(workbenchShellKey);
@@ -103,12 +106,43 @@ function showAuxiliaryTopbar(tabId: string, tab?: DocumentTab) {
   return view?.auxiliaryTopbar && (view.auxiliaryTopbarMatches?.(context) ?? true);
 }
 
+const needsSidebarToggle = computed(
+  () => !sidebar.value && !(native.value && !mobile && workspace.value),
+);
+const needsTopbarHistory = computed(() => native.value && !tabsEnabled.value);
+
+function showPaneTopbar(paneId: string, tabId: string, tab?: DocumentTab, active?: OpenDocument) {
+  if (unavailablePane(tabId, tab)) return false;
+  const context = { tabId, tab, document: active ?? tab?.document, file: tab?.file };
+  const view = contributions.resolveTabView(context);
+  if (view) {
+    if (!view.topbar || view.topbar.hidden) {
+      return !isAuxiliaryWindow && needsSidebarToggle.value;
+    }
+    return !isAuxiliaryWindow || showAuxiliaryTopbar(tabId, tab);
+  }
+  const hasFileTopbar =
+    Boolean(contributions.resolveFileHandler(context)) ||
+    Boolean(
+      store.value.restoringDocuments[tabId] ||
+        store.value.openingDocuments[paneId]?.tabId === tabId,
+    );
+  if (hasFileTopbar) {
+    return !isAuxiliaryWindow;
+  }
+  return !isAuxiliaryWindow && (needsSidebarToggle.value || needsTopbarHistory.value);
+}
+
 function showEmptyPaneFallback(activeId: string, tab?: DocumentTab, active?: OpenDocument) {
   if (!workspace.value && !startupPending.value) return false;
   const context = { tabId: activeId, tab, document: active ?? tab?.document, file: tab?.file };
   return !unavailablePane(activeId, tab)
     && !contributions.resolveTabView(context)
     && !contributions.resolveFileHandler(context);
+}
+
+function tabRefreshRevision(paneId: string, tabId: string) {
+  return shell?.tabRefreshRevisions?.[`${paneId}:${tabId}`] ?? 0;
 }
 
 </script>
@@ -122,7 +156,14 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab, active?: Ope
     :class="{ 'workspace-native-tabs': tabsEnabled && !compactPanes }"
   >
     <template #tabs="{ pane, rect }">
-      <div v-if="!compactPanes" class="workspace-tabbar" :data-tab-pane-id="pane.id">
+      <div
+        v-if="!compactPanes"
+        class="workspace-tabbar"
+        :data-tab-pane-id="pane.id"
+        :data-window-drag="native && !mobile && rect.top === 0 ? '' : undefined"
+        @mousedown="dragPaneWindow($event, rect.top === 0)"
+        @dblclick="maximizePaneWindow($event, rect.top === 0)"
+      >
         <button
           v-if="
             native &&
@@ -164,8 +205,6 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab, active?: Ope
           v-show="rect.top === 0"
           class="workspace-window-drag"
           :title="t('拖动窗口')"
-          @mousedown="dragPaneWindow"
-          @dblclick="maximizePaneWindow"
         />
       </div>
     </template>
@@ -200,7 +239,7 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab, active?: Ope
         v-if="assistantEnabled && !isAuxiliaryWindow"
       />
     </template>
-    <template #default="{ pane, document: active, tab, preview }">
+    <template #default="{ pane, rect, document: active, tab, preview }">
       <div
         v-if="assistantEnabled && !preview"
         :id="`assistant-fullscreen-${pane.id}`"
@@ -214,11 +253,12 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab, active?: Ope
         :class="{ 'workspace-card': tabsEnabled && !compactPanes }"
       >
         <PaneTopbar
-          v-if="!unavailablePane(pane.activeId, tab) && (!isAuxiliaryWindow || showAuxiliaryTopbar(pane.activeId, tab))"
+          v-if="showPaneTopbar(pane.id, pane.activeId, tab, active)"
           :pane="pane"
           :active="active"
           :tab="tab"
           :is-auxiliary-window="isAuxiliaryWindow"
+          :window-drag="native && !mobile && rect.top === 0"
         />
         <div class="workspace-page-body" :class="{ 'workspace-card': !(tabsEnabled && !compactPanes) }">
           <ContributedPaneViews
@@ -273,7 +313,7 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab, active?: Ope
               >
                 <component
                   :is="contributions.get('regions', 'plugin-surface')?.component"
-                  :key="`${workspace.id}:${activeOverlayTabView(pane.activeId)!.key}`"
+                  :key="`${workspace.id}:${activeOverlayTabView(pane.activeId)!.key}:${tabRefreshRevision(pane.id, pane.activeId)}`"
                   :view="activeOverlayTabView(pane.activeId)!"
                   :workspace-id="workspace.id"
                   :runtime="
@@ -287,10 +327,12 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab, active?: Ope
               <component
                 :is="contributions.get('regions', 'empty-editor')?.component"
                 v-else-if="contributions.get('regions', 'empty-editor')"
+                :key="tabRefreshRevision(pane.id, pane.activeId)"
+                :tab-id="pane.activeId"
                 :create-disabled="busy || !workspace || workspace.readOnly || updateLock"
                 @create="createNewDocument"
                 @open="showModal('newTab')"
-                @search="showModal('search')"
+                @search="(query?: string) => showModal('search', undefined, query)"
               />
             </main>
           </ContributedFileView>

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { PluginJson } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import { useTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import { t } from '@tano.page/workbench/i18n';
+import { useTrustedAssistantTools } from '@tano.page/workbench/protocol-registry';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import {
   useWorkspaceSyncArbitrator,
   type SyncBackendCapability,
-} from '@tano.page/workbench/shell/sync-backend';
+} from '@tano.page/workbench/shell-workbench';
+import { PERSONAL_SPACE_ID, getActiveUnifiedSpace } from '@tano.page/workspace/workspace/mounts';
 import { createGitAssistantToolsProvider } from './assistant-tools';
 import { claimNativeActivation, isNativeRuntime } from '@tano.page/workbench/platform/native-bridge';
 import { createGitClient } from './client';
@@ -206,7 +207,9 @@ export const gitContribution: FactoryContributionDefinition = {
         git.started &&
         !store.isWeb &&
         !store.isDemo &&
-        store.workspace?.id === workspaceId &&
+        (store.workspace?.id === workspaceId ||
+          (store.workspace?.id === PERSONAL_SPACE_ID &&
+            Boolean(getActiveUnifiedSpace()?.getMount(workspaceId)))) &&
         store.workspace?.remote?.kind !== 'ssh',
       status: (workspaceId) => git.querySyncStatus(workspaceId),
       enable: (workspaceId, config) => {
@@ -222,8 +225,8 @@ export const gitContribution: FactoryContributionDefinition = {
         const snapshot = await git.querySyncStatus(workspaceId);
         return snapshot.conflicts;
       },
-      openPanel: (_workspaceId, tab) => {
-        git.openPanel(tab ?? 'git');
+      openPanel: (workspaceId, tab) => {
+        git.openPanel(tab ?? 'git', workspaceId);
       },
     };
 

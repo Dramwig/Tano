@@ -2,8 +2,8 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { test, expect } from '@playwright/test';
+import { factoryPluginTestUrl as origin, toggleBuiltin } from '../../fixtures/factory-plugin.mjs';
 
-const origin = process.env.TANO_PLUGIN_TEST_URL ?? 'http://127.0.0.1:43845';
 const runtime = '/@fs/' + resolve('packages/workbench/src/runtime.ts').replaceAll('\\', '/');
 test.use({ viewport: { width: 1440, height: 940 }, locale: 'zh-CN' });
 
@@ -15,7 +15,6 @@ async function files(page) {
 }
 
 async function settings(page) {
-  await page.locator('button[aria-label^="切换上下文"]').click();
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.locator('.settings-nav').getByRole('button', { name: /^(界面)?外观$/ }).click();
 }
@@ -66,15 +65,15 @@ for (const [id, kind, key] of modules) test(`factory appearance ${id}`, async ({
   });
   await page.goto(origin);
   await expect(page.locator('.ProseMirror').first()).toBeVisible({ timeout: 20000 });
-  expect(new URL(page.url()).origin).toBe(origin);
+  expect(new URL(page.url()).origin).toBe(new URL(origin).origin);
   expect(await page.title()).toMatch(/Tano|同页/i);
 
   await page.evaluate(() => {
     document.querySelector('#app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace')
       .openPluginsTab({ section: 'plugins' });
   });
-  const toggle = page.locator(`[aria-label="内置插件"] [data-autp-id="market-builtin-toggle-${id}"]`);
-  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  const install = page.locator('[data-autp-id="market-install-' + id + '"]');
+  await expect(install).toBeVisible();
   expect(bundles).toEqual([]);
   await page.waitForFunction(() => {
     const store = document.querySelector('#app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
@@ -83,16 +82,15 @@ for (const [id, kind, key] of modules) test(`factory appearance ${id}`, async ({
       store.objects.some(item => item.object.name === '浏览器模拟');
   });
   const before = await files(page);
-  await toggle.focus();
-  await toggle.press('Space');
-  await expect(toggle).toHaveAttribute('aria-checked', 'true', { timeout: 15000 });
-  await toggle.scrollIntoViewIfNeeded();
   const inspect = await page.evaluate(async ([url, id]) => {
     const pinia = document.querySelector('#app > [data-v-app]').__vue_app__.config.globalProperties.$pinia;
     const host = (await import(url)).resolveWorkbenchUiTreeHost(pinia);
-    return (await host.inspect({ nodeId: 'market-builtin-toggle-' + id, format: 'json', depth: 2 })).root;
+    return (await host.inspect({ nodeId: 'market-install-' + id, format: 'json', depth: 2 })).root;
   }, [runtime, id]);
-  expect(inspect).toMatchObject({ id: 'market-builtin-toggle-' + id, kind: 'switch' });
+  expect(inspect).toMatchObject({ id: 'market-install-' + id, kind: 'button' });
+  await install.focus();
+  await install.press('Space');
+  await expect(page.locator('[data-plugin-catalog-id="' + id + '"]')).toHaveClass(/is-installed/);
   const shot = name => page.screenshot({ path: resolve(dir, name + '.png'), animations: 'disabled' });
   await shot('market');
   expect(bundles.length).toBeGreaterThan(0);
@@ -133,18 +131,24 @@ for (const [id, kind, key] of modules) test(`factory appearance ${id}`, async ({
   await page.keyboard.press('Escape');
   const checkReplacement = await swap(page, manifest, kind);
   await shot('swap');
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await toggleBuiltin(page, expect, id, false, { executable: false });
   await active(false);
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await toggleBuiltin(page, expect, id, true, { executable: false });
   await active(true);
   await checkReplacement();
   expect(await files(page)).toEqual(before);
   await page.reload();
-  await expect(page.locator('.app-shell')).toBeVisible({ timeout: 20000 });
+  const migration = page.getByRole('button', { name: '保持停用', exact: true });
+  const workbench = page.locator('.app-shell');
+  await expect(migration.or(workbench)).toBeVisible({ timeout: 20000 });
+  if (await migration.isVisible()) await migration.click();
+  await expect(workbench).toBeVisible({ timeout: 20000 });
   await active(true);
-  await expect(page.locator('.ProseMirror').first()).toBeVisible({ timeout: 20000 });
+  const editor = page.locator('.ProseMirror').first();
+  const welcome = page.getByRole('treeitem', { name: '00-从这里开始', exact: true });
+  await expect(editor.or(welcome).first()).toBeVisible({ timeout: 20000 });
+  if (!(await editor.isVisible())) await welcome.click();
+  await expect(editor).toBeVisible({ timeout: 20000 });
   await checkReplacement();
   await shot('document');
   await page.setViewportSize({ width: 390, height: 844 });

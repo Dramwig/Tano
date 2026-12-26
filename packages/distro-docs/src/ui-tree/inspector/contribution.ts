@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { defineAsyncComponent } from 'vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import { t } from '@tano.page/workbench/i18n';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 
 /** Region the auxiliary `devtools` window renders; absent when the module is unloaded. */
 export const UI_TREE_INSPECTOR_REGION = 'ui-tree-inspector-window';
 export const UI_TREE_INSPECTOR_COMMAND = 'workbench.ui-tree-inspector';
 
 const UiTreeInspectorWindow = defineAsyncComponent(
-  () => import('@tano.page/workbench/ui-tree/components/UiTreeInspectorWindow.vue'),
+  () => import('./UiTreeInspectorWindow.vue'),
 );
 
 /**

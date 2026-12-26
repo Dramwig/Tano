@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { gatewayConsumer } from './gateway-command';
 
 const props = defineProps<{ client: ReturnType<typeof gatewayConsumer> }>();

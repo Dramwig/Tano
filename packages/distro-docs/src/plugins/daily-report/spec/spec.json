@@ -1,0 +1,45 @@
+{
+  "specVersion": 1,
+  "moduleId": "daily-report",
+  "moduleVersion": "1.1.0",
+  "goal": "Aggregate completed tasks and recently updated workspace documents into a structured Markdown daily report written via conditional writes.",
+  "capabilitiesRequired": [
+    "documents.read",
+    "documents.write",
+    "objects.read"
+  ],
+  "capabilitiesProvided": [
+    "service.format",
+    "tool.generate_report"
+  ],
+  "dataContracts": [
+    {
+      "id": "daily-report-markdown",
+      "version": 1,
+      "storageTier": "workspace-files",
+      "paths": [
+        "**/*.md"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "markdown": { "type": "string", "minLength": 1 }
+        },
+        "required": ["markdown"]
+      },
+      "compatibility": "additive"
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "daily-report-format-deterministic",
+      "title": "Format tasks and document short IDs into a deterministic Markdown report",
+      "targetRoot": "module:daily-report",
+      "sideEffects": "isolated-only",
+      "steps": [
+        { "kind": "capability-call", "target": "module:daily-report/service.format", "input": { "scheduledAt": "2026-12-21T00:00:00.000Z", "tasks": [], "documents": [], "truncated": false } },
+        { "kind": "autp-assert", "target": "module:daily-report/preview", "expect": { "visible": true } }
+      ]
+    }
+  ]
+}

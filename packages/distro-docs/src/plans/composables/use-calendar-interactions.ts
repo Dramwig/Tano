@@ -1,6 +1,6 @@
 import { computed, onUnmounted, ref, type ComputedRef, type Ref } from 'vue';
 import { isPlanCompletionLocked, withPlanCompleted, type WorkspaceObject } from '@tano.page/protocol';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import type { ObjectRecord } from '@tano.page/protocol';
 import type { usePlanStore } from '../state/store';
 import { usePlanSyncStore } from '../sync/store';
@@ -156,6 +156,11 @@ export function useCalendarInteractions(options: CalendarInteractionOptions) {
   function toggleComplete(record: ObjectRecord) {
     if (!canToggleComplete(record)) return;
     return updateRecordObject(record, withPlanCompleted(record.object, !isEventCompleted(record)));
+  }
+
+  function archiveRecord(record: ObjectRecord) {
+    if (!canEditRecord(record)) return;
+    return updateRecordObject(record, { ...record.object, archived: true });
   }
 
   // --- Timeline Blank-Space Gestures ---
@@ -1008,6 +1013,7 @@ export function useCalendarInteractions(options: CalendarInteractionOptions) {
     canDragRecord,
     canToggleComplete,
     toggleComplete,
+    archiveRecord,
     pendingSlot,
     pendingResizing,
     pendingMoving,

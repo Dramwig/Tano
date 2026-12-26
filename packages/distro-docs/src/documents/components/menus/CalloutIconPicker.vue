@@ -2,7 +2,7 @@
 import { CirclePlus } from 'lucide-vue-next';
 import WorkspaceIcon from '@tano.page/workspace/workspace/components/WorkspaceIcon.vue';
 import WorkspaceIconPicker from '@tano.page/workspace/workspace/components/WorkspaceIconPicker.vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 
 defineProps<{ icon: string; readonly?: boolean }>();
 const emit = defineEmits<{ select: [icon: string] }>();

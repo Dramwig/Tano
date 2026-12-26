@@ -9,13 +9,13 @@ import {
   createFactoryModuleLoader,
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
-} from '@tano.page/workbench/kernel-host/factory/modules';
-import { createWorkbenchContributionRegistry } from '@tano.page/workbench/shell/contributions';
+} from '@tano.page/workbench/distro';
+import { createWorkbenchContributionRegistry } from '@tano.page/workbench/distro';
 import {
   useTrustedAssistantTools,
   type TrustedAssistantToolsProvider,
-} from '@tano.page/workbench/shell/contributions/assistant-tools';
-import type { FactoryCapabilityContext, FactoryContributionContext } from '@tano.page/workbench/shell/contributions/types';
+} from '@tano.page/workbench/protocol-registry';
+import type { FactoryCapabilityContext, FactoryContributionContext } from '@tano.page/workbench/protocol-registry';
 import { createPinia } from 'pinia';
 import { describe, expect, it, vi } from 'vitest';
 import {

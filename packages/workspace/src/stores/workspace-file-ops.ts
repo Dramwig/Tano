@@ -22,12 +22,12 @@ import { planFileMove } from '../files/file-move';
 import { topLevelEntries } from '../files/file-selection';
 import { convertFolderDocument, type FolderConversionKind } from '../files/folder-conversion';
 import { recordHelpCompleted } from '@tano.page/workbench/help/help-checklist';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { FileMutationPreview, optimisticFiles } from '../files/optimistic-files';
 import type {
   WorkspaceTemplateFile,
   WorkspaceTemplatesRuntime,
-} from '@tano.page/workbench/stores/ports/workspace-templates-port';
+} from './ports/workspace-templates-port';
 import type { WorkspaceSettings } from '../workspace/workspace-settings';
 import type { Activity } from './workspace-types';
 
@@ -56,6 +56,7 @@ export interface WorkspaceFileOpsDeps {
   isUtilityTab: (id: string) => boolean;
   removeTabAlias: (id: string) => void;
   removeTabNavigation: (id: string) => void;
+  ensureMainWindowHasTab: (options?: { focus?: boolean }) => string | undefined;
   ensureTabNavigation: (tabId: string, targetId?: string) => void;
   recordTabNavigation: (fromId: string, toId: string, historyIndex?: number, target?: string) => void;
   displayPath: (file: Pick<FileEntry, 'id' | 'path'>) => string;
@@ -100,6 +101,7 @@ export function createWorkspaceFileOps(deps: WorkspaceFileOpsDeps) {
     isUtilityTab,
     removeTabAlias,
     removeTabNavigation,
+    ensureMainWindowHasTab,
     ensureTabNavigation,
     recordTabNavigation,
     displayPath,
@@ -639,6 +641,7 @@ export function createWorkspaceFileOps(deps: WorkspaceFileOpsDeps) {
           removeTabNavigation(id);
         }
       if (!tabIds.value.includes(activeId.value)) activeId.value = tabIds.value.at(-1) ?? '';
+      ensureMainWindowHasTab();
     }
   }
 
@@ -671,6 +674,7 @@ export function createWorkspaceFileOps(deps: WorkspaceFileOpsDeps) {
     const previousActive = activeId.value;
     tabIds.value = tabIds.value.filter((id) => !removedIds.has(id));
     if (removedIds.has(activeId.value)) activeId.value = tabIds.value.at(-1) ?? '';
+    const fallbackBlankId = ensureMainWindowHasTab();
     const fallbackActive = activeId.value;
     const activationAtRemoval = getActivationRevision();
     for (const file of affected) preview.paths.set(file.id, null);
@@ -692,6 +696,10 @@ export function createWorkspaceFileOps(deps: WorkspaceFileOpsDeps) {
           const id = tab.id.replace(/^(table:|attachment:)/, '');
           if (workspace.value?.files.some((file) => file.id === id) && !tabIds.value.includes(tab.id))
             tabIds.value.splice(Math.min(tab.index, tabIds.value.length), 0, tab.id);
+        }
+        if (fallbackBlankId && tabIds.value.length > 1 && tabIds.value.includes(fallbackBlankId)) {
+          tabIds.value = tabIds.value.filter((id) => id !== fallbackBlankId);
+          removeTabNavigation(fallbackBlankId);
         }
         if (
           getActivationRevision() === activationAtRemoval &&
@@ -806,6 +814,7 @@ export function createWorkspaceFileOps(deps: WorkspaceFileOpsDeps) {
           }
         if (activeId.value && !tabIds.value.includes(activeId.value))
           activeId.value = tabIds.value.at(-1) ?? '';
+        ensureMainWindowHasTab();
         workspace.value = await adapter.refresh();
         await dataTables.reload();
         activity(

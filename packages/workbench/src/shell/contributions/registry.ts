@@ -63,7 +63,7 @@ export function createWorkbenchContributionRegistry(pinia?: Pinia) {
 
   function rememberUnavailable(group: WorkbenchContributionGroup) {
     const { id, contributions } = group;
-    const allViews = [...(contributions.views ?? []), ...(contributions.tabViews ?? [])];
+    const allViews = contributions.views ?? [];
     const tabs = allViews.map(({ id: tabId, matches }) =>
       (context: PaneContentContext) => context.tabId === tabId || !!matches?.(context),
     );
@@ -89,32 +89,8 @@ export function createWorkbenchContributionRegistry(pinia?: Pinia) {
     return unavailableGroups.value.find(group => group.files.some(handler => handler.matches(context)))?.id;
   }
 
-  function rawEntries<K extends ContributionPoint>(point: K): readonly WorkbenchContributions[K][] {
-    return groups.value.flatMap(group => group.contributions[point] ?? []);
-  }
-
-  // Deprecated positional points (ADR 0007 S2.3) are folded into their
-  // intent-based points so every shell reads one list. Legacy header items
-  // become secondary navigation; no layout position is recorded.
-  const mergedViews = () => [...rawEntries('views'), ...rawEntries('tabViews')];
-  const mergedStatus = () => [...rawEntries('status'), ...rawEntries('topbarItems')];
-  const mergedNavigation = () => [
-    ...rawEntries('navigation'),
-    ...rawEntries('sidebarItems'),
-    ...rawEntries('headerItems').map(item => (item.hints?.priority ? item : { ...item, hints: { ...item.hints, priority: 'secondary' as const } })),
-  ];
-  const merged: { [K in ContributionPoint]?: () => readonly WorkbenchContributions[K][] } = {
-    views: mergedViews, tabViews: mergedViews,
-    status: mergedStatus, topbarItems: mergedStatus,
-    navigation: mergedNavigation,
-    /** @deprecated Compatibility view for 0.x consumers; shells should read `navigation`. */
-    sidebarItems: () => mergedNavigation().filter(item => item.hints?.priority !== 'secondary'),
-    /** @deprecated Compatibility view for 0.x consumers; shells should read `navigation`. */
-    headerItems: () => mergedNavigation().filter(item => item.hints?.priority === 'secondary'),
-  };
-
   function entries<K extends ContributionPoint>(point: K): readonly WorkbenchContributions[K][] {
-    return merged[point]?.() ?? rawEntries(point);
+    return groups.value.flatMap(group => group.contributions[point] ?? []);
   }
 
   /** Active registrations only. Never expose the component, handler or service object. */
@@ -265,7 +241,7 @@ export function createWorkbenchContributionRegistry(pinia?: Pinia) {
       if (!withdrawing) {
         const remove = () => {
           withdrawn = true;
-          if (options?.keepUnavailable && (point === 'views' || point === 'tabViews' || point === 'fileHandlers')) {
+          if (options?.keepUnavailable && (point === 'views' || point === 'fileHandlers')) {
             rememberUnavailable({ id: groupId, contributions: { [point]: addition } });
           }
           groups.value = groups.value.flatMap(entry => {
@@ -372,12 +348,11 @@ export function createWorkbenchContributionRegistry(pinia?: Pinia) {
     return describeWorkbenchBufferConflict(entries('buffers'), uri);
   }
 
-  /** Label-only view actions (named controls rendered by another contribution) plus 0.x toolbar entries. */
+  /** Label-only view actions (named controls rendered by another contribution). */
   function viewToolbarItems() {
-    const labelOnlyActions = entries('viewActionItems')
+    return entries('viewActionItems')
       .filter(item => !item.component && item.label)
       .map(item => ({ id: item.id, label: item.label! }));
-    return [...labelOnlyActions, ...entries('viewToolbarItems'), ...entries('documentToolItems')];
   }
 
   function views() {

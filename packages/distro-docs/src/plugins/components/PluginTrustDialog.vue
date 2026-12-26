@@ -3,12 +3,12 @@ import { computed } from 'vue';
 import { ShieldAlert, ShieldCheck } from 'lucide-vue-next';
 import { summarizeUnifiedModuleManifest, type PluginManifest } from '@tano.page/protocol';
 import type { PluginInstallScope } from '@tano.page/workbench/plugins/workspace-plugins';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import {
   hasHighRiskPluginCapabilities,
   highRiskPluginPermissions,
   pluginPermissionLabel,
-} from '@tano.page/workbench/plugins/catalog/plugin-permissions';
+} from '@tano.page/workbench/plugins/permissions';
 import { resolveWorkbenchCapabilityBridge } from '@tano.page/workbench/kernel-host/factory/capability-bridge';
 import PluginDialog from './PluginDialog.vue';
 

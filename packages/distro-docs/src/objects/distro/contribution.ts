@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { defineAsyncComponent } from 'vue';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import ReferenceGraphPopover from '../components/ReferenceGraphPopover.vue';
 import { createWorkspaceObjectsRuntime } from '../runtime';
 

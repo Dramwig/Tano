@@ -244,7 +244,15 @@ fn walk_stops_at_entry_limit_even_in_one_directory() {
         fs::write(root.join(name), name).unwrap();
     }
     let mut entries = Vec::new();
-    let error = walk(&root, &root, &mut entries, 2, &mut 0).unwrap_err();
+    let error = walk(
+        &root,
+        &root,
+        &mut entries,
+        2,
+        &mut 0,
+        crate::SessionMode::Managed,
+    )
+    .unwrap_err();
     assert!(error.contains("超过 2 个文件或文件夹"));
     assert_eq!(entries.len(), 2);
 }
@@ -1144,6 +1152,7 @@ fn create_local_document_supports_create_parents_and_enforces_safety_invariants(
 
     // 1. Default (create_parents = false) still rejects missing parent directory
     let err = crate::ipc::documents::create_local_document(
+        crate::SessionMode::Managed,
         &root,
         &ws_id,
         &cache,
@@ -1157,6 +1166,7 @@ fn create_local_document_supports_create_parents_and_enforces_safety_invariants(
 
     // 2. create_parents = true creates multi-level parent directories + file in one operation
     crate::ipc::documents::create_local_document(
+        crate::SessionMode::Managed,
         &root,
         &ws_id,
         &cache,
@@ -1173,6 +1183,7 @@ fn create_local_document_supports_create_parents_and_enforces_safety_invariants(
 
     // 3. Already-existing parent directories succeed cleanly
     crate::ipc::documents::create_local_document(
+        crate::SessionMode::Managed,
         &root,
         &ws_id,
         &cache,
@@ -1188,6 +1199,7 @@ fn create_local_document_supports_create_parents_and_enforces_safety_invariants(
 
     // 4. Rejects .tano/ paths (both allowlisted and non-allowlisted) when create_parents = true
     assert!(crate::ipc::documents::create_local_document(
+        crate::SessionMode::Managed,
         &root,
         &ws_id,
         &cache,
@@ -1197,6 +1209,7 @@ fn create_local_document_supports_create_parents_and_enforces_safety_invariants(
     )
     .is_err());
     assert!(crate::ipc::documents::create_local_document(
+        crate::SessionMode::Managed,
         &root,
         &ws_id,
         &cache,
@@ -1209,6 +1222,7 @@ fn create_local_document_supports_create_parents_and_enforces_safety_invariants(
 
     // 5. Rejects workspace escape and depth > MAX_DOCUMENT_PARENT_DEPTH
     assert!(crate::ipc::documents::create_local_document(
+        crate::SessionMode::Managed,
         &root,
         &ws_id,
         &cache,
@@ -1224,9 +1238,16 @@ fn create_local_document_supports_create_parents_and_enforces_safety_invariants(
             .collect::<Vec<_>>()
             .join("/")
     );
-    let deep_err =
-        crate::ipc::documents::create_local_document(&root, &ws_id, &cache, &deep, "# deep", true)
-            .unwrap_err();
+    let deep_err = crate::ipc::documents::create_local_document(
+        crate::SessionMode::Managed,
+        &root,
+        &ws_id,
+        &cache,
+        &deep,
+        "# deep",
+        true,
+    )
+    .unwrap_err();
     assert!(
         deep_err.contains("层级超过上限"),
         "unexpected err: {deep_err}"
@@ -1236,6 +1257,7 @@ fn create_local_document_supports_create_parents_and_enforces_safety_invariants(
     // 6. Rejects ancestor occupied by an existing file without creating partial dirs
     fs::write(root.join("已有文件.md"), "# file").unwrap();
     let non_dir_err = crate::ipc::documents::create_local_document(
+        crate::SessionMode::Managed,
         &root,
         &ws_id,
         &cache,
@@ -1251,6 +1273,7 @@ fn create_local_document_supports_create_parents_and_enforces_safety_invariants(
 
     // 7. Rejects invalid extension before creating any parent directory
     assert!(crate::ipc::documents::create_local_document(
+        crate::SessionMode::Managed,
         &root,
         &ws_id,
         &cache,
@@ -1297,6 +1320,7 @@ fn create_local_document_with_create_parents_rejects_symlinks() {
     }
 
     let err = crate::ipc::documents::create_local_document(
+        crate::SessionMode::Managed,
         &root,
         &ws_id,
         &cache,

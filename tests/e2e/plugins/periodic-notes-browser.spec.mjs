@@ -2,10 +2,10 @@
 import { test, expect } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { factoryPluginTestUrl as origin, toggleBuiltin } from '../../fixtures/factory-plugin.mjs';
 
 test.use({ locale: 'zh-CN', viewport: { width: 1440, height: 940 } });
 
-const origin = process.env.TANO_PLUGIN_TEST_URL ?? 'http://127.0.0.1:43845';
 const artifactDir = resolve('artifacts/plugins/periodic-notes');
 
 async function waitForWorkbenchReady(page) {
@@ -19,6 +19,25 @@ async function waitForWorkbenchReady(page) {
     );
   });
   await expect(page.getByRole('textbox', { name: 'Markdown 文档编辑器', exact: true })).toBeVisible();
+}
+
+async function navigateWithAutp(page, moduleUrl, idSuffix) {
+  return page.evaluate(async ({ moduleUrl, idSuffix }) => {
+    const app = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__;
+    const pinia = app.config.globalProperties.$pinia;
+    const { resolveWorkbenchUiTreeHost } = await import(moduleUrl);
+    const host = resolveWorkbenchUiTreeHost(pinia);
+    let matches = [], node, result;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      ({ matches } = await host.query({ hasAction: 'navigate' }));
+      node = matches.find(item => item.id.endsWith(idSuffix));
+      if (!node) break;
+      result = await host.act({ nodeId: node.id, action: 'navigate' }, { access: 'read' });
+      if (result.code !== 'stale_revision') break;
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+    return { matchCount: matches.length, node, result };
+  }, { moduleUrl, idSuffix });
 }
 
 test('periodic-notes: 4 periods, documentHeader nav, quick capture, assistant tools, plans bridge, AUTP, and unload degrade', async ({ page }) => {
@@ -52,18 +71,7 @@ test('periodic-notes: 4 periods, documentHeader nav, quick capture, assistant to
   await expect(page.locator('.calendar-shell')).toBeVisible();
   await expect(page.locator('[data-autp-id^="calendar-open-daily-note-"]')).toHaveCount(0);
 
-  // 2. Enable periodic-notes in Market -> 内置插件
-  await page.evaluate(() => {
-    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
-    store.openPluginsTab({ section: 'plugins' });
-  });
-  const builtinSection = page.locator('[aria-label="内置插件"]');
-  await expect(builtinSection).toBeVisible();
-  const toggle = builtinSection.locator('[data-autp-id="market-builtin-toggle-periodic-notes"]');
-  await expect(toggle).toBeVisible();
-  await expect(toggle).toHaveAttribute('aria-checked', 'false');
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await toggleBuiltin(page, expect, 'periodic-notes', true);
 
   // Authorize if blocked (user/factory sandbox trust flow)
   await expect.poll(() =>
@@ -124,33 +132,17 @@ test('periodic-notes: 4 periods, documentHeader nav, quick capture, assistant to
   // Verify AUTP Level 2 documentHeader subtree is mounted in host WorkbenchUiTreeHost,
   // discoverable via ui.query, and actionable via ui.act.
   const runtimeUrl = `/@fs/${resolve('packages/workbench/src/runtime.ts').replaceAll('\\', '/')}`;
-  const autpInfo = await page.evaluate(async (modUrl) => {
-    const app = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__;
-    const pinia = app.config.globalProperties.$pinia;
-    const store = pinia._s.get('workspace');
-    const rt = store.pluginRuntime.find((r) => r.id === 'periodic-notes');
-    const navView = rt?.views?.find((v) => v.id === 'nav');
-    const runtimeMod = await import(modUrl);
-    const host = runtimeMod.resolveWorkbenchUiTreeHost?.(pinia);
-    const queried = host ? await host.query({ hasAction: 'navigate' }) : { matches: [] };
-    const prevNode = queried.matches.find((m) => m.id.includes('periodic-nav-prev'));
-    const actPrev =
-      host && prevNode
-        ? await host.act({ nodeId: prevNode.id, action: 'navigate' }, { access: 'read' })
-        : null;
-    return {
-      hasUiTreeProvider: Boolean(navView?.hasUiTreeProvider),
-      matchCount: queried.matches.length,
-      prevId: prevNode?.id ?? '',
-      prevUntrusted: prevNode?.untrustedSource ?? '',
-      actPrevOk: Boolean(actPrev?.ok),
-    };
-  }, runtimeUrl);
-  expect(autpInfo.hasUiTreeProvider).toBe(true);
+  const hasUiTreeProvider = await page.evaluate(() => {
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    return store.pluginRuntime.find(runtime => runtime.id === 'periodic-notes')?.views
+      .find(view => view.id === 'nav')?.hasUiTreeProvider;
+  });
+  expect(hasUiTreeProvider).toBe(true);
+  const autpInfo = await navigateWithAutp(page, runtimeUrl, 'periodic-nav-prev');
   expect(autpInfo.matchCount).toBeGreaterThanOrEqual(3);
-  expect(autpInfo.prevId).toContain(':pheader:periodic-notes:nav:cpv:');
-  expect(autpInfo.prevUntrusted).toBe('periodic-notes');
-  expect(autpInfo.actPrevOk).toBe(true);
+  expect(autpInfo.node?.id).toContain(':pheader:periodic-notes:nav:cpv:');
+  expect(autpInfo.node?.untrustedSource).toBe('periodic-notes');
+  expect(autpInfo.result, autpInfo.result?.message).toMatchObject({ ok: true });
   await expect.poll(() =>
     page.evaluate(() => {
       const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
@@ -159,18 +151,8 @@ test('periodic-notes: 4 periods, documentHeader nav, quick capture, assistant to
   ).not.toBe(todayPath);
 
   // Navigate back to today via ui.act on the updated periodic-nav-today node
-  const backTodayOk = await page.evaluate(async (modUrl) => {
-    const app = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__;
-    const pinia = app.config.globalProperties.$pinia;
-    const runtimeMod = await import(modUrl);
-    const host = runtimeMod.resolveWorkbenchUiTreeHost?.(pinia);
-    const queried = host ? await host.query({ hasAction: 'navigate' }) : { matches: [] };
-    const todayNode = queried.matches.find((m) => m.id.includes('periodic-nav-today'));
-    if (!host || !todayNode) return false;
-    const res = await host.act({ nodeId: todayNode.id, action: 'navigate' }, { access: 'read' });
-    return Boolean(res.ok);
-  }, runtimeUrl);
-  expect(backTodayOk).toBe(true);
+  const todayAction = await navigateWithAutp(page, runtimeUrl, 'periodic-nav-today');
+  expect(todayAction.result, todayAction.result?.message).toMatchObject({ ok: true });
   await expect.poll(() =>
     page.evaluate(() => {
       const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
@@ -332,13 +314,7 @@ test('periodic-notes: 4 periods, documentHeader nav, quick capture, assistant to
   ).toMatch(/^\d{4}-\d{2}-\d{2}\.md$/);
 
   // 8. Disable periodic-notes -> nav bar gone, calendar entry hidden, workspace files intact
-  await page.evaluate(() => {
-    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
-    store.openPluginsTab({ section: 'plugins' });
-  });
-  await expect(toggle).toHaveAttribute('aria-checked', 'true');
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await toggleBuiltin(page, expect, 'periodic-notes', false);
 
   // Calendar entry disappears immediately
   await page.evaluate(() => {

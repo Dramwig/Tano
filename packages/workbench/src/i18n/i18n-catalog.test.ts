@@ -5,8 +5,8 @@ import ts from 'typescript';
 import { parse } from '@vue/compiler-sfc';
 import { expect, it } from 'vitest';
 import englishMessages from './locales/en-US.json';
-import { blockTypes, inlineTypes } from '@tano.page/editor/selection-context';
-import { featureDefinitions, selectionWrappingOptions, chineseInputOptions } from '@tano.page/editor/runtime';
+import { blockTypes, inlineTypes } from '@tano.page/protocol/selection-context';
+import { featureDefinitions, selectionWrappingOptions, chineseInputOptions } from '@tano.page/protocol/editor-runtime';
 import { dataFieldTypes } from '@tano.page/protocol';
 import { settingExamples } from '../settings/setting-examples';
 

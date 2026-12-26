@@ -1,16 +1,30 @@
-import { readFileSync } from 'node:fs';
 // SPDX-License-Identifier: Apache-2.0
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-export async function toggleBuiltin(page, expect, id, enabled) {
+export const factoryPluginTestUrl = process.env.TANO_PLUGIN_TEST_URL ?? 'http://127.0.0.1:43845/?distro=factory';
+
+async function openFactoryMarket(page) {
   await page.evaluate(() => {
     const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
-    store.openPluginsTab({ section: 'plugins' });
+    return store.openPluginsTab({ section: 'plugins' });
   });
-  const toggle = page.locator(`[aria-label="内置插件"] [data-autp-id="market-builtin-toggle-${id}"]`);
-  await expect(toggle).toHaveAttribute('aria-checked', String(!enabled));
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-checked', String(enabled));
+}
+
+export async function toggleBuiltin(page, expect, id, enabled, { executable = true } = {}) {
+  await openFactoryMarket(page);
+  const card = page.locator('[data-plugin-catalog-id="' + id + '"]');
+  const install = card.locator('[data-autp-id="market-install-' + id + '"]');
+  if (enabled) {
+    await expect(install).toBeVisible();
+    await install.click();
+    await expect(card).toHaveClass(/is-installed/);
+  } else {
+    await card.locator('.entry-main').click();
+    await page.locator('.plugin-detail-page').getByRole('button', { name: '停用插件', exact: true }).click();
+    await openFactoryMarket(page);
+    await expect(install).toBeVisible();
+  }
   if (enabled) {
     await expect.poll(() => page.evaluate(id => {
       const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
@@ -18,6 +32,7 @@ export async function toggleBuiltin(page, expect, id, enabled) {
       return plugin?.factory && plugin.authorized;
     }, id)).toBe(true);
   }
+  if (!executable) return;
   await expect.poll(() => page.evaluate(id => {
     const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     return store.pluginRuntime.find(r => r.id === id)?.status ?? 'unloaded';

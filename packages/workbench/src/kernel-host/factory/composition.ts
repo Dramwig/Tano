@@ -235,6 +235,8 @@ export function resolveActivationHints(
     if (!hints || active.has(entry.id)) return false;
     return (scheme && hints.schemes?.includes(scheme)) ||
       hints.extensions?.some(ext => resource.endsWith(ext)) ||
-      (command && hints.commands?.some(id => id.toLowerCase().includes(command)));
+      (command && hints.commands?.length && (
+        hints.commands.some(id => id.toLowerCase().includes(command)) || entry.name?.toLowerCase().includes(command)
+      ));
   }).map(entry => entry.id);
 }

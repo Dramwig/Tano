@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { inject } from 'vue';
 import { CalendarDays } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { workbenchShellKey } from '@tano.page/workbench/shell/workbench-context';
 
 const shell = inject(workbenchShellKey);

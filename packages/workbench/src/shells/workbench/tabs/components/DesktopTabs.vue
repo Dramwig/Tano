@@ -1,25 +1,27 @@
 <script setup lang="ts">
 import '../../../../styles/desktop-tabs.css';
-import { computed, inject, nextTick, ref } from 'vue';
+import { computed, inject, nextTick, ref, type Component } from 'vue';
 import { getActivePinia } from 'pinia';
 import {
   ArrowLeft,
   ArrowRight,
-  Bot,
   Bug,
   CalendarDays,
   ExternalLink,
   FilePlus2,
   GitFork,
+  LayoutTemplate,
   PanelBottomClose,
   PanelRightClose,
   Plus,
   Puzzle,
+  RefreshCw,
+  Table2,
   X,
   XCircle,
 } from 'lucide-vue-next';
-import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { isHTMLElement } from '@tano.page/editor/dom-realm';
+import { vSurfaceMotion } from '../../../../primitives/surface-motion';
+import { isHTMLElement } from '../../../../primitives/dom-realm';
 import { basename } from '@tano.page/protocol';
 import { t } from '../../../../i18n/i18n';
 import { documentTabLabel } from '../tab-label';
@@ -31,12 +33,15 @@ import { appearanceText } from '../../../../appearance/frontmatter-text';
 import { useWindowContext } from '../../windows/context';
 import type { DetachedDropPoint } from '../../windows/position';
 import { useWorkbenchContributions } from '../../../../shell/contributions/registry';
+import type { WorkbenchCommand } from '../../navigation/command-palette';
 import { workbenchPrefsKey, workbenchShellKey } from '../../../../shell/workbench-context';
 import { useDesktopTabLayout } from '../../../../composables/tabs/use-desktop-tab-layout';
 import { useDesktopTabDrag } from '../../../../composables/tabs/use-desktop-tab-drag';
 import { useDesktopTabMenu } from '../../../../composables/tabs/use-desktop-tab-menu';
+import { layoutPanes } from '../../layout/pane-layout';
 import LoadingSkeleton from '../../components/LoadingSkeleton.vue';
 import ButtonVisibilityGroup from '../../components/toolbar/ButtonVisibilityGroup.vue';
+import DesktopTabIcon from './DesktopTabIcon.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -68,9 +73,6 @@ const canOpenDevtools = computed(
 );
 const activePinia = getActivePinia();
 const contributions = activePinia ? useWorkbenchContributions(activePinia) : undefined;
-const pluginIconComponent = computed(() => contributions?.service('plugins')?.iconComponent ?? Puzzle);
-const workspaceIconComponent = computed(() => contributions?.get('regions', 'workspace-icon')?.component);
-const resourceIconComponent = computed(() => contributions?.get('regions', 'resource-icon')?.component);
 // The inspector window is contributed by the optional `tano.ui-tree-inspector` module.
 const canOpenUiTree = computed(
   () => canOpenDevtools.value
@@ -94,6 +96,14 @@ const paneTabs = computed(() =>
       : store.tabs,
 );
 const paneTabIds = computed(() => paneTabs.value.map((tab) => tab.id));
+const mainWindowTabCount = computed(() => {
+  const mainLayout = store.windowLayouts?.main?.layout ?? store.layout;
+  return mainLayout
+    ? layoutPanes(mainLayout).reduce((sum, pane) => sum + pane.tabs.length, 0)
+    : store.tabs.length;
+});
+const isSoleMainBlankTab = (tab: DocumentTab | undefined) =>
+  Boolean(tab?.blank && windowContext.id === 'main' && mainWindowTabCount.value <= 1);
 const documentIcons = computed(() =>
   Object.fromEntries(
     paneTabs.value.map((tab) => [
@@ -189,6 +199,10 @@ const menu = useDesktopTabMenu({
   closeTab,
   onNewTab: () => emit('new-tab'),
   onDetachTab: (id) => emit('detach-tab', id),
+  onRefreshTab: (tabId, paneId) => workbenchShell?.refreshTab?.(tabId, paneId),
+  onGlobalRefresh: workbenchShell?.reloadWorkbench
+    ? () => workbenchShell.reloadWorkbench!()
+    : undefined,
   onOpenUiTree: () => workbenchShell?.openUiTreeInspector?.(),
 });
 
@@ -232,10 +246,95 @@ const {
   hasActiveGesture,
 } = drag;
 
-const { contextMenuElement, contextMenu, openContextMenu, contextAction } = menu;
+const { contextMenuElement, contextMenu, openContextMenu, closeContextMenu, contextAction } = menu;
 const detachBlocked = computed(() => contextMenu.value?.tabId
   ? store.tabDetachBlockedMessage(contextMenu.value.tabId)
   : undefined);
+
+interface NewPageMenuItem {
+  id: string;
+  label: string;
+  icon: Component;
+  disabled?: boolean;
+  run: () => unknown;
+}
+
+const canCreateWorkspaceFile = computed(
+  () => Boolean(store.workspace) && !store.workspace?.readOnly && !store.busy && !workbenchShell?.updateLock,
+);
+const canCreateTemplate = computed(
+  () => Boolean(contributions?.service('templates')) && typeof workbenchShell?.createNewEntry === 'function',
+);
+const canCreateDataTable = computed(
+  () => Boolean(contributions?.get('fileHandlers', 'data-tables')) && typeof workbenchShell?.createNewEntry === 'function',
+);
+const contributedNewPageItems = computed<NewPageMenuItem[]>(() => {
+  if (!contributions) return [];
+  return contributions
+    .entries('commands')
+    .filter((entry): entry is WorkbenchCommand & { placement: 'new-tab'; icon?: Component } =>
+      entry.placement === 'new-tab' && 'run' in entry && typeof entry.run === 'function',
+    )
+    .filter((entry) => entry.available !== false)
+    .map((entry) => ({
+      id: `cmd:${entry.id}`,
+      label: entry.label,
+      icon: entry.icon ?? Plus,
+      run: async () => {
+        if (entry.available === false || !contributions.entries('commands').includes(entry)) return;
+        await entry.run();
+      },
+    }));
+});
+const viewPageIcons: Record<string, Component> = {
+  'workbench.calendar': CalendarDays,
+  'workbench.graph': GitFork,
+  'workbench.plugins': Puzzle,
+};
+const viewPageItems = computed<NewPageMenuItem[]>(() => {
+  const resolved = (workbenchShell?.workbenchCommands as readonly WorkbenchCommand[] | undefined) ?? [];
+  const raw = contributions?.entries('commands') ?? [];
+  const ids = ['workbench.calendar', 'workbench.graph', 'workbench.plugins'] as const;
+  const items: NewPageMenuItem[] = [];
+  for (const id of ids) {
+    const command =
+      resolved.find((entry) => entry.id === id) ??
+      raw.find(
+        (entry): entry is WorkbenchCommand =>
+          entry.id === id && 'run' in entry && typeof entry.run === 'function',
+      );
+    if (!command || command.available === false) continue;
+    items.push({
+      id: `view:${id}`,
+      label: command.label,
+      icon: viewPageIcons[id] ?? Plus,
+      run: () => command.run(),
+    });
+  }
+  return items;
+});
+
+function openNewPageMenu(event: MouseEvent | KeyboardEvent) {
+  if (!store.workspace || store.busy) return;
+  openContextMenu(event, null, 'new-page');
+}
+
+function onAddTabKeydown(event: KeyboardEvent) {
+  if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+    event.stopPropagation();
+    openNewPageMenu(event);
+  }
+}
+
+async function runNewPageAction(run: () => unknown) {
+  closeContextMenu();
+  activatePane();
+  try {
+    await run();
+  } catch (error) {
+    store.report(error);
+  }
+}
 
 async function onTabKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && hasActiveGesture()) {
@@ -315,6 +414,7 @@ async function onTabKeydown(event: KeyboardEvent) {
       width: frozenStripWidth === undefined ? undefined : `${frozenStripWidth + reservedTabWidth}px`,
     }"
     :aria-label="t('文档标签页')"
+    @contextmenu.self.prevent="openContextMenu($event, null)"
     @wheel="onTabWheel"
   >
     <div
@@ -376,19 +476,7 @@ async function onTabKeydown(event: KeyboardEvent) {
           @dragstart.stop="startNativeDrag($event, doc.id)"
           @click="selectTab(doc.id)"
         >
-          <Bot v-if="assistantTab?.id === doc.id" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-          <component :is="resourceIconComponent" v-else-if="doc.directory && resourceIconComponent" :path="doc.path" kind="directory" class="desktop-tab-icon" :size="15" />
-          <GitFork v-else-if="doc.graph" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-          <Puzzle v-else-if="doc.plugins" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-          <CalendarDays v-else-if="doc.calendar" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-          <component :is="pluginIconComponent" v-else-if="doc.pluginDetail" :id="doc.pluginDetail.id" :size="15" class="desktop-tab-icon" />
-          <Puzzle v-else-if="doc.pluginView" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-          <component :is="doc.view.icon" v-else-if="doc.view" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-          <span v-else-if="!doc.blank && documentIcons[doc.id]" class="desktop-tab-icon desktop-tab-document-icon" aria-hidden="true">
-            <component :is="workspaceIconComponent" v-if="workspaceIconComponent" :icon="documentIcons[doc.id]" :size="15" />
-          </span>
-          <FilePlus2 v-else-if="doc.blank" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-          <component :is="resourceIconComponent" v-else-if="resourceIconComponent" :path="doc.path" class="desktop-tab-icon" :size="15" />
+          <DesktopTabIcon :tab="doc" :icon="documentIcons[doc.id]" :assistant="assistantTab?.id === doc.id" />
           <span class="desktop-tab-label">{{ tabLabel(doc) }}</span>
           <span
             v-if="doc.dataTable?.dirty || doc.document && store.dirty(doc.document)"
@@ -397,6 +485,7 @@ async function onTabKeydown(event: KeyboardEvent) {
           />
         </button>
         <button
+          v-if="!isSoleMainBlankTab(doc)"
           class="desktop-tab-close"
           type="button"
           :aria-label="t('关闭 {0}', [tabLabel(doc)])"
@@ -423,10 +512,27 @@ async function onTabKeydown(event: KeyboardEvent) {
       type="button"
       :aria-label="t('新标签页')"
       :data-tooltip="t('新标签页')"
+      aria-haspopup="menu"
+      :aria-expanded="contextMenu?.kind === 'new-page'"
       :disabled="!store.workspace || store.busy"
       @click="activatePane(); emit('new-tab')"
+      @contextmenu.stop.prevent="openNewPageMenu"
+      @keydown="onAddTabKeydown"
     >
-      <Plus :size="17" :stroke-width="1.6" />
+      <svg
+        class="desktop-tab-add-icon"
+        width="16"
+        height="16"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.4"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M8 4v8M4 8h8" />
+      </svg>
     </button>
   </nav>
   <Teleport :to="windowContext.overlays">
@@ -445,11 +551,85 @@ async function onTabKeydown(event: KeyboardEvent) {
       ref="contextMenuElement"
       class="dropdown compact-action-menu desktop-tab-context-menu" data-surface-role="popover"
       role="menu"
-      :aria-label="contextMenu.tabId ? t('标签页操作') : t('标签栏操作')"
+      :aria-label="contextMenu.kind === 'new-page' ? t('新建页面') : contextMenu.tabId ? t('标签页操作') : t('标签栏操作')"
       :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
+      @contextmenu.stop.prevent
     >
-      <template v-if="contextMenu.tabId">
-        <button type="button" role="menuitem" @click="contextAction('close')">
+      <template v-if="contextMenu.kind === 'new-page'">
+        <button
+          type="button"
+          role="menuitem"
+          :disabled="!canCreateWorkspaceFile"
+          @click="runNewPageAction(() => emit('new-document'))"
+        >
+          <FilePlus2 :size="15" />{{ t('新建文档') }}
+        </button>
+        <button
+          v-if="canCreateTemplate"
+          type="button"
+          role="menuitem"
+          :disabled="!canCreateWorkspaceFile"
+          @click="runNewPageAction(() => workbenchShell?.createNewEntry?.('template'))"
+        >
+          <LayoutTemplate :size="15" />{{ t('从模板新建') }}
+        </button>
+        <button
+          v-if="canCreateDataTable"
+          type="button"
+          role="menuitem"
+          :disabled="!canCreateWorkspaceFile"
+          @click="runNewPageAction(() => workbenchShell?.createNewEntry?.('table'))"
+        >
+          <Table2 :size="15" />{{ t('新建数据表') }}
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          :disabled="!store.workspace || store.busy"
+          @click="runNewPageAction(() => emit('new-tab'))"
+        >
+          <Plus :size="15" />{{ t('新建空白标签页') }}
+        </button>
+        <template v-if="contributedNewPageItems.length">
+          <div class="menu-divider" role="separator" />
+          <button
+            v-for="item in contributedNewPageItems"
+            :key="item.id"
+            type="button"
+            role="menuitem"
+            :disabled="store.busy"
+            @click="runNewPageAction(item.run)"
+          >
+            <component :is="item.icon" :size="15" />{{ item.label }}
+          </button>
+        </template>
+        <template v-if="viewPageItems.length">
+          <div class="menu-divider" role="separator" />
+          <button
+            v-for="item in viewPageItems"
+            :key="item.id"
+            type="button"
+            role="menuitem"
+            :disabled="store.busy"
+            @click="runNewPageAction(item.run)"
+          >
+            <component :is="item.icon" :size="15" />{{ item.label }}
+          </button>
+        </template>
+      </template>
+      <template v-else-if="contextMenu.tabId">
+        <template v-if="contextMenu.tabId === selectedId">
+          <button type="button" role="menuitem" @click="contextAction('refresh-tab')">
+            <RefreshCw :size="15" />{{ t('刷新标签页') }}
+          </button>
+          <div class="menu-divider" role="separator" />
+        </template>
+        <button
+          type="button"
+          role="menuitem"
+          :disabled="isSoleMainBlankTab(paneTabs.find((tab) => tab.id === contextMenu?.tabId))"
+          @click="contextAction('close')"
+        >
           <X :size="15" />{{ t('关闭标签页') }}
         </button>
         <button
@@ -494,10 +674,14 @@ async function onTabKeydown(event: KeyboardEvent) {
         <button
           type="button"
           role="menuitem"
-          :disabled="!paneTabs.length"
+          :disabled="!paneTabs.length || (paneTabs.length === 1 && isSoleMainBlankTab(paneTabs[0]))"
           @click="contextAction('close-all')"
         >
           <XCircle :size="15" />{{ t('关闭全部标签页') }}
+        </button>
+        <div class="menu-divider" role="separator" />
+        <button type="button" role="menuitem" @click="contextAction('global-refresh')">
+          <RefreshCw :size="15" />{{ t('全局刷新') }}
         </button>
         <template v-if="canOpenDevtools">
           <div class="menu-divider" role="separator" />
@@ -526,11 +710,12 @@ async function onTabKeydown(event: KeyboardEvent) {
       }"
       aria-hidden="true"
     >
-      <FilePlus2 v-if="paneTabs.find(tab => tab.id === dragPreview?.id)?.blank" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-      <span v-else-if="documentIcons[dragPreview.id]" class="desktop-tab-icon desktop-tab-document-icon">
-        <component :is="workspaceIconComponent" v-if="workspaceIconComponent" :icon="documentIcons[dragPreview.id]" :size="15" />
-      </span>
-      <component :is="resourceIconComponent" v-else-if="resourceIconComponent" :path="dragPreview.path" :kind="paneTabs.find(tab => tab.id === dragPreview?.id)?.directory ? 'directory' : 'file'" class="desktop-tab-icon" :size="15" />
+      <DesktopTabIcon
+        :tab="paneTabs.find(tab => tab.id === dragPreview?.id)"
+        :path="dragPreview.path"
+        :icon="documentIcons[dragPreview.id]"
+        :assistant="assistantTab?.id === dragPreview.id"
+      />
       <span class="desktop-tab-label">{{ paneTabs.find(tab => tab.id === dragPreview?.id) ? tabLabel(paneTabs.find(tab => tab.id === dragPreview?.id)!) : title(dragPreview.path) }}</span>
       <span v-if="dragPreview.dirty" class="desktop-tab-dirty" />
     </div>

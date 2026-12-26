@@ -36,6 +36,7 @@ export function composeUserDistroOverlay(
 export interface FactoryModulesController {
   readonly composition?: CompositionSession;
   readonly version: Ref<number>;
+  getManifest?(): DistroManifest;
   list(): readonly ListedFactoryModule[];
   setEnabled(id: string, enabled: boolean): Promise<void>;
   retry?(id: string): Promise<void>;
@@ -111,7 +112,10 @@ export function createFactoryModulesController(options: {
   return {
     composition: options.composition,
     version,
-    ...(manifest && { describe: () => describe(manifest) }),
+    ...(manifest && {
+      describe: () => describe(manifest),
+      getManifest: () => options.composition?.composed.manifest ?? manifest,
+    }),
     list: () => {
       void version.value;
       return options.list();

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Copy, Trash2, X } from 'lucide-vue-next';
 import type { DataRow, DataTable, DataValue, FileEntry } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import DataTableCell from './DataTableCell.vue';
 
 defineProps<{

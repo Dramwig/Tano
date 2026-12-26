@@ -50,13 +50,14 @@ export type {
   FactoryConversationProvider,
   FileHandlerContribution,
   KnownWorkbenchServiceContribution,
-  NavigationItem,
+  NavigationContribution,
   PaneContentContext,
   PersonalPlanDraft,
+  StatusContribution,
   WorkbenchAssistantHandle,
   WorkbenchAssistantService,
   WorkbenchPlansService,
-  TabViewContribution,
+  ViewContribution,
   ViewSlotContribution,
   WorkbenchContributionGroup,
   WorkbenchContributions,
@@ -68,19 +69,9 @@ export {
   createFactoryModuleLoader,
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
+  type ScopedContributionHandle,
 } from '../../kernel-host/factory/modules';
-export {
-  FACTORY_CAPABILITY_NAMES,
-  getDefaultDistroManifest,
-  getDefaultFactoryModuleLoaders,
-  registerDefaultDistro,
-  resolveDefaultDistroManifest,
-  resolveDistroPlatform,
-  tanoBaseDistroManifest,
-  validateDistroManifest,
-  type DistroManifest,
-  type DistroModuleEntry,
-} from '../../kernel-host/factory/distro-manifest-schema';
+export * from '../../kernel-host/factory/distro-manifest-schema';
 export {
   composeDistro,
   DISTRO_OVERLAY_VERSION,
@@ -92,5 +83,6 @@ export * from '../../kernel-host/factory/composition';
 export {
   describeWorkbenchDistro,
   type DescribedWorkbenchDistro,
+  type DescribedDistroModule,
 } from '../../kernel-host/factory/distro-describe';
 export { registerWorkbenchExtensionContributions } from './extension-adapter';

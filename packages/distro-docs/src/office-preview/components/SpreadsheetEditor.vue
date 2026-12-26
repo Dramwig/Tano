@@ -8,7 +8,7 @@ import { Copy, Eraser, Pencil, Plus, Trash2 } from 'lucide-vue-next';
 import DocumentReader from '@tano.page/workspace/documents/components/DocumentReader.vue';
 import DocumentStatus from '@tano.page/workspace/documents/components/DocumentStatus.vue';
 import type { AttachmentStatusUpdate } from '@tano.page/workspace/files/attachment-status';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { officeDefaultColumnWidth, officeLimits, officeRowHeight, officeRowNumberWidth, type OfficeSheet } from '../model';
 import type { SheetEdit } from '../edit';
 import { draft, serializeWorkbook } from '../draft';
@@ -32,7 +32,7 @@ const fileStatus = computed<NonNullable<AttachmentStatusUpdate['state']>>(() => 
 watch(fileStatus, state => emit('status', { source: statusSource, documentKey: props.draftKey ?? props.path, state }), { immediate: true });
 const table = ref<HTMLTableElement>(), tabs = ref<HTMLElement>();
 const selection = ref<{ axis: 'row' | 'column'; index: number }>();
-const menu = ref<{ x: number; y: number; sheet?: string; positioned: boolean }>(), menuElement = ref<HTMLElement>();
+const menu = ref<{ x: number; y: number; sheet?: string; cell?: { row: number; column: number }; positioned: boolean }>(), menuElement = ref<HTMLElement>();
 const rename = ref<{ sheet: string; name: string }>(), renameInput = ref<HTMLInputElement>();
 const canCopySheet = computed(() => {
   const target = sheets.value.find(item => item.name === menu.value?.sheet);
@@ -50,19 +50,43 @@ async function openMenu(event: MouseEvent | KeyboardEvent, axis: 'row' | 'column
   if (!await selectAxis(axis, index)) return;
   await showMenu(event, trigger);
 }
+async function openCellMenu(event: MouseEvent | KeyboardEvent, row: number, column: number) {
+  if ((event.target as HTMLElement | null)?.closest('input')) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const trigger = event.currentTarget as HTMLElement;
+  if (busy.value || (editing.value && !await finishCell())) return;
+  selection.value = undefined;
+  await showMenu(event, trigger, { cell: { row, column } });
+}
+function onCellContextMenu(event: MouseEvent, row: number, column: number) {
+  if ((event.target as HTMLElement | null)?.closest('input')) return;
+  if (selection.value && (selection.value.axis === 'row' ? selection.value.index === row : selection.value.index === column)) {
+    event.preventDefault();
+    event.stopPropagation();
+    void openMenu(event, selection.value.axis, selection.value.index);
+    return;
+  }
+  void openCellMenu(event, row, column);
+}
 async function openSheetMenu(event: MouseEvent | KeyboardEvent, name: string) {
   const trigger = event.currentTarget as HTMLElement;
   if (busy.value || (editing.value && !await finishCell())) return;
   selection.value = undefined;
-  await showMenu(event, trigger, name);
+  await showMenu(event, trigger, { sheet: name });
 }
-async function showMenu(event: MouseEvent | KeyboardEvent, trigger: HTMLElement, name?: string) {
+async function showMenu(
+  event: MouseEvent | KeyboardEvent,
+  trigger: HTMLElement,
+  target?: { sheet?: string; cell?: { row: number; column: number } },
+) {
+  const name = target?.sheet;
   menuTrigger = trigger.matches('button, td') ? trigger : trigger.querySelector<HTMLElement>('.axis-selector') ?? trigger;
   const rect = trigger.getBoundingClientRect();
   const pointer = 'clientX' in event && (event.clientX !== 0 || event.clientY !== 0);
   const x = name || !pointer ? rect.left : event.clientX;
   const y = pointer ? event.clientY : rect.bottom;
-  menu.value = { x: 0, y: 0, sheet: name, positioned: false };
+  menu.value = { x: 0, y: 0, sheet: name, cell: target?.cell, positioned: false };
   const opened = menu.value;
   await nextTick();
   if (menu.value !== opened || !menuElement.value) return;
@@ -116,16 +140,39 @@ async function copySelection() {
   try { await navigator.clipboard.writeText(values.map(row => row.map(escape).join('\t')).join('\r\n')); closeMenu(true); }
   catch { failure.value = t('无法复制到剪贴板，请检查剪贴板权限'); }
 }
+async function copyCell() {
+  const cell = menu.value?.cell; if (!cell) return;
+  const value = rows.value[cell.row]?.[cell.column] ?? '';
+  try { await navigator.clipboard.writeText(value); closeMenu(true); }
+  catch { failure.value = t('无法复制到剪贴板，请检查剪贴板权限'); }
+}
+async function clearCell() {
+  const cell = menu.value?.cell; if (!cell || !writable.value || busy.value) return;
+  if ((rows.value[cell.row]?.[cell.column] ?? '') === '') { closeMenu(true); return; }
+  if (await commit({ kind: 'cell', sheet: sheet.value.name, row: cell.row, column: cell.column, value: '' })) {
+    closeMenu(true);
+  }
+}
+async function commitAxisEdit(edit: Extract<SheetEdit, { kind: 'clear' | 'delete' }>) {
+  if (!writable.value || busy.value) return false;
+  busy.value = true;
+  try { await serializeWorkbook(Uint8Array.from(base.value), filePath, [...JSON.parse(JSON.stringify(edits.value)), edit]); }
+  catch (error) { failure.value = String(error); closeMenu(true); return false; }
+  finally { busy.value = false; }
+  return commit(edit);
+}
+async function deleteCellAxis(axis: 'row' | 'column') {
+  const cell = menu.value?.cell; if (!cell || !writable.value || busy.value) return;
+  const index = axis === 'row' ? cell.row : cell.column;
+  if (await commitAxisEdit({ kind: 'delete', sheet: sheet.value.name, axis, index })) {
+    closeMenu(true);
+    selection.value = undefined;
+  }
+}
 async function changeSelection(kind: 'clear' | 'delete') {
   if (!selection.value || !writable.value || busy.value) return;
-  const edit: SheetEdit = { kind, sheet: sheet.value.name, ...selection.value };
-  {
-    busy.value = true;
-    try { await serializeWorkbook(Uint8Array.from(base.value), filePath, [...JSON.parse(JSON.stringify(edits.value)), edit]); }
-    catch (error) { failure.value = String(error); closeMenu(true); return; }
-    finally { busy.value = false; }
-  }
-  if (await commit(edit)) { closeMenu(true); if (kind === 'delete') selection.value = undefined; }
+  const edit: Extract<SheetEdit, { kind: 'clear' | 'delete' }> = { kind, sheet: sheet.value.name, ...selection.value };
+  if (await commitAxisEdit(edit)) { closeMenu(true); if (kind === 'delete') selection.value = undefined; }
 }
 function selectionKey(event: KeyboardEvent) {
   if ((event.target as HTMLElement).closest('input, [role=menu]') || !selection.value) return;
@@ -347,11 +394,11 @@ async function saveFile() {
         <p v-if="sheet.truncated" role="status">{{ t('预览仅显示前 {0} 行、{1} 列，请导出后查看完整工作表。', [officeLimits.rows, officeLimits.columns]) }}</p>
         <table ref="table" class="office-grid" :data-selection-axis="selection?.axis" :aria-label="sheet.name" :style="{ width: `var(--grid-drag-width, ${width}px)`, zoom: scale, '--office-row-height': `${officeRowHeight}px` }">
           <colgroup><col :style="{ width: `${officeRowNumberWidth}px` }"><col v-for="(w, i) in widths" :key="i" :style="{ width: `var(--column-drag-width, ${w}px)` }"><col v-if="canAdd" :style="{ width: `${addColumnWidth}px` }"></colgroup>
-          <thead><tr><th class="office-corner"></th><th v-for="(_, column) in widths" :key="column" scope="col" :class="{ 'axis-selected': selection?.axis === 'column' && selection.index === column }" @contextmenu.prevent.stop="openMenu($event, 'column', column)"><button class="axis-selector" :aria-label="t('选择 {0} 列', [label(column)])" :aria-pressed="selection?.axis === 'column' && selection.index === column" @click="selectAxis('column', column)" @keydown.shift.f10.prevent="openMenu($event, 'column', column)">{{ label(column) }}</button>
+          <thead><tr><th class="office-corner" @contextmenu.prevent.stop></th><th v-for="(_, column) in widths" :key="column" scope="col" :class="{ 'axis-selected': selection?.axis === 'column' && selection.index === column }" @contextmenu.prevent.stop="openMenu($event, 'column', column)"><button class="axis-selector" :aria-label="t('选择 {0} 列', [label(column)])" :aria-pressed="selection?.axis === 'column' && selection.index === column" @click="selectAxis('column', column)" @keydown.shift.f10.prevent="openMenu($event, 'column', column)">{{ label(column) }}</button>
             <span class="column-resizer" role="separator" aria-orientation="vertical" :aria-label="t('调整 {0} 列宽', [label(column)])" :aria-valuenow="widths[column]" :aria-valuemin="24" :aria-valuemax="2048" tabindex="0"
               @pointerdown.stop.prevent="start($event, column, scale)" @click.stop @pointermove="move" @pointerup="end($event)" @pointercancel="end($event, true)" @lostpointercapture="end($event, true)" @dblclick.prevent="fit(column)" @keydown.enter.prevent="fit(column)" @keydown.left.prevent="setWidth(column, widths[column] - 8)" @keydown.right.prevent="setWidth(column, widths[column] + 8)" />
           </th><th v-if="canAdd" class="add-column"><button :disabled="busy" :aria-label="t('添加新列')" :title="t('添加新列')" @click="addColumn"><Plus :size="12" aria-hidden="true" /><span>{{ t('添加列') }}</span></button></th></tr></thead>
-          <tbody><tr v-for="(row, r) in rows" :key="r"><th scope="row" :class="{ 'axis-selected': selection?.axis === 'row' && selection.index === r }" @contextmenu.prevent.stop="openMenu($event, 'row', r)"><button class="axis-selector" :aria-label="t('选择第 {0} 行', [r + 1])" :aria-pressed="selection?.axis === 'row' && selection.index === r" @click="selectAxis('row', r)" @keydown.shift.f10.prevent="openMenu($event, 'row', r)">{{ r + 1 }}</button></th><td v-for="(_, c) in widths" :key="c" :class="{ 'cell-selected': selection && (selection.axis === 'row' ? selection.index === r : selection.index === c) }" :title="row[c] ?? ''" :tabindex="writable ? 0 : undefined" @click="selection = undefined" @dblclick="beginCell(r, c)" @keydown.enter.prevent="beginCell(r, c)" @contextmenu="selection && (selection.axis === 'row' ? selection.index === r : selection.index === c) && ($event.preventDefault(), openMenu($event, selection.axis, selection.index))">
+          <tbody><tr v-for="(row, r) in rows" :key="r"><th scope="row" :class="{ 'axis-selected': selection?.axis === 'row' && selection.index === r }" @contextmenu.prevent.stop="openMenu($event, 'row', r)"><button class="axis-selector" :aria-label="t('选择第 {0} 行', [r + 1])" :aria-pressed="selection?.axis === 'row' && selection.index === r" @click="selectAxis('row', r)" @keydown.shift.f10.prevent="openMenu($event, 'row', r)">{{ r + 1 }}</button></th><td v-for="(_, c) in widths" :key="c" :class="{ 'cell-selected': selection && (selection.axis === 'row' ? selection.index === r : selection.index === c), 'cell-context-target': menu?.cell?.row === r && menu?.cell?.column === c }" :title="row[c] ?? ''" :tabindex="writable ? 0 : undefined" @click="selection = undefined" @dblclick="beginCell(r, c)" @keydown.enter.prevent="beginCell(r, c)" @keydown.shift.f10.prevent="openCellMenu($event, r, c)" @contextmenu="onCellContextMenu($event, r, c)">
             <input v-if="editing?.row === r && editing.column === c" v-model="editing.value" :aria-label="`${label(c)}${r + 1}`" :disabled="busy" @keydown.enter.stop.prevent="finishCell" @keydown.escape.stop="editing = undefined" @keydown.tab="finishCell" @blur="!busy && finishCell()">
             <template v-else>{{ row[c] ?? '' }}</template>
           </td><td v-if="canAdd" class="empty-column"></td></tr></tbody>
@@ -362,12 +409,20 @@ async function saveFile() {
         <button v-if="writable" class="add-sheet" :disabled="busy || sheets.length >= officeLimits.sheets || totalCells >= officeLimits.cells" :aria-label="t('新建工作表')" @click="addSheet"><Plus :size="16" /></button>
       </template>
     </DocumentReader>
-    <Teleport :to="document.body"><div v-surface-motion="'SpreadsheetEditor:0'" v-if="menu" ref="menuElement" class="dropdown compact-action-menu sheet-context-menu" data-surface-role="popover" role="menu" tabindex="-1" :aria-label="menu.sheet ? t('工作表操作') : t('行列操作')" :style="{ left: `${menu.x}px`, top: `${menu.y}px`, visibility: menu.positioned ? 'visible' : 'hidden' }" @keydown="menuKey" @contextmenu.prevent>
+    <Teleport :to="document.body"><div v-surface-motion="'SpreadsheetEditor:0'" v-if="menu" ref="menuElement" class="dropdown compact-action-menu sheet-context-menu" data-surface-role="popover" role="menu" tabindex="-1" :aria-label="menu.sheet ? t('工作表操作') : menu.cell ? t('单元格操作') : t('行列操作')" :style="{ left: `${menu.x}px`, top: `${menu.y}px`, visibility: menu.positioned ? 'visible' : 'hidden' }" @keydown="menuKey" @contextmenu.stop.prevent>
       <template v-if="menu.sheet">
         <button role="menuitem" :disabled="!writable || busy" @click="beginRename"><Pencil :size="14" aria-hidden="true" />{{ t('重命名工作表') }}</button>
         <button role="menuitem" :disabled="!writable || busy || !canCopySheet" @click="sheetAction('copy-sheet')"><Copy :size="14" aria-hidden="true" />{{ t('复制工作表') }}</button>
         <div class="menu-divider" role="separator" />
         <button class="danger-text" role="menuitem" :disabled="!writable || busy || sheets.length <= 1" @click="sheetAction('delete-sheet')"><Trash2 :size="14" aria-hidden="true" />{{ t('删除工作表') }}</button>
+      </template>
+      <template v-else-if="menu.cell">
+        <button role="menuitem" @click="copyCell"><Copy :size="14" aria-hidden="true" />{{ t('复制单元格') }}</button>
+        <button role="menuitem" :disabled="!writable || busy" @click="beginCell(menu.cell.row, menu.cell.column)"><Pencil :size="14" aria-hidden="true" />{{ t('编辑单元格') }}</button>
+        <button role="menuitem" :disabled="!writable || busy" @click="clearCell"><Eraser :size="14" aria-hidden="true" />{{ t('清除内容') }}<kbd class="menu-shortcut" aria-hidden="true">Delete</kbd></button>
+        <div class="menu-divider" role="separator" />
+        <button class="danger-text" role="menuitem" :disabled="!writable || busy" @click="deleteCellAxis('row')"><Trash2 :size="14" aria-hidden="true" />{{ t('删除第 {0} 行', [menu.cell.row + 1]) }}</button>
+        <button class="danger-text" role="menuitem" :disabled="!writable || busy" @click="deleteCellAxis('column')"><Trash2 :size="14" aria-hidden="true" />{{ t('删除 {0} 列', [label(menu.cell.column)]) }}</button>
       </template>
       <template v-else>
       <button role="menuitem" @click="copySelection"><Copy :size="14" aria-hidden="true" />{{ t('复制') }}</button>
@@ -387,6 +442,7 @@ async function saveFile() {
 .axis-selector { display:block; width:100%; padding:0; border:0; background:transparent; color:inherit; font:inherit; }
 .office-grid .axis-selected { background:color-mix(in srgb, var(--green) 20%, var(--paper)); color:var(--green); }
 .office-grid td.cell-selected, .office-grid tr:hover td.cell-selected { background:color-mix(in srgb, var(--green) 12%, var(--paper)); }
+.office-grid td.cell-context-target, .office-grid tr:hover td.cell-context-target { background:color-mix(in srgb, var(--green) 10%, var(--paper)); box-shadow:inset 0 0 0 1px var(--green); }
 .sheet-context-menu { position:fixed; z-index:100; max-height:calc(100dvh - 16px); overflow-y:auto; }
 :where(.spreadsheet-editor) button { color:var(--text); background:var(--paper); border:1px solid var(--line); cursor:pointer; font:inherit; }
 :where(.spreadsheet-editor) button:disabled { opacity:.5; cursor:default; }

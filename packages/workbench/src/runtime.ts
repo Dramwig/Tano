@@ -2,7 +2,6 @@ import { getActivePinia } from 'pinia';
 import type { Pinia } from 'pinia';
 import type { Component } from 'vue';
 import type { WorkspaceAdapter, AssistantTransport, WorkspaceObject, Workspace, FileEntry, SettingsGroupId } from '@tano.page/protocol';
-import type { EditorExtension } from '@tano.page/editor/extension';
 import type { CommentAuthor } from '@tano.page/protocol/workspace-comments';
 import type { AttachmentService, DocumentSyncStatus } from './shell/contracts/attachments';
 import type { ImportAccountHost, ObjectStorage } from './shell/contracts/workbench-session';
@@ -19,8 +18,13 @@ export interface WorkbenchActions {
   openSettings(page?: SettingsPageId): void;
   showDiff(value: {title: string; before: string; after: string}): void;
 }
+/** Opaque handle for a host-owned editor extension (implemented outside L1 workbench). */
+export interface EditorExtensionLike {
+  readonly ownsHistory?: boolean;
+  updateMetadata(markdown: string): void;
+}
 export interface EditingSession {
-  readonly active: { key: string; readOnly: boolean; extension?: EditorExtension } | null;
+  readonly active: { key: string; readOnly: boolean; extension?: EditorExtensionLike } | null;
   readonly activeBusy: boolean;
   isManaging(id: string): boolean;
   /** Hosts with automatic sessions can safely hand off file mutations. */
@@ -50,6 +54,8 @@ export interface WorkbenchViewTab {
   id: string;
   label: string;
   icon: Component;
+  /** Optional image URL (e.g. webpage favicon) rendered in place of `icon`, falling back to `icon` on load error. */
+  iconUrl?: string;
   /** Account views keep their tab identity across workspace switches. */
   scope?: 'account' | 'workspace';
   /** Window-local views cannot be transferred unless the overlay explicitly supports it. */

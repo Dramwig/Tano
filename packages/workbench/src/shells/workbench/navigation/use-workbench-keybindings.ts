@@ -1,11 +1,12 @@
 import { useWorkbenchContributions } from '../../../shell/contributions/registry';
 import { computed, onBeforeUnmount, type Ref } from 'vue';
-import { isElement } from '@tano.page/editor/dom-realm';
+import { isElement } from '../../../primitives/dom-realm';
 import type { FileEntry } from '@tano.page/protocol';
 import type { WorkbenchKeybindingsStorePort } from '../../../shell/contracts/workbench-store';
 import type { WorkbenchAssistantHandle } from '../../../shell/contributions/types';
 import type { WorkbenchExtensions } from '../../../runtime';
 import type { WindowContext } from '../windows/context';
+import { focusViewSearch } from '../windows/native-shortcut-guard';
 import type PageSearch from '../components/PageSearch.vue';
 import { configuredEditorShortcuts } from './configured-editor-shortcuts';
 import { isSidebarToggleShortcut, matchesShortcut, type ShortcutBindings } from './shortcuts';
@@ -217,20 +218,42 @@ export function useWorkbenchKeybindings(deps: WorkbenchKeybindingsDeps) {
   function handlePageSearchShortcut(event: KeyboardEvent) {
     if (openingWorkspace.value) return;
     if (
-      importPanel.value ||
-      settingsPanel.value ||
-      commandPaletteOpened.value ||
       updateLock.value ||
-      modal.value ||
       event.isComposing ||
       event.keyCode === 229 ||
       event.defaultPrevented
     )
       return;
-    const search = paneSearches.get(store.activePaneId);
-    if (!search) return;
     const find = matchesShortcut(event, 'pageSearch', shortcuts.value);
     const replace = matchesShortcut(event, 'pageReplace', shortcuts.value);
+    const targetWindow = (event.currentTarget as Window | null) ?? event.view ?? activeWindow.value.window;
+    const overlayOpen =
+      importPanel.value ||
+      settingsPanel.value ||
+      commandPaletteOpened.value ||
+      Boolean(modal.value);
+
+    if (overlayOpen) {
+      if (find) {
+        focusViewSearch(targetWindow);
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
+
+    const search = paneSearches.get(store.activePaneId);
+    if (!search) {
+      if (find) {
+        focusViewSearch(targetWindow, store.activePaneId);
+        event.preventDefault();
+        event.stopPropagation();
+      } else if (replace) {
+        event.preventDefault();
+      }
+      return;
+    }
+
     if (find || replace) {
       event.preventDefault();
       event.stopPropagation();

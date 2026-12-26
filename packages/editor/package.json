@@ -1,6 +1,6 @@
 {
   "name": "@tano.page/editor",
-  "version": "0.23.1",
+  "version": "0.24.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -8,7 +8,7 @@
     "./dom-context": "./src/primitives/dom-context.ts",
     "./preview": "./src/views/previews/preview.ts",
     "./block-icons": "./src/core/block-icons.ts",
-    "./shortcut-hint": "./src/primitives/ShortcutHint.vue",
+    "./shortcut-hint": "./src/primitives/shortcut-hint.ts",
     "./code-preview": "./src/views/previews/code-preview.ts",
     "./code-editor": "./src/views/CodeEditor.vue",
     ".": "./src/views/MarkdownEditor.vue",
@@ -37,6 +37,7 @@
     "./content-references": "./src/domain/content-references.ts",
     "./workspace-objects": "./src/domain/workspace-objects.ts",
     "./styles.css": "./src/styles/index.css",
+    "./layered.css": "./src/styles/layered.css",
     "./codemirror.css": "./src/styles/codemirror.css"
   },
   "dependencies": {
@@ -45,8 +46,9 @@
     "@codemirror/view": "^6.43.13",
     "@milkdown/kit": "^7.22.1",
     "@milkdown/plugin-prism": "^7.22.1",
-    "@tano.page/markdown": "^0.23.1",
-    "@tano.page/protocol": "^0.23.1",
+    "@tano.page/markdown": "^0.24.0",
+    "@tano.page/protocol": "^0.24.0",
+    "@tano.page/workbench": "^0.24.0",
     "diff": "^8.0.2",
     "dompurify": "^3.4.16",
     "katex": "^0.18.7",

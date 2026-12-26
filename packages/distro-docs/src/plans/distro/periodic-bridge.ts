@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Pinia } from 'pinia';
-import type { FactoryCapabilityContext, FactoryContributionContext } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryCapabilityContext, FactoryContributionContext } from '@tano.page/workbench/protocol-registry';
 import {
   calendarDayEntries,
   hasEventTime,

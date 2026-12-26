@@ -3,7 +3,7 @@ import type {
   UpdatePhase,
   UpdateProgress,
   UpdateStatus,
-} from '@tano.page/workbench/shell/contracts/updates';
+} from '@tano.page/workbench/protocol-registry';
 
 export type { UpdateCandidate, UpdatePhase, UpdateProgress, UpdateStatus };
 export interface UpdateHost {

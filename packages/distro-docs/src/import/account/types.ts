@@ -8,7 +8,7 @@ import type {
   ImportRequest,
   ImportResource,
   ImportResponse,
-} from '@tano.page/workbench/shell/contracts/workbench-session';
+} from '@tano.page/workbench/protocol-registry';
 
 export type {
   ImportAccount,

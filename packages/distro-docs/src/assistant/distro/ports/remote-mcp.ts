@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Pinia } from 'pinia';
-import type { FactoryCapabilityContext } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryCapabilityContext } from '@tano.page/workbench/protocol-registry';
 
 interface RemoteMcp {
   syncMcp(hostId: string): Promise<{ uploaded: boolean; remoteScriptPath: string; nodeVersion: string }>;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { GRAPH_TAB_ID } from '@tano.page/workspace/documents/document-graph';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import { t } from '@tano.page/workbench/i18n';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import GraphHeaderItem from './GraphHeaderItem.vue';
 import GraphPane from './GraphPane.vue';
 import GraphToolbarHost from './GraphToolbarHost.vue';
@@ -14,6 +14,9 @@ export const graphContribution: FactoryContributionDefinition = {
         id: GRAPH_TAB_ID,
         component: GraphPane,
         lifetime: 'cached',
+        async refresh() {
+          await store.refreshWorkspaceIndex?.({ objects: true });
+        },
         topbar: {
           hideBreadcrumb: true,
           className: 'graph-topbar',

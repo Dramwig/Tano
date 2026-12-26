@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import '@tano.page/workbench/styles/overlays/mail.css';
+import '../styles/mail.css';
 import { computed, onMounted, reactive, watch } from 'vue';
 import {
   ChevronRight,
@@ -11,7 +11,7 @@ import {
   RefreshCw,
   Settings2,
 } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { useMailStore } from '../store';
 import {
   ancestorKeysForFolder,
@@ -22,7 +22,7 @@ import {
   type MailFolderTreeNode,
 } from '../mail-folders';
 import { folderIcon, localizedFolderLabel } from '../mail-folder-ui';
-import { vScrollFade } from '@tano.page/workbench/shell/layout/scroll-fade';
+import { vScrollFade } from '@tano.page/workbench/shell-workbench';
 import MailProviderIcon from './MailProviderIcon.vue';
 
 const emit = defineEmits<{ openMail: [] }>();

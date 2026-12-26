@@ -1,0 +1,55 @@
+{
+  "specVersion": 1,
+  "moduleId": "kanban",
+  "moduleVersion": "1.1.0",
+  "goal": "Display workspace task objects grouped into todo/doing/done lanes and allow creating or moving tasks while preserving .tano/objects source of truth.",
+  "capabilitiesRequired": [
+    "objects.read",
+    "objects.write",
+    "ui"
+  ],
+  "capabilitiesProvided": [
+    "service.lane",
+    "tool.create_task"
+  ],
+  "dataContracts": [
+    {
+      "id": "workspace-task-objects",
+      "version": 1,
+      "storageTier": "tano-objects",
+      "paths": [
+        ".tano/objects/*.tano.json"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string" },
+          "name": { "type": "string" },
+          "properties": {
+            "type": "object",
+            "properties": {
+              "checkable": { "type": "boolean" },
+              "completed": { "type": "boolean" },
+              "status": { "enum": ["todo", "doing", "done"] }
+            }
+          }
+        },
+        "required": ["type", "name"]
+      },
+      "compatibility": "additive"
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "kanban-create-move-restart",
+      "title": "Create a task card, move across lanes, and verify persistence across restart",
+      "targetRoot": "module:kanban",
+      "sideEffects": "isolated-only",
+      "steps": [
+        { "kind": "capability-call", "target": "module:kanban/service.lane", "input": { "type": "event", "properties": { "checkable": true, "completed": false } }, "expect": { "lane": "todo" } },
+        { "kind": "autp-action", "target": "module:kanban/create-task", "op": "press" },
+        { "kind": "restart-verify", "target": "module:kanban/board" }
+      ]
+    }
+  ]
+}

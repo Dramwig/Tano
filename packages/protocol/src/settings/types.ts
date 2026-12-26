@@ -34,6 +34,7 @@ export const SETTINGS_GROUP_IDS = [
   'general',
   'appearance',
   'editor',
+  'markdown',
   'shortcuts',
   'modules',
   'workspace',

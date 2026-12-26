@@ -53,9 +53,9 @@ export class SmoothCaret {
   hide() {
     this.request = undefined;
     this.target = undefined;
-    this.view.dom.classList.remove('tano-smooth-caret');
     if (!this.shown) return;
     this.shown = false;
+    this.view.dom.classList.remove('tano-smooth-caret');
     this.element.hidden = true;
     this.element.classList.remove('is-idle');
   }
@@ -156,9 +156,9 @@ export class SmoothCaret {
     if (!this.shown) {
       this.shown = true;
       this.element.hidden = false;
+      this.view.dom.classList.add('tano-smooth-caret');
     }
     this.element.style.backgroundColor = target.color;
-    this.view.dom.classList.add('tano-smooth-caret');
     // Solid while it moves, then breathe.
     if (request !== 'follow') {
       this.element.classList.remove('is-idle');

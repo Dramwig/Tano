@@ -12,8 +12,8 @@ import {
 import { isTableTab, tableFileId, tableTabId, type WorkspaceDataTableHost } from '@tano.page/workbench/stores/ports/workspace-data-table-port';
 import type { useDocumentIndex } from '../documents/document-index';
 import { conflictCopyPath, documentDirty as dirty, type OpenDocument } from '../documents/document-session';
-import { layoutPanes, restoreLayout } from '@tano.page/workbench/shell/layout/pane-layout';
-import { SessionJournal } from '@tano.page/workbench/shell/session-journal';
+import { layoutPanes, restoreLayout } from '@tano.page/workbench/shell-workbench';
+import { SessionJournal } from '@tano.page/workbench/shell-workbench';
 import type { createWorkspaceTabsLayout } from './workspace-tabs-layout';
 import type { Activity, WorkspaceLoadingState } from './workspace-types';
 

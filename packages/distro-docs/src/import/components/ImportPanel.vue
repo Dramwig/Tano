@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { workbenchShellKey } from '@tano.page/workbench/shell/workbench-context';
 import { useWindowContext } from '@tano.page/workbench/windows/context';
 import { vSurfaceMotion, closeSurfaceDialog } from '@tano.page/editor/surface-motion';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId } from 'vue';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId } from 'vue';
 import { animate } from 'motion/mini';
 import { springEasing } from '@tano.page/editor/motion';
 import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, Check, CheckCircle2, ChevronRight, CircleAlert, FileText,
@@ -33,6 +34,7 @@ import type { PreparedImport, ImportIssue } from '../document-import';
 import type { ImportReceipt } from '../workspace-import';
 import type { AttachmentService } from '@tano.page/workspace/files/attachments';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import { PERSONAL_SPACE_ID } from '@tano.page/workspace/workspace/mounts';
 import ImportAccountStep from './ImportAccountStep.vue';
 import type { ImportProviderId } from '../account/types';
 import { resolveWorkbenchImportService } from '../distro/assistant-tools';
@@ -44,8 +46,10 @@ const props = defineProps<{ attachments?: AttachmentService; records: ImportReco
 const emit = defineEmits<{ close: []; completed: [record: ImportRecord] }>();
 const { window, document, overlays } = useWindowContext();
 const store = useWorkspaceStore();
+const shell = inject(workbenchShellKey, null);
 const importService = resolveWorkbenchImportService();
 const workspaceId = store.workspace!.id;
+const isUnifiedSpace = workspaceId === PERSONAL_SPACE_ID;
 const titleId = useId();
 const dialog = ref<HTMLDialogElement>();
 const input = ref<HTMLInputElement>();
@@ -119,6 +123,16 @@ const selectedProvider = shallowRef<typeof providers[number]>();
 const destinationFolders = computed(() => (store.workspace?.files ?? [])
   .filter(file => file.kind === 'directory' && !isWorkspaceInternalPath(file.path))
   .sort((left, right) => left.path.localeCompare(right.path, 'zh-CN')));
+function defaultDestinationFolder() {
+  if (!isUnifiedSpace) return '';
+  const activePath = store.active?.path ?? '';
+  const activeHead = activePath.split('/')[0];
+  if (activeHead && destinationFolders.value.some(folder => folder.path === activeHead)) {
+    return activeHead;
+  }
+  return destinationFolders.value[0]?.path ?? '';
+}
+destinationFolder.value = defaultDestinationFolder();
 const canImport = computed(() => !!prepared.value?.pages.length && !busy.value && !store.workspace?.readOnly);
 const detailTitle = computed(() => historyOpen.value ? t('导入历史') : prepared.value ? t('导入 {0}', [sourceLabel.value || '文件']) : selectedProvider.value ? t('导入 {0}', [selectedProvider.value.name]) : t('导入'));
 const importEntries = computed(() => {
@@ -242,7 +256,7 @@ function clear() {
   captureDialogHeight();
   prepared.value = undefined;
   void animateDialogHeight();
-  files.value = []; remoteSourceCount.value = 0; selectedProvider.value = undefined; selectedSourceId.value = undefined; error.value = ''; sourceLabel.value = ''; destinationFolder.value = ''; applyTypesetAfterImport.value = false;
+  files.value = []; remoteSourceCount.value = 0; selectedProvider.value = undefined; selectedSourceId.value = undefined; error.value = ''; sourceLabel.value = ''; destinationFolder.value = defaultDestinationFolder(); applyTypesetAfterImport.value = false;
 }
 function openProvider(provider: typeof providers[number]) {
   error.value = ''; selectedProvider.value = provider; selectedSourceId.value = undefined; sourceLabel.value = provider.name;
@@ -393,7 +407,7 @@ const issueText = (issue: ImportIssue) => `${issue.name}：${issue.message}`;
                 </div>
                 <details v-if="issues.length" class="import-issues"><summary><CircleAlert :size="14" />{{ issues.length }} {{ t('条提示') }}</summary><p v-for="(issue, index) in issues" :key="index">{{ issueText(issue) }}</p></details>
               </section>
-              <label class="import-destination"><Folder :size="19" /><span><strong>{{ t('导入位置') }}</strong><small>{{ destinationFolder ? t('页面会保存到「{0}」', [destinationFolder]) : t('页面会直接保存到工作区根目录') }}</small></span><select v-model="destinationFolder" data-autp-id="import-destination-select" :aria-label="t('导入位置')" :disabled="saving"><option value="">{{ t('工作区根目录') }}</option><option v-for="folder in destinationFolders" :key="folder.path" :value="folder.path">{{ folder.path }}</option></select></label>
+              <label class="import-destination"><Folder :size="19" /><span><strong>{{ t('导入位置') }}</strong><small>{{ destinationFolder ? t('页面会保存到「{0}」', [destinationFolder]) : isUnifiedSpace ? t('请先添加一个本地文件夹') : t('页面会直接保存到工作区根目录') }}</small></span><select v-model="destinationFolder" data-autp-id="import-destination-select" :aria-label="t('导入位置')" :disabled="saving"><option v-if="!isUnifiedSpace || !destinationFolders.length" value="">{{ isUnifiedSpace ? t('未添加文件夹') : t('工作区根目录') }}</option><option v-for="folder in destinationFolders" :key="folder.path" :value="folder.path">{{ folder.path }}</option></select></label>
               <label v-if="typesetAvailable" class="import-option-row" data-autp-id="import-option-typeset">
                 <input v-model="applyTypesetAfterImport" type="checkbox" :disabled="saving" />
                 <span><strong>{{ t('导入后整理排版') }}</strong><small>{{ t('使用排版整理模块规范中英文间距与标点') }}</small></span>
@@ -434,6 +448,11 @@ const issueText = (issue: ImportIssue) => `${issue.name}：${issue.message}`;
                   <ChevronRight :size="14" />
                 </button></div>
               </section>
+              <p v-if="shell?.openSettings" class="import-section">
+                <button type="button" class="import-secondary" @click="close(); shell.openSettings('modules.manage')">
+                  {{ t('管理导入来源') }}
+                </button>
+              </p>
               </template>
           </template>
         </div>

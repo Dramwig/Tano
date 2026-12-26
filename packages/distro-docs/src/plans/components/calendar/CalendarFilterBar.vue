@@ -3,7 +3,7 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { Check, ChevronDown, ListFilter, Search, X } from 'lucide-vue-next';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { MOTION_DURATION, canAnimate, resizeHeight, settleHeight, spring } from '@tano.page/editor/motion';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { CalendarFilter, PlanViewKind, TaskGroupBy } from '../../calendar';
 
 const filter = defineModel<CalendarFilter>({ required: true });
@@ -108,6 +108,11 @@ async function openSearch() {
   searchOpen.value = true;
   await nextTick();
   searchInput.value?.focus();
+  searchInput.value?.select();
+}
+function handleViewSearch(event: Event) {
+  event.preventDefault();
+  void openSearch();
 }
 function closeSearchIfEmpty() {
   if (!filter.value.query) searchOpen.value = false;
@@ -125,7 +130,9 @@ onUnmounted(() => document.removeEventListener('pointerdown', closeOnOutside, tr
     class="calendar-filter-bar"
     :class="{ 'calendar-filter-bar-inline': inline }"
     role="region"
+    data-view-search-handler
     :aria-label="t('日历筛选')"
+    @tano:view-search="handleViewSearch"
   >
     <label v-if="searchOpen" class="calendar-filter-search">
       <Search :size="13" aria-hidden="true" />

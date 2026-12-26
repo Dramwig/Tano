@@ -4,7 +4,7 @@ const { window, document } = useWindowContext();
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
 import { isNode } from '@tano.page/editor/dom-realm';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Circle, CircleCheck, FileText, Flag, X } from 'lucide-vue-next';
 import { isPlanCompletionLocked } from '@tano.page/protocol';
@@ -28,6 +28,7 @@ const emit = defineEmits<{
   'select-event': [id: string];
   'toggle-complete': [record: ObjectRecord];
   'open-daily-note': [date: Date];
+  'context-event': [record: ObjectRecord, event: MouseEvent | KeyboardEvent];
 }>();
 const panel = ref<HTMLElement>();
 const position = ref({ left: '0px', top: '0px' });
@@ -141,6 +142,7 @@ watch(() => props.date, focusPanel);
       :aria-label="t('{0} 的活动', [localDayKey(date)])"
       tabindex="-1"
       :style="position"
+      @contextmenu.stop.prevent
       @keydown.esc.stop.prevent="close(true)"
     >
       <header class="calendar-day-popover-heading">
@@ -174,6 +176,7 @@ watch(() => props.date, focusPanel);
             overdue: isEventOverdue(entry.record),
             due: entry.kind === 'due',
           }"
+          @contextmenu.stop.prevent="emit('context-event', entry.record, $event)"
         >
           <button
             v-if="isCheckableEvent(entry.record)"

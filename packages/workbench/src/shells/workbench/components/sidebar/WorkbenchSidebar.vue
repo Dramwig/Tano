@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject, nextTick, onBeforeUnmount, ref, toRefs, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, ref, toRefs, watch, type Component } from 'vue';
 import { FolderPlus, SquarePen } from 'lucide-vue-next';
 import { openExternalUrl } from '../../../../platform/native-bridge';
 import HelpLauncher from '../../../../help/components/HelpLauncher.vue';
@@ -18,10 +18,14 @@ import {
   workbenchTreeMenusKey,
 } from '../../../../shell/workbench-context';
 import ButtonVisibilityGroup from '../toolbar/ButtonVisibilityGroup.vue';
+import ShortcutHint from '../../../../primitives/ShortcutHint.vue';
 import SidebarNavigation from './SidebarNavigation.vue';
+import SidebarResizeHandle from './SidebarResizeHandle.vue';
 import WorkspaceSidebar from './WorkspaceSidebar.vue';
 import WorkspaceViewSwitcher from './WorkspaceViewSwitcher.vue';
 import { vUiNode } from '../../../../ui-tree/vue';
+import { useWindowContext } from '../../windows/context';
+import { handleWindowDragDblClick, handleWindowDragMouseDown } from '../../windows/window-drag';
 
 const props = defineProps<{
   appMenuOpen: boolean;
@@ -42,6 +46,7 @@ if (!shell || !prefs || !documents || !treeMenus || !modals) {
 }
 
 const contributions = useWorkbenchContributions();
+const windowContext = useWindowContext();
 
 const {
   native,
@@ -49,6 +54,7 @@ const {
   compactPanes,
   isAuxiliaryWindow,
   sidebar,
+  toggleSidebar,
   store,
   busy,
   activeId,
@@ -65,6 +71,7 @@ const {
   sidebarNavigationItems,
   navigationModule,
   selectModule,
+  openHomeView,
   sidebarView,
   workspaceView,
   selectWorkspaceView,
@@ -72,6 +79,7 @@ const {
   repositoryActionItems,
   createNewDocument,
   createNewEntry,
+  createNewWorkspace,
   noteCount,
   extensions,
   extensionActions,
@@ -82,15 +90,7 @@ const {
   documentationBaseUrl,
 } = toRefs(shell);
 
-const {
-  shortcuts,
-  sidebarWidth,
-  defaultSidebarWidth,
-  SIDEBAR_MIN_WIDTH,
-  sidebarWidthLimit,
-  startSidebarResize,
-  resizeSidebarWithKeyboard,
-} = toRefs(prefs);
+const { shortcuts, shortcutHint } = toRefs(prefs);
 
 const { menu } = toRefs(documents);
 
@@ -126,9 +126,57 @@ const { modal, settingsPanel, showModal } = toRefs(modals);
 // Opening/closing the sidebar itself keeps its own slide, so a hidden sidebar
 // does not play.
 const sidebarHeader = ref<HTMLElement | null>(null);
+const sidebarHeaderActions = ref<InstanceType<typeof ButtonVisibilityGroup> | null>(null);
 let stopEntrance: (() => void) | undefined;
+onBeforeUnmount(() => stopEntrance?.());
+
+function onSidebarHeaderMouseDown(event: MouseEvent) {
+  if (!native.value || mobile) return;
+  handleWindowDragMouseDown(event, windowContext.native);
+}
+
+function onSidebarHeaderDblClick(event: MouseEvent) {
+  if (!native.value || mobile) return;
+  handleWindowDragDblClick(event, windowContext.native);
+}
+
+function onSidebarHeaderContextMenu(event: MouseEvent) {
+  if (event.defaultPrevented) return;
+  if (props.appMenuOpen) emit('toggle-app-menu');
+  sidebarHeaderActions.value?.openMenu(event);
+}
+
+function onSidebarHeaderKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented) return;
+  if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+    if (props.appMenuOpen) emit('toggle-app-menu');
+    sidebarHeaderActions.value?.openMenu(event);
+  }
+}
+
+const brandButton = ref<HTMLElement | null>(null);
+function setBrandButton(el: unknown) {
+  brandButton.value = (el as HTMLElement | null) ?? null;
+  emit('brand-button', brandButton.value);
+}
+
+const mountedSpaceTreeRegion = computed(() => contributions.get('regions', 'workspace-space-tree'));
+const hasMountedSpaceTree = computed(() => Boolean(mountedSpaceTreeRegion.value));
+const emptySpaceFilesMode = ref(true);
 watch(
-  () => `${navigationModule.value}\u0000${sidebarView.value}`,
+  () => workspace.value?.id,
+  (id) => {
+    if (id) emptySpaceFilesMode.value = false;
+  },
+);
+const activeSidebarView = computed(() => {
+  if (hasMountedSpaceTree.value && !workspace.value && emptySpaceFilesMode.value) {
+    return 'repository';
+  }
+  return sidebarView.value;
+});
+watch(
+  () => `${navigationModule.value}\u0000${activeSidebarView.value}`,
   async (_, __, onCleanup) => {
     let cancelled = false;
     onCleanup(() => { cancelled = true; });
@@ -139,12 +187,47 @@ watch(
     stopEntrance = playSidebarEntrance(sidebarHeader.value?.parentElement);
   },
 );
-onBeforeUnmount(() => stopEntrance?.());
-
-const brandButton = ref<HTMLElement | null>(null);
-function setBrandButton(el: unknown) {
-  brandButton.value = (el as HTMLElement | null) ?? null;
-  emit('brand-button', brandButton.value);
+const unifiedExtensionViews = computed<{ id: string; label: string; icon: Component }[]>(() => {
+  if (!hasMountedSpaceTree.value || !store.value.workspaceSettings.showCollaborationViews) return [];
+  return extensionViews.value
+    .filter((view: { sidebar?: unknown; icon?: unknown }) => Boolean(view.sidebar && view.icon))
+    .map((view: { id: string; label: string; icon: Component }) => ({
+      id: view.id,
+      label: view.label,
+      icon: view.icon,
+    }));
+});
+const unifiedViewValue = computed(() => {
+  if (!hasMountedSpaceTree.value) return workspaceView.value;
+  if (activeSidebarView.value === 'plan') return 'events';
+  return activeSidebarView.value;
+});
+function selectUnifiedView(id: string) {
+  if (!hasMountedSpaceTree.value) {
+    selectWorkspaceView.value(id);
+    return;
+  }
+  if (unifiedExtensionViews.value.some((view) => view.id === id)) {
+    emptySpaceFilesMode.value = false;
+    selectModule.value(id);
+    return;
+  }
+  if (id.startsWith('view:')) {
+    emptySpaceFilesMode.value = false;
+    openHomeView.value(id);
+    return;
+  }
+  if (!workspace.value) {
+    if (id === 'repository') {
+      emptySpaceFilesMode.value = true;
+      return;
+    }
+    emptySpaceFilesMode.value = false;
+    selectModule.value(id === 'events' ? 'plan' : id);
+    return;
+  }
+  emptySpaceFilesMode.value = false;
+  selectWorkspaceView.value(id);
 }
 </script>
 
@@ -153,6 +236,7 @@ function setBrandButton(el: unknown) {
     v-if="!isAuxiliaryWindow"
     :open="sidebar"
     :compact="compactPanes"
+    :resizing="prefs.resizingSidebar"
     :content-element="mainColumn"
     @dismiss="sidebar = false"
   >
@@ -160,6 +244,11 @@ function setBrandButton(el: unknown) {
       ref="sidebarHeader"
       v-ui-node="{ id: 'sidebar:header', parent: 'sidebar', kind: 'section', label: t('顶部快捷栏'), defaultAction: false }"
       class="sidebar-header"
+      :data-window-drag="native && !mobile ? '' : undefined"
+      @mousedown="onSidebarHeaderMouseDown"
+      @dblclick="onSidebarHeaderDblClick"
+      @contextmenu="onSidebarHeaderContextMenu"
+      @keydown="onSidebarHeaderKeydown"
     >
       <div class="sidebar-brand-slot">
         <button
@@ -187,7 +276,7 @@ function setBrandButton(el: unknown) {
         </component>
       </div>
       <ButtonVisibilityGroup
-        v-slot="{ isVisible }"
+        ref="sidebarHeaderActions"
         :items="sidebarHeaderItems"
         :active="sidebar"
         preference-key="tano.preference.sidebarHiddenHeaderActions"
@@ -196,30 +285,49 @@ function setBrandButton(el: unknown) {
         :menu-label="t('侧栏顶部按钮显示设置')"
         @open="closeButtonVisibilityMenus"
       >
-        <template v-if="navigationModule === 'workspace'">
-          <template v-for="item in sidebarHeaderItems" :key="item.id">
+        <template #default="{ isVisible }">
+          <template v-if="navigationModule === 'workspace'">
+            <template v-for="item in sidebarHeaderItems" :key="item.id">
+              <component
+                :is="item.component"
+                v-if="item.component && isVisible(item.id) && !isOverlaySidebarNavHidden(item.id, store.overlaySnapshot?.hiddenSidebarItems)"
+              />
+            </template>
+          </template>
+          <template v-for="view in extensionViews" :key="`header-${view.id}`">
             <component
-              :is="item.component"
-              v-if="item.component && isVisible(item.id) && !isOverlaySidebarNavHidden(item.id, store.overlaySnapshot?.hiddenSidebarItems)"
+              :is="view.header"
+              v-if="
+                (view.scope === 'account' || store.workspaceSettings.showCollaborationViews) &&
+                view.header &&
+                isVisible(view.id)
+              "
+              :actions="viewActions[view.id]"
             />
           </template>
         </template>
-        <template v-for="view in extensionViews" :key="`header-${view.id}`">
-          <component
-            :is="view.header"
-            v-if="
-              (view.scope === 'account' || store.workspaceSettings.showCollaborationViews) &&
-              view.header &&
-              isVisible(view.id)
+        <template v-if="toggleSidebar" #menu-footer="{ close }">
+          <div v-if="sidebarHeaderItems.length" class="menu-divider" role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            @click="
+              close(false);
+              toggleSidebar();
             "
-            :actions="viewActions[view.id]"
-          />
+          >
+            <span class="button-visibility-menu-check" aria-hidden="true" />
+            <span class="button-visibility-menu-label">{{ t('收起侧栏') }}</span>
+            <kbd v-if="shortcutHint?.('toggleSidebar')" class="menu-shortcut" aria-hidden="true">
+              <ShortcutHint :label="shortcutHint('toggleSidebar')" />
+            </kbd>
+          </button>
         </template>
       </ButtonVisibilityGroup>
     </div>
 
     <SidebarNavigation
-      v-if="navigationContext === 'home'"
+      v-if="navigationContext === 'home' && !hasMountedSpaceTree"
       v-slot="{ isVisible, orderStyle }"
       :items="sidebarNavigationItems"
       :active="sidebar"
@@ -254,17 +362,22 @@ function setBrandButton(el: unknown) {
       </template>
     </SidebarNavigation>
 
-    <div v-show="navigationModule === 'workspace'" class="sidebar-view-header">
+    <div v-show="hasMountedSpaceTree || navigationModule === 'workspace'" class="sidebar-view-header">
       <WorkspaceViewSwitcher
-        :model-value="workspaceView"
-        @update:model-value="selectWorkspaceView"
+        :model-value="unifiedViewValue"
+        :extra-views="unifiedExtensionViews"
+        :can-hide-sidebar="Boolean(toggleSidebar)"
+        :hide-sidebar-shortcut="shortcutHint?.('toggleSidebar')"
+        @update:model-value="selectUnifiedView"
+        @hide-sidebar="toggleSidebar?.()"
         :active="sidebar && !workspaceMenu && !modal && !settingsPanel"
         @open="closeButtonVisibilityMenus"
       />
     </div>
 
     <div
-      v-show="navigationModule === 'workspace' && sidebarView === 'repository'"
+      v-if="!hasMountedSpaceTree"
+      v-show="navigationModule === 'workspace' && activeSidebarView === 'repository'"
       class="section-label workspace-root-header"
       :class="{ 'drop-target': draggedEntry && dropFolder === '' }"
       @dragover="fileDragOver('', $event)"
@@ -282,7 +395,7 @@ function setBrandButton(el: unknown) {
         v-slot="{ isVisible }"
         v-show="!draggedEntry"
         :items="repositoryActionItems"
-        :active="sidebar && sidebarView === 'repository'"
+        :active="sidebar && activeSidebarView === 'repository'"
         preference-key="tano.preference.repositoryHiddenActions"
         group-class="repository-actions"
         :label="t('工作区按钮')"
@@ -319,16 +432,21 @@ function setBrandButton(el: unknown) {
 
     <component
       :is="contributions.get('regions', 'plugin-sidebar-view')?.component"
-      v-if="contributions.get('regions', 'plugin-sidebar-view') && sidebarView.startsWith('plugin-sidebar:')"
-      :view-key="sidebarView.slice(15)"
+      v-if="contributions.get('regions', 'plugin-sidebar-view') && activeSidebarView.startsWith('plugin-sidebar:')"
+      :view-key="activeSidebarView.slice(15)"
     />
     <div
-      v-show="sidebarView === 'repository'"
+      v-show="activeSidebarView === 'repository'"
       id="sidebar-repository-panel"
-      v-ui-node="sidebarView === 'repository' ? { id: 'sidebar:files', parent: 'sidebar', kind: 'section', label: t('工作区文件树'), defaultAction: false } : false"
+      v-ui-node="activeSidebarView === 'repository' ? { id: 'sidebar:files', parent: 'sidebar', kind: 'section', label: t('空间目录'), defaultAction: false } : false"
       class="sidebar-content"
     >
+      <component
+        :is="mountedSpaceTreeRegion?.component"
+        v-if="hasMountedSpaceTree"
+      />
       <div
+        v-else
         v-scroll-fade
         class="tree-scroll"
         :class="{ 'drop-root': draggedEntry && dropFolder === '' && !dropPlaceholders.length }"
@@ -380,14 +498,14 @@ function setBrandButton(el: unknown) {
     <template v-for="item in sidebarNavigation(contributions)" :key="item.id">
       <component
         :is="item.sidebar"
-        v-if="item.sidebar && item.available !== false && (item.retainSidebar || (item.sidebarMatches ? item.sidebarMatches(sidebarView) : item.id === sidebarView))"
-        v-show="item.sidebarMatches ? item.sidebarMatches(sidebarView) : item.id === sidebarView"
+        v-if="item.sidebar && item.available !== false && (item.retainSidebar || (item.sidebarMatches ? item.sidebarMatches(activeSidebarView) : item.id === activeSidebarView))"
+        v-show="item.sidebarMatches ? item.sidebarMatches(activeSidebarView) : item.id === activeSidebarView"
       />
     </template>
     <template v-for="view in extensionViews" :key="view.id">
       <div
         v-if="view.sidebar"
-        v-show="sidebarView === view.id"
+        v-show="activeSidebarView === view.id"
         :id="`sidebar-${view.id}`"
         class="extension-sidebar"
       >
@@ -399,25 +517,45 @@ function setBrandButton(el: unknown) {
       v-ui-node="{ id: 'sidebar:footer', parent: 'sidebar', kind: 'section', label: t('侧栏底部栏'), ariaFallback: { lazy: true }, defaultAction: false }"
       class="sidebar-bottom"
     >
-      <component
-        :is="contributions.get('regions', 'workspace-picker-menu')?.component"
-        v-if="contributions.get('regions', 'workspace-picker-menu')"
-      />
-      <component
-        :is="extensions.regions['sidebar-footer']"
-        v-if="extensions.regions['sidebar-footer']"
-        :actions="extensionActions"
-      />
-      <component
-        :is="extensions.regions['local-menu-login']"
-        v-if="extensions.regions['local-menu-login']"
-        :actions="extensionActions"
-      />
-      <component
-        :is="contributions.get('regions', 'sidebar-update-button')?.component"
-        v-if="contributions.get('regions', 'sidebar-update-button')"
-      >
+      <div class="sidebar-bottom-primary">
+        <component
+          :is="extensions.regions['sidebar-footer']"
+          v-if="extensions.regions['sidebar-footer']"
+          :actions="extensionActions"
+        />
+        <component
+          :is="extensions.regions['local-menu-login']"
+          v-if="extensions.regions['local-menu-login']"
+          :actions="extensionActions"
+        />
+      </div>
+      <div class="sidebar-bottom-actions">
+        <component
+          :is="contributions.get('regions', 'workspace-picker-menu')?.component"
+          v-if="contributions.get('regions', 'workspace-picker-menu')"
+        />
+        <component
+          :is="contributions.get('regions', 'sidebar-update-button')?.component"
+          v-if="contributions.get('regions', 'sidebar-update-button')"
+        >
+          <HelpLauncher
+            :context="helpContext"
+            :availability="helpAvailability"
+            :available="sidebar && !isAuxiliaryWindow"
+            :blocked="helpBlocked"
+            :scope="`${navigationContext}:${workspace?.id ?? 'home'}:${activeId}`"
+            :documentation-base-url="documentationBaseUrl"
+            :native="native"
+            @open="
+              workspaceMenu = false;
+              menu = false;
+            "
+            @settings="openSettings"
+            @documentation="openExternalUrl($event).catch(store.report)"
+          />
+        </component>
         <HelpLauncher
+          v-else
           :context="helpContext"
           :availability="helpAvailability"
           :available="sidebar && !isAuxiliaryWindow"
@@ -432,41 +570,9 @@ function setBrandButton(el: unknown) {
           @settings="openSettings"
           @documentation="openExternalUrl($event).catch(store.report)"
         />
-      </component>
-      <HelpLauncher
-        v-else
-        :context="helpContext"
-        :availability="helpAvailability"
-        :available="sidebar && !isAuxiliaryWindow"
-        :blocked="helpBlocked"
-        :scope="`${navigationContext}:${workspace?.id ?? 'home'}:${activeId}`"
-        :documentation-base-url="documentationBaseUrl"
-        :native="native"
-        @open="
-          workspaceMenu = false;
-          menu = false;
-        "
-        @settings="openSettings"
-        @documentation="openExternalUrl($event).catch(store.report)"
-      />
+      </div>
     </div>
 
-    <div
-      v-if="!compactPanes && !switchingWorkspace"
-      class="sidebar-resize-handle"
-      role="separator"
-      :aria-label="t('调整侧栏宽度')"
-      :data-tooltip="t('拖动调宽，向左拖到底收起')"
-      :data-tooltip-shortcut="shortcuts.toggleSidebar"
-      data-tooltip-anchor="pointer"
-      data-tooltip-delay="700"
-      aria-orientation="vertical"
-      :aria-valuenow="sidebarWidth ?? defaultSidebarWidth()"
-      :aria-valuemin="SIDEBAR_MIN_WIDTH"
-      :aria-valuemax="sidebarWidthLimit()"
-      tabindex="0"
-      @pointerdown="startSidebarResize"
-      @keydown="resizeSidebarWithKeyboard"
-    />
+    <SidebarResizeHandle v-if="!compactPanes && !switchingWorkspace" />
   </WorkspaceSidebar>
 </template>

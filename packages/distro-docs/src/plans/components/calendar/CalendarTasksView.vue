@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { ChevronRight, Circle, CircleCheck, Flag, Plus } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { ObjectRecord } from '@tano.page/protocol';
 import {
   eventDueDate,
@@ -30,6 +30,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'select-event': [id: string];
   'open-quick-create': [planDate: PlanDateValue, checkable: boolean];
+  'context-event': [record: ObjectRecord, event: MouseEvent | KeyboardEvent];
 }>();
 
 const completedExpanded = ref(false);
@@ -167,6 +168,7 @@ function quickCreateForGroup(id: TaskGroupId) {
             class="calendar-tasks-row"
             :class="rowClasses(record)"
             :style="interactions.itemToneStyle(record)"
+            @contextmenu.stop.prevent="emit('context-event', record, $event)"
           >
             <button
               type="button"
@@ -227,6 +229,7 @@ function quickCreateForGroup(id: TaskGroupId) {
             class="calendar-tasks-row"
             :class="rowClasses(record)"
             :style="interactions.itemToneStyle(record)"
+            @contextmenu.stop.prevent="emit('context-event', record, $event)"
           >
             <button
               type="button"

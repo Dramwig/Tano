@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { inject } from 'vue';
-import { loadingComponent } from '@tano.page/workbench/shell/loading-component';
+import { loadingComponent } from '@tano.page/workbench/loading-component';
 import { workbenchShellKey } from '@tano.page/workbench/shell/workbench-context';
 
 const SidebarPlan = loadingComponent(() => import('../components/SidebarPlan.vue'), 'tree');
@@ -12,7 +12,7 @@ if (!shell) throw new Error('Workbench context is required');
 <template>
   <SidebarPlan
     :active="shell.sidebar && (shell.sidebarView === 'plan' || shell.sidebarView === 'events')"
-    :workspace-only="shell.navigationContext === 'workspace'"
+    :workspace-only="false"
     id="sidebar-plan-panel"
     :date="shell.sidebarCalendarDate"
     :viewport-range="shell.calendarViewportRange"

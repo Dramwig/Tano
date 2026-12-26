@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { defineAsyncComponent } from 'vue';
 import { preloadableAsyncComponent } from '@tano.page/workbench/settings/settings-pages';
-import { loadingComponent } from '@tano.page/workbench/shell/loading-component';
+import { loadingComponent } from '@tano.page/workbench/loading-component';
 
 export const AgentPanel = loadingComponent(() => import('../components/AgentPanel.vue'));
 

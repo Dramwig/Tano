@@ -3,6 +3,7 @@ import type { Component } from 'vue';
 import type { SettingsGroupId } from '@tano.page/protocol';
 import {
   FilePenLine,
+  FileText,
   Info,
   Keyboard,
   Palette,
@@ -13,11 +14,20 @@ import { t } from '../../i18n/i18n';
 import type { SettingsPageContext } from '../../runtime';
 import type { SettingsRegistry, SettingsSectionDefinition } from './types';
 
+export const UNIFIED_PERSONAL_SPACE_ID = 'tano-personal-space';
+
+export function isUnifiedPersonalSpace(
+  context: Pick<SettingsPageContext, 'workspace'> | null | undefined,
+): boolean {
+  return context?.workspace?.id === UNIFIED_PERSONAL_SPACE_ID;
+}
+
 export const SETTINGS_GROUP_ORDER: readonly SettingsGroupId[] = [
   'account',
   'general',
   'appearance',
   'editor',
+  'markdown',
   'shortcuts',
   'modules',
   'workspace',
@@ -45,6 +55,7 @@ const REGISTRY_TO_LEGACY_PAGE: Readonly<Record<string, string>> = {
   'module.assistant': 'assistant',
   'module.ssh': 'ssh',
   'module.calendar': 'appearance',
+  markdown: 'documents',
   'workspace.general': 'workspace',
   'workspace.markdown': 'documents',
   about: 'about',
@@ -80,6 +91,20 @@ export function resolveAvailableSettingsPageId(
   if (availableIds.includes(requested)) return requested;
   const mapped = mapSettingsPageId(requested, useRegistry);
   if (availableIds.includes(mapped)) return mapped;
+  if (useRegistry) {
+    if (
+      (requested === 'documents' || requested === 'workspace.markdown') &&
+      availableIds.includes('markdown')
+    ) {
+      return 'markdown';
+    }
+    if (
+      (requested === 'workspace' || requested === 'workspace.general') &&
+      availableIds.includes('general')
+    ) {
+      return 'general';
+    }
+  }
   const fallback = useRegistry ? 'general' : 'appearance';
   if (availableIds.includes(fallback)) return fallback;
   return availableIds[0] ?? fallback;
@@ -110,6 +135,7 @@ const SINGLE_PAGE_META: Partial<Record<SettingsGroupId, { label: string; icon: C
   general: { label: '通用', icon: SlidersHorizontal },
   appearance: { label: '外观', icon: Palette },
   editor: { label: '编辑器', icon: FilePenLine },
+  markdown: { label: 'Markdown 与格式', icon: FileText },
   shortcuts: { label: '快捷键', icon: Keyboard },
   about: { label: '关于同页', icon: Info },
 };
@@ -125,6 +151,7 @@ export function settingsGroupLabel(groupId: SettingsGroupId): string | undefined
     case 'general':
     case 'appearance':
     case 'editor':
+    case 'markdown':
     case 'shortcuts':
     case 'about':
     default:
@@ -141,8 +168,9 @@ export function buildSettingsNavGroups(
   },
 ): SettingsNavGroup[] {
   const platform = options?.platform ?? 'desktop';
+  const unified = isUnifiedPersonalSpace(context);
   const sections = registry.listSections().filter((section) => {
-    if (section.group === 'workspace' && !context.workspace) return false;
+    if (section.group === 'workspace' && (!context.workspace || unified)) return false;
     if (section.isVisible && !section.isVisible(context)) return false;
     return true;
   });

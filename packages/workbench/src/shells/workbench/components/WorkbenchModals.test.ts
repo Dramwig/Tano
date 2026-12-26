@@ -212,4 +212,19 @@ describe('WorkbenchModals window pinning', () => {
     await nextTick();
     expect(env.modalWindow.value).toBe(env.main.context);
   });
+
+  it('dismisses the fatal error toast when clicking its close button', async () => {
+    const env = mountModals();
+    env.fatal.value = '硅基流动 · API 密钥无效或无权读取模型列表';
+    await nextTick();
+
+    const closeButton = env.main.context.overlays.querySelector('.error-toast-close') as HTMLButtonElement | null;
+    expect(closeButton).not.toBeNull();
+
+    closeButton!.click();
+    await nextTick();
+
+    expect(env.fatal.value).toBe('');
+    expect(env.main.context.overlays.querySelector('.notice-stack')).toBeNull();
+  });
 });

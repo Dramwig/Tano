@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { Check, Link2, Plus, Table2, X } from 'lucide-vue-next';
 import type { DataRow, DataValue } from '@tano.page/protocol';
 import type { ExternalBlockContext } from '@tano.page/editor/external-decorations';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { localDayKey } from '@tano.page/protocol/assistant-tasks';
 import { parseDataTableTarget } from '@tano.page/workspace/documents/host-blocks';

@@ -36,6 +36,28 @@ export interface BufferProviderContribution {
     flush(uri?: string): Promise<BufferFlushResult> | BufferFlushResult;
     describeConflict?(uri: string): BufferConflictDescription | undefined;
 }
+export interface DescribedDistroModule {
+    readonly sources?: readonly CompositionSource[];
+    readonly id: string;
+    readonly name?: string;
+    readonly groupId?: string;
+    readonly domain: 'trusted' | 'sandboxed';
+    readonly exposure: DistroModuleExposure;
+    readonly hostModule?: string;
+    readonly origin: string;
+    readonly enabledByDefault: boolean;
+    readonly requires: readonly string[];
+    readonly provides: readonly string[];
+    readonly provenance?: DistroModuleProvenance;
+    readonly active?: boolean;
+    readonly state?: string;
+    readonly missing?: readonly string[];
+    readonly possibleProviders?: Readonly<Record<string, readonly string[]>>;
+    readonly waitingReason?: string;
+    readonly needsReapproval?: boolean;
+    readonly inactiveReason?: FactoryModuleInactiveReason;
+    readonly recoveryHint?: string;
+}
 export interface DistroDefaultLayout {
     readonly sidebarVisible?: boolean;
     readonly sidebarWidth?: number;
@@ -65,6 +87,40 @@ export interface DistroManifestMetadata {
     readonly features?: Readonly<Record<string, DistroFeatureDeclaration>>;
     readonly native?: DistroNativeRequirements;
 }
+export interface DistroModuleEntry {
+    readonly id: string;
+    readonly groupId?: string;
+    readonly name?: string;
+    readonly description?: string;
+    readonly version?: string;
+    readonly origin?: ModuleOrigin;
+    readonly domain?: ExecutionDomain;
+    readonly exposure?: DistroModuleExposure;
+    readonly hostModule?: string;
+    readonly order?: number;
+    readonly activation?: 'critical' | 'after-first-paint' | 'on-demand';
+    readonly activationHints?: DistroActivationHints;
+    readonly preview?: {
+        readonly tabId: string;
+        readonly commandId: string;
+        readonly headerId: string;
+        readonly header: Component;
+        readonly toolbar: Component;
+    } | {
+        readonly handlerId: string;
+        readonly tabPrefix: string;
+        readonly renderWhileLoading?: boolean;
+    };
+    readonly platforms?: readonly DistroPlatform[];
+    readonly localWorkspaceOnly?: boolean;
+    readonly feature?: string;
+    readonly requires?: readonly DistroCapabilityRequirement[];
+    readonly provides?: readonly string[];
+    readonly enabledByDefault?: boolean;
+    readonly optional?: boolean;
+    readonly sandboxLoader?: DistroSandboxPackageLoader;
+}
+export type DistroModuleExposure = 'marketplace' | 'builtin' | 'companion' | 'experimental';
 export interface DistroNativeRequirements {
     readonly hostOnly?: boolean;
     readonly features?: readonly string[];
@@ -148,6 +204,7 @@ export interface WorkbenchAssistantService {
     createInlineController(deps: Record<string, unknown>): WorkbenchInlineAssistantController;
     createPerchDirective(): ObjectDirective<HTMLElement, WorkbenchButterflyPerch | undefined>;
     openPage(store: unknown, id?: string, create?: boolean): void;
+    askInNewSession?(prompt: string): Promise<void>;
     openForDocument(documentId: string, prompt?: string): boolean;
     preloadPanel(): Promise<void>;
 }
@@ -184,7 +241,12 @@ export interface WorkbenchPlansService {
     readonly syncDialogOpen: boolean;
     closeSyncDialog(): void;
 }
+distroEntryExposure: (entry: Pick<DistroModuleEntry, "domain" | "exposure" | "sandboxLoader">) => DistroModuleExposure
 isCompatibleWorkbenchApi: (requiredRange: string, current?: string) => boolean
+listDistroBuiltinSandboxModules: (manifest?: DistroManifest, env?: DistroResolutionEnv) => readonly DistroModuleEntry[]
+listDistroCompanionModules: (manifest?: DistroManifest, hostModuleId?: string, env?: DistroResolutionEnv) => readonly DistroModuleEntry[]
+listDistroExperimentalModules: (manifest?: DistroManifest, env?: DistroResolutionEnv) => readonly DistroModuleEntry[]
+listDistroMarketplaceModules: (manifest?: DistroManifest, env?: DistroResolutionEnv) => readonly DistroModuleEntry[]
 
 // @tano.page/workbench/distro/composition
 export type ActivationQuery = {
@@ -304,6 +366,8 @@ export interface DistroModuleEntry {
     readonly version?: string;
     readonly origin?: ModuleOrigin;
     readonly domain?: ExecutionDomain;
+    readonly exposure?: DistroModuleExposure;
+    readonly hostModule?: string;
     readonly order?: number;
     readonly activation?: 'critical' | 'after-first-paint' | 'on-demand';
     readonly activationHints?: DistroActivationHints;
@@ -454,6 +518,7 @@ readUpgradeSnapshot: (legacyManifest: DistroManifest, env: DistroResolutionEnv, 
 resolveActivationHints: (manifest: DistroManifest, env: DistroResolutionEnv, enabled: readonly string[], query: ActivationQuery) => readonly string[]
 resolveCompositionSession: (pinia?: Pinia | undefined) => CompositionSession | undefined
 sandboxViewId: (moduleId: string, viewId: string) => string
+suggestMarketplaceResource: (plugins: WorkbenchPluginsService | undefined, resource: string) => (() => void) | undefined
 suggestModules: (session: CompositionSession, ids: readonly string[], reason: string, ignore: () => void) => (() => void) | undefined
 suggestResource: (session: CompositionSession | undefined, resource: string, fallback?: boolean) => (() => void) | undefined
 

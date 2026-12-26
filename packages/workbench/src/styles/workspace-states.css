@@ -71,7 +71,10 @@
   overflow: auto;
   display: flex;
   padding: 32px 20px;
-  background: var(--paper);
+  background: transparent;
+}
+.workspace-no-tabs:has(.workbench-launcher) {
+  container: workbench-launcher / size;
 }
 .editor-empty {
   width: min(288px, 100%);

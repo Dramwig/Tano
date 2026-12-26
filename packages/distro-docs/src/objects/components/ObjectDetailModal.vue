@@ -3,7 +3,7 @@ import { useWindowContext } from '@tano.page/workbench/windows/context';
 const { document } = useWindowContext();
 
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
 import {
   Archive,
@@ -23,7 +23,7 @@ import { isAgentPerson, referenceUrl } from '@tano.page/protocol';
 import type { ObjectField, ReferenceIdentity, WorkspaceObject } from '@tano.page/protocol';
 import type { ObjectRecord } from '../workspace-objects';
 import { objectTypeLabel as referenceTypeLabel } from '@tano.page/workbench/i18n/ui-labels';
-import ModalBackdrop from '@tano.page/workbench/shell/components/ModalBackdrop.vue';
+import ModalBackdrop from '@tano.page/workbench/components/ModalBackdrop.vue';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import DescriptionEditor from '@tano.page/workspace/documents/components/DescriptionEditor.vue';

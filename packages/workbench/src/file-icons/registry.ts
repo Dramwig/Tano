@@ -84,6 +84,12 @@ export class FileIconRegistry {
   }
 }
 
+export const FILE_ICON_SIZES = {
+  directory: 16,
+  tab: 15,
+  breadcrumb: 14,
+} as const;
+
 export const fileIconRegistryKey: InjectionKey<FileIconRegistry> = Symbol('file-icon-registry');
 export const fileIconRegistry = new FileIconRegistry();
 export type { FileIconDefinition, FileIconResource, FileIconTheme } from './types';

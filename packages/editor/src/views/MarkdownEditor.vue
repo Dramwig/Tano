@@ -115,6 +115,8 @@ const props = withDefaults(
     documentId: string;
     referenceTargets?: readonly ReferenceTarget[];
     readonly?: boolean;
+    /** Offer an unlock shortcut in the read-only prose context menu when locked at page level. */
+    canUnlockPage?: boolean;
     /** Translate editor-owned UI text without touching document content. */
     translate?: SlashTranslate;
     shortcutHints?: Record<string, string>;
@@ -154,6 +156,7 @@ const emit = defineEmits<{
   selectionChange: [context: EditorSelectionContext];
   blankBlockAi: [];
   tableLayoutChange: [tables: TableLayout[]];
+  unlockPage: [];
   ready: [];
   searchChange: [];
 }>();
@@ -353,6 +356,7 @@ const blockMenu = createBlockMenuController({
   },
   setTransitioningSource: inlineSource.setTransitioningSource,
   onError: (message) => emit('error', message),
+  onUnlockPage: () => emit('unlockPage'),
 });
 
 const editorCommands = createEditorCommandsApi({
@@ -821,7 +825,9 @@ const changeBridge = $prose(
             if (link) {
               event.preventDefault();
               const wikiTarget = link.getAttribute('data-tano-wiki-target');
-              if (event.ctrlKey || event.metaKey) {
+              const openOnTap = props.readonly && props.openLinksOnTap &&
+                event.button === 0 && !event.altKey && !event.shiftKey;
+              if (event.ctrlKey || event.metaKey || openOnTap) {
                 linkPanel.closeLinkPanel();
                 if (wikiTarget !== null) emit('openWikiLink', wikiTarget);
                 else emit('openLink', link.getAttribute('href') ?? '');
@@ -1373,6 +1379,7 @@ onBeforeUnmount(() => {
     :copy-shortcut-label="copyShortcutLabel"
     :special-copy-formats="blockMenu.specialCopyFormats.value"
     :shortcut-hints="shortcutHints"
+    :can-unlock-page="canUnlockPage"
     :translate="translate"
     :command-available="blockMenu.blockMenuCommandAvailable"
     :move-available="blockMenu.blockMenuMoveAvailable"

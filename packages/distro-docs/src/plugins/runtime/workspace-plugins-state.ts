@@ -13,12 +13,15 @@ import {
   type WorkspacePersonalPluginPolicy,
 } from '@tano.page/protocol';
 import workbenchPackage from '../../../package.json';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { PluginAttachmentReader } from './attachment-reader';
 import { listActivePluginContextProviders } from './assistant-bridge';
 import { PluginQueryPager, pluginChanges } from '@tano.page/workbench/plugins/runtime/data';
 import type { PluginDevelopmentState } from '@tano.page/workbench/plugins/catalog/development';
-import { bundledPluginCatalog } from '@tano.page/workbench/plugins/catalog/plugin-catalog';
+import { parsePluginCatalogDetailTabId, pluginCatalogDetailTabId, type LoadedPluginCatalogSource } from '@tano.page/workbench/plugins/catalog/catalog-sources';
+import { resolveRecommendedCatalogRelease } from '@tano.page/protocol/plugin-catalog';
+import { resolvePluginDistro } from '../catalog/distro-catalog';
+import { bundledObjectPluginCatalog } from '@tano.page/workbench/plugins/catalog/plugin-catalog';
 import type { PluginRuntimeState } from '@tano.page/workbench/plugins/host';
 import { canManageWorkspacePlugins } from '@tano.page/workbench/plugins/catalog/policy';
 import {
@@ -44,7 +47,7 @@ import {
   resolvePluginFileHandler,
   type PluginInteraction,
 } from '@tano.page/workbench/plugins/workbench';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import { resolveEditorInputRulesRegistry } from '@tano.page/workbench/plugins/input-rules/registry';
 import { listDistroSandboxModules, tanoWorkbenchDistroManifest } from '../../kernel-host/factory/distro-manifest';
 import { resolveWorkbenchCapabilityBridge } from '@tano.page/workbench/kernel-host/factory/capability-bridge';
@@ -111,6 +114,10 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps,
     () => !!workspace.value && canManageWorkspacePlugins(adapter, workspace.value),
   );
   const pluginStorageChanged = (event: StorageEvent) => {
+    if (event.key?.startsWith('tano.plugin-catalog-sources.v1.')) {
+      pluginServices.catalogs.custom.refreshFromStorage(event.key);
+      return;
+    }
     if (
       event.key?.startsWith('tano.object-plugins.v1.') ||
       event.key?.startsWith('tano.plugin-') ||
@@ -280,6 +287,7 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps,
 
   const activePinia = getActivePinia();
   const pluginServices = new WorkspacePluginRuntime({
+    environment: pluginHostEnvironment,
     adapter,
     services: {
       ...runtime.plugins,
@@ -628,8 +636,9 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps,
 
   // Restoration can populate tabs before or after the plugin host publishes its first snapshot.
   watch([() => [...tabIds.value], pluginRuntime], ([ids, states]) => {
+    const viewIds = ids.filter(id => !parsePluginCatalogDetailTabId(id));
     for (const state of states) {
-      if (state.status === 'idle' && ids.some(id => id.startsWith('plugin:' + state.id + ':'))) {
+      if (state.status === 'idle' && viewIds.some(id => id.startsWith('plugin:' + state.id + ':'))) {
         void pluginExecutor.ensureActivated(state.id).catch(() => {});
       }
     }
@@ -837,7 +846,48 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps,
     return usage;
   }
 
+  const sourceResults = shallowRef<ReadonlyMap<string, LoadedPluginCatalogSource>>(new Map());
+  const catalogRequests = new Map<string, symbol>();
+  const catalogLifetime = new AbortController();
+  const catalogSources = pluginServices.catalogs.sources;
+  const loadedPluginCatalogs = computed(() => catalogSources.value.flatMap(source => {
+    const result = sourceResults.value.get(source.id);
+    return source.enabled && result?.source === source ? [result] : [];
+  }));
+  async function loadPluginCatalogSource(sourceId: string, signal: AbortSignal): Promise<LoadedPluginCatalogSource> {
+    const source = pluginServices.catalogs.source(sourceId);
+    if (!source) throw new Error('此插件目录源不可用');
+    const scoped = AbortSignal.any([signal, catalogLifetime.signal]);
+    const request = Symbol(sourceId);
+    catalogRequests.set(sourceId, request);
+    let result: LoadedPluginCatalogSource;
+    try {
+      const catalog = await pluginServices.catalogs.load(sourceId, scoped);
+      result = { source, catalog, loadedAt: new Date().toISOString() };
+    } catch (cause) {
+      scoped.throwIfAborted();
+      result = { source, error: cause instanceof Error ? cause.message : String(cause) };
+    } finally {
+      if (scoped.aborted && catalogRequests.get(sourceId) === request) catalogRequests.delete(sourceId);
+    }
+    scoped.throwIfAborted();
+    if (catalogRequests.get(sourceId) === request) {
+      catalogRequests.delete(sourceId);
+      if (pluginServices.catalogs.source(sourceId) === source) {
+        sourceResults.value = new Map(sourceResults.value).set(sourceId, result);
+      }
+    }
+    return result;
+  }
+  function forgetCatalogResult(sourceId: string) {
+    const updated = new Map(sourceResults.value);
+    updated.delete(sourceId);
+    sourceResults.value = updated;
+    catalogRequests.delete(sourceId);
+  }
+
   function disposePlugins() {
+    catalogLifetime.abort();
     disposed = true;
     detachComposition?.();
     stopAttachmentWatch();
@@ -912,19 +962,64 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps,
     startPluginDevelopment: (id: string, url: string) => pluginDeveloper.start(id, url),
     stopPluginDevelopment: () => pluginDeveloper.stop(),
     pluginStorageUsage: (workspaceId: string, id: string) => pluginExecutor.storageUsage(workspaceId, id),
+    catalogSources,
+    loadedPluginCatalogs,
+    addCatalogSource: (url, label) => pluginServices.catalogs.custom.add(url, label),
+    removeCatalogSource(sourceId) {
+      pluginServices.catalogs.custom.remove(sourceId);
+      forgetCatalogResult(sourceId);
+    },
+    toggleCatalogSource(sourceId, enabled) {
+      pluginServices.catalogs.custom.toggle(sourceId, enabled);
+      if (!enabled) forgetCatalogResult(sourceId);
+    },
+    loadAllPluginCatalogs: (signal) => Promise.all(
+      catalogSources.value.filter(source => source.enabled).map(source => loadPluginCatalogSource(source.id, signal)),
+    ),
+    loadPluginCatalogSource,
+    async approveCatalogInstallation(id, integrity, workspaceId, signal) {
+      const outcome = await pluginServices.requestKernelApproval(id, workspaceId, {
+        expectedIntegrity: integrity, allowNonWideningCarryover: false,
+        signal: AbortSignal.any([signal, catalogLifetime.signal]),
+      });
+      return outcome.approved;
+    },
+    installFromCatalogSource: (id, release, expectedWorkspace, signal, scope) =>
+      pluginServices.installFromCatalogSource(id, release, expectedWorkspace, AbortSignal.any([signal, catalogLifetime.signal]), scope),
     loadPluginCatalog: pluginServices.loadPluginCatalog,
     installCatalogRelease: pluginServices.installCatalogRelease,
     cachePluginPackage: pluginServices.cachePluginPackage,
-    changePlugin: pluginServices.changePlugin,
+    async changePlugin(change, expectedWorkspace) {
+      if (workspace.value?.id !== expectedWorkspace) throw new Error('工作区已切换，请重试');
+      const revision = ownerRevision;
+      await changePluginRef!(change, () => {
+        if (workspace.value?.id !== expectedWorkspace || revision !== ownerRevision) {
+          throw new Error('工作区已切换，请重试');
+        }
+      });
+    },
     invokeFileHandlerCommand: (pluginId: string, command: string, payload: unknown) =>
       pluginExecutor.invoke(pluginId, 'command', command, payload),
     resolveFileHandler: (path: string, mode) =>
       resolvePluginFileHandler(path, mode, pluginFileHandlers.value),
     isPreviewTab: (tabId: string) => isPluginPreviewTab(tabId, installedPlugins.value),
     findCatalogManifest: (tabId: string) => {
-      const fromCatalog = bundledPluginCatalog.find((item) => `plugin:${item.manifest.id}` === tabId)?.manifest;
+      const remote = parsePluginCatalogDetailTabId(tabId);
+      if (remote) {
+        const catalog = loadedPluginCatalogs.value.find(item => item.source.id === remote.sourceId)?.catalog;
+        if (!catalog) return undefined;
+        const versions = resolveRecommendedCatalogRelease(
+          catalog.releases.filter(release => release.manifest.id === remote.pluginId), pluginHostEnvironment,
+        );
+        return (versions.recommended ?? versions.latestPublished ?? versions.allVersions[0])?.manifest;
+      }
+      const fromCatalog = bundledObjectPluginCatalog.find((item) => `plugin:${item.manifest.id}` === tabId)?.manifest;
       if (fromCatalog) return fromCatalog;
-      const seed = listDistroSandboxModules(tanoWorkbenchDistroManifest).find(
+      const manifest = resolvePluginDistro(activePinia);
+      const builtinManifest = listDistroSandboxModules(manifest)
+        .find(entry => 'plugin:' + entry.id === tabId)?.sandboxLoader?.pluginManifest;
+      if (builtinManifest) return builtinManifest;
+      const seed = listDistroSandboxModules(manifest).find(
         (entry) => entry.sandboxLoader?.format === 'kernel-sandbox' && `plugin:${entry.id}` === tabId,
       );
       if (!seed) return undefined;
@@ -932,16 +1027,19 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps,
         manifestVersion: 1 as const,
         id: seed.id,
         name: seed.name ?? seed.id,
-        version: seed.version ?? tanoWorkbenchDistroManifest.version,
+        version: seed.version ?? manifest.version,
         description: seed.description ?? '',
         objectTypes: [],
         relationTypes: [],
       };
     },
     catalogDetailTabIds: () => [
-      ...bundledPluginCatalog.map((item) => `plugin:${item.manifest.id}`),
-      ...listDistroSandboxModules(tanoWorkbenchDistroManifest)
-        .filter((entry) => entry.sandboxLoader?.format === 'kernel-sandbox')
+      ...loadedPluginCatalogs.value.flatMap(({ source, catalog }) =>
+        [...new Set(catalog?.releases.map(release => pluginCatalogDetailTabId(release.manifest.id, source.id)))],
+      ),
+      ...bundledObjectPluginCatalog.map((item) => `plugin:${item.manifest.id}`),
+      ...listDistroSandboxModules(resolvePluginDistro(activePinia))
+        .filter((entry) => entry.sandboxLoader?.format === 'kernel-sandbox' || entry.sandboxLoader?.pluginManifest)
         .map((entry) => `plugin:${entry.id}`),
     ],
     disposeExecutor: () => {

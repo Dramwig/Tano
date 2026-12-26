@@ -16,8 +16,7 @@ mod io;
 mod path_guard;
 mod scan;
 
-#[cfg(test)]
-pub(crate) use identity::reserve_reference_id;
+pub(crate) use identity::{adopt_mount, claim_external_global, reserve_reference_id};
 pub(crate) use identity::{
     allocate_reference_id, cached_identity_exists, claim_reference_id, identity_path, native_key,
 };
@@ -26,19 +25,41 @@ pub use identity::{
     workspace_identity,
 };
 
+#[cfg(desktop)]
+pub(crate) use io::move_between_mounts;
 pub use io::{
-    create, create_atomic, duplicate_entry, move_entry, read, remove_empty_folder, rename,
-    temporary, write,
+    create, create_atomic, duplicate_entry, move_entry, read, read_bounded, remove_empty_folder,
+    rename, temporary, write,
 };
 pub(crate) use io::{
-    create_code, read_code, read_workspace_input, validate_create_input, write_code,
+    create_code, mark_deleted, move_entry_mode, read_code, read_workspace_input,
+    remove_user_folder, rename_mode, validate_create_input, write_code,
+};
+pub(crate) use path_guard::{
+    create_data_directory, ignored_workspace_name, validate_relative_path,
 };
 pub use path_guard::{
     ensure_file_parent, ensure_user_file_parent, is_workspace_data_directory,
     is_workspace_data_path, resolve, resolve_storage, MAX_DOCUMENT_PARENT_DEPTH,
 };
-pub(crate) use path_guard::{ignored_workspace_name, validate_relative_path};
-pub use scan::scan;
+pub use scan::{peek_entries, scan};
+pub(crate) use scan::{scan_mode, scan_mount};
+
+/// Junctions also redirect traversal on Windows.
+pub(crate) fn is_link(metadata: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if metadata.file_attributes() & 0x400 != 0 {
+            return true;
+        }
+    }
+    metadata.file_type().is_symlink()
+}
+
+pub(crate) fn plain_directory(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|m| m.is_dir() && !is_link(&m))
+}
 #[cfg(test)]
 pub(crate) use scan::{scan_without_content_cache, take_scan_content_reads};
 
@@ -135,7 +156,7 @@ pub(crate) fn is_markdown(path: &Path) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("md") || e.eq_ignore_ascii_case("markdown"))
 }
 
-pub(crate) fn is_data_table(path: &Path) -> bool {
+pub(crate) fn is_structured_doc(path: &Path) -> bool {
     path.file_name().is_some_and(|name| {
         name.to_string_lossy()
             .to_ascii_lowercase()
@@ -144,7 +165,7 @@ pub(crate) fn is_data_table(path: &Path) -> bool {
 }
 
 pub(crate) fn is_editable_code_path(path: &Path) -> bool {
-    if is_markdown(path) || is_data_table(path) {
+    if is_markdown(path) || is_structured_doc(path) {
         return false;
     }
     if let Some(ext) = path.extension().and_then(|e| e.to_str()) {

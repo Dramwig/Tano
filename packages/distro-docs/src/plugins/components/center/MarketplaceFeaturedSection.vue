@@ -2,9 +2,9 @@
 import { computed } from 'vue';
 import { ArrowRight, LayoutTemplate, Puzzle, Search } from 'lucide-vue-next';
 import type { PluginManifest } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { InstalledObjectPlugin } from '@tano.page/workbench/plugins/workspace-plugins';
-import type { WorkbenchTemplatesService } from '@tano.page/workbench/shell/contributions/types';
+import type { WorkbenchTemplatesService } from '@tano.page/workbench/protocol-registry';
 import PluginListItem from './PluginListItem.vue';
 import PluginIcon from '../PluginIcon.vue';
 
@@ -13,14 +13,22 @@ interface FeaturedTemplateItem {
   name: string;
 }
 
-const props = defineProps<{
-  query: string;
-  plugins: readonly PluginManifest[];
-  installedById: ReadonlyMap<string, InstalledObjectPlugin>;
-  busy: boolean;
-  pending: string;
-  templatesService?: WorkbenchTemplatesService;
-}>();
+const props = withDefaults(
+  defineProps<{
+    query: string;
+    plugins: readonly PluginManifest[];
+    installedById: ReadonlyMap<string, InstalledObjectPlugin>;
+    busy: boolean;
+    canManagePlugins?: boolean;
+    factoryIds?: ReadonlySet<string>;
+    pending: string;
+    templatesService?: WorkbenchTemplatesService;
+  }>(),
+  {
+    canManagePlugins: true,
+    factoryIds: undefined,
+  },
+);
 
 const emit = defineEmits<{
   'browse-plugins': [];
@@ -103,7 +111,7 @@ const emptySearch = computed(
           :enabled="installedById.get(plugin.id)?.enabled"
           :scope="installedById.get(plugin.id)?.scope"
           :show-state="false"
-          :busy="busy"
+          :busy="busy || (!factoryIds?.has(plugin.id) && !canManagePlugins)"
           :pending="pending === plugin.id"
           @details="emit('details', plugin)"
           @install="emit('install', plugin)"

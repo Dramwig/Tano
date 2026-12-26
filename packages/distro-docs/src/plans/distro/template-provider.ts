@@ -2,7 +2,7 @@
 import type { Pinia } from 'pinia';
 import { watch } from 'vue';
 import { localDayKey } from '@tano.page/protocol/assistant-tasks';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 
 // Template renders may be requested by a sandbox. Only derive dates from
 // the caller's calendar context. Never project events or account details.

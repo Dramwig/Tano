@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, nextTick, ref, watch } from 'vue';
 import { ArrowUp, AtSign, UserRound, Bot } from 'lucide-vue-next';
 import { isAgentPerson, rebaseCommentMentions, referenceCandidates } from '@tano.page/protocol';

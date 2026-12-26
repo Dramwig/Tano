@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { splitFrontmatter } from '@tano.page/editor/syntax';
 import { frontmatterProperties } from '@tano.page/editor/frontmatter-display';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import '@tano.page/workbench/styles/overlays/loading-skeleton.css';
 
 defineOptions({ inheritAttrs: false });

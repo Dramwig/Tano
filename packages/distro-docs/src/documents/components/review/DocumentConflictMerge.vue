@@ -8,7 +8,7 @@ import {
   type ConflictHunkSegment,
   type ConflictSegment,
 } from '@tano.page/markdown';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 
 const props = withDefaults(
   defineProps<{

@@ -1,4 +1,4 @@
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { UpdateCandidate, UpdatePhase, UpdateProgress, UpdateStatus } from './controller';
 
 import {
@@ -8,7 +8,7 @@ import {
   type UpdateAdvisorySource,
   type UpdateTone,
   type UpdateView,
-} from '@tano.page/workbench/shell/contracts/updates';
+} from '@tano.page/workbench/protocol-registry';
 
 export type {
   UpdateAction,

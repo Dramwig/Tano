@@ -23,8 +23,8 @@ import { claimNativeActivation, hasNativeCommand, isNativeRuntime, nativeInvoke 
 import type {
   TrustedAssistantToolOutcome,
   TrustedAssistantToolsProvider,
-} from '@tano.page/workbench/shell/contributions/assistant-tools';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+} from '@tano.page/workbench/protocol-registry';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 
 const TOOL_LABELS: Readonly<Record<ExecutionAgentToolName, string>> = {
   'exec.backends': '查看可用执行后端',

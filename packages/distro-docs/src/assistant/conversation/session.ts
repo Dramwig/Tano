@@ -5,7 +5,7 @@ import { watch } from 'vue';
 import { isDataTableFilePath, parseAssistantAnswers, type AssistantProposal } from '@tano.page/protocol';
 import { CONVERSATION_WINDOW, isViewState, type ConversationMention, type ConversationIntents,
   type ConversationMessage, type ConversationSnapshot, type ConversationPatch } from '@tano.page/protocol/assistant-conversation';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import { useWorkbenchRuntime, resolveAssistantExtension } from '@tano.page/workbench/runtime';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { useAssistantStore } from '../store';

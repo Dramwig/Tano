@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed } from 'vue';
 import { canonicalPluginJson, type PluginManifest } from '@tano.page/protocol';
-import { pluginPermissionLabels as labels } from '@tano.page/workbench/plugins/catalog/plugin-permissions';
+import { pluginPermissionLabels as labels } from '@tano.page/workbench/plugins/permissions';
 const props = defineProps<{ before?: PluginManifest; after: PluginManifest; workspace?: string }>();
 function capabilities(manifest?: PluginManifest) {
   return manifest?.manifestVersion === 2

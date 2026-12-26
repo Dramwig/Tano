@@ -2,21 +2,21 @@
 import { computed, type ComputedRef, type Ref } from 'vue';
 import type { useDocumentActions } from '../../composables/use-document-actions';
 import type { useFileTreeController } from '../../composables/use-file-tree-controller';
-import type { useInlineAssistant } from '@tano.page/workbench/composables/use-inline-assistant';
-import type { useWorkbenchHelp } from '@tano.page/workbench/composables/use-workbench-help';
-import type { useWorkbenchHistory } from '@tano.page/workbench/composables/use-workbench-history';
+import type { useInlineAssistant } from '../use-inline-assistant';
+import type { useWorkbenchHelp } from '@tano.page/workbench/shell-workbench';
+import type { useWorkbenchHistory } from '@tano.page/workbench/shell-workbench';
 import type { useWorkbenchModals } from '../../composables/use-workbench-modals';
 import type { useWorkbenchOutline } from '../../composables/use-workbench-outline';
-import type { useWorkbenchPreferences } from '@tano.page/workbench/composables/use-workbench-preferences';
+import type { useWorkbenchPreferences } from '@tano.page/workbench/shell-workbench';
 import type { useWorkbenchSettings } from '../../composables/use-workbench-settings';
-import type { useWorkbenchViews } from '@tano.page/workbench/composables/use-workbench-views';
-import type { AttachmentService } from '@tano.page/workbench/shell/contracts/attachments';
+import type { useWorkbenchViews } from '@tano.page/workbench/shell-workbench';
+import type { AttachmentService } from '@tano.page/workbench/protocol-registry';
 import type { WorkbenchActions, WorkbenchExtensions } from '@tano.page/workbench/runtime';
-import type { BuildContextsStorePort } from '@tano.page/workbench/shell/contracts/workbench-store';
+import type { BuildContextsStorePort } from '@tano.page/workbench/protocol-registry';
 import type { WindowContext } from '@tano.page/workbench/windows/context';
-import type { useAuxiliaryWindows } from '@tano.page/workbench/windows/manager';
+import type { useAuxiliaryWindows } from '@tano.page/workbench/shell-workbench';
 import type { WorkspaceImportRecord as ImportRecord } from '@tano.page/workbench/stores/ports/workspace-import-port';
-import type { WorkbenchCommand } from '@tano.page/workbench/shell/navigation/command-palette';
+import type { WorkbenchCommand } from '@tano.page/workbench/shell-workbench';
 import type { useWorkbenchEntryNavigation } from './entry-navigation';
 import type { createWorkbenchServiceBridges } from './service-bridges';
 
@@ -75,6 +75,9 @@ export interface BuildWorkbenchContextsDeps<
   settingsCtrl: ReturnType<typeof useWorkbenchSettings>;
   history: ReturnType<typeof useWorkbenchHistory>;
   help: ReturnType<typeof useWorkbenchHelp>;
+  reloadWorkbench: () => Promise<void>;
+  refreshTab: (tabId: string, paneId?: string) => Promise<void>;
+  tabRefreshRevisions: Readonly<Record<string, number>>;
   workbenchCommands: ComputedRef<WorkbenchCommand[]>;
 }
 
@@ -128,13 +131,21 @@ export function buildWorkbenchContexts<TStore extends BuildContextsStorePort>(
     settingsCtrl,
     history,
     help,
+    reloadWorkbench,
+    refreshTab,
+    tabRefreshRevisions,
     workbenchCommands,
   } = deps;
   const workspace = computed(() => store.workspace);
   const active = computed(() => store.active);
   const activeId = computed(() => store.activeId);
   const activities = computed(() => store.activities);
-  const fatal = computed(() => store.fatal);
+  const fatal = computed({
+    get: () => store.fatal,
+    set: (value: string) => {
+      store.fatal = value;
+    },
+  });
   const busy = computed(() => store.busy);
   const {
     extensionViews,
@@ -264,6 +275,9 @@ export function buildWorkbenchContexts<TStore extends BuildContextsStorePort>(
       openBreadcrumbDirectory: entryNav.openBreadcrumbDirectory,
       openReference: entryNav.openReference,
       openSettings: settingsCtrl.openSettings,
+      reloadWorkbench,
+      refreshTab,
+      tabRefreshRevisions,
       openUiTreeInspector: entryNav.openUiTreeInspector,
       openImport: entryNav.openImport,
       openMarketplace: entryNav.openMarketplace,

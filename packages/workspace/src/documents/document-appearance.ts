@@ -1,4 +1,4 @@
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { splitFrontmatter } from '@tano.page/editor/syntax';
 import { removeFrontmatterProperty, updateFrontmatterProperty } from '@tano.page/editor/frontmatter-display';
 import {

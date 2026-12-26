@@ -13,7 +13,9 @@ const props = defineProps<{
   isAuxiliaryWindow: boolean;
 }>();
 const registry = useWorkbenchContributions();
-const shell = inject(workbenchShellKey);
+const shell = inject(workbenchShellKey, null);
+const refreshRevision = (tabId: string) =>
+  shell?.tabRefreshRevisions?.[`${props.pane.id}:${tabId}`] ?? 0;
 const context = computed(() => ({
   tabId: props.pane.activeId,
   tab: props.tab,
@@ -42,11 +44,12 @@ const retainedMultiInstances = computed(() => {
 
 <template>
   <DisabledContributionPane v-if="disabled" :group-id="disabled" />
-  <template v-for="item in retainedViews" :key="item.id">
+  <template v-for="item in retainedViews" :key="`${item.id}:${refreshRevision(item.id)}`">
     <KeepAlive v-if="item.lifetime === 'cached'">
       <component
         :is="item.component"
         v-if="view === item"
+        :key="`${item.id}:${refreshRevision(item.id)}`"
         :pane="pane"
         :tab-id="item.id"
         :tab="tab"
@@ -58,16 +61,18 @@ const retainedMultiInstances = computed(() => {
       v-else
       :is="item.component"
       v-show="view === item"
+      :key="`${item.id}:${refreshRevision(item.id)}`"
       :pane="pane"
       :tab-id="item.id"
       :is-auxiliary-window="isAuxiliaryWindow"
     />
   </template>
-  <template v-for="entry in retainedMultiInstances" :key="entry.tabId">
+  <template v-for="entry in retainedMultiInstances" :key="`${entry.tabId}:${refreshRevision(entry.tabId)}`">
     <KeepAlive v-if="entry.view.lifetime === 'cached'">
       <component
         :is="entry.view.component"
         v-if="pane.activeId === entry.tabId"
+        :key="`${entry.tabId}:${refreshRevision(entry.tabId)}`"
         :pane="pane"
         :tab-id="entry.tabId"
         :tab="tab"
@@ -79,6 +84,7 @@ const retainedMultiInstances = computed(() => {
       v-else
       :is="entry.view.component"
       v-show="pane.activeId === entry.tabId"
+      :key="`${entry.tabId}:${refreshRevision(entry.tabId)}`"
       :pane="pane"
       :tab-id="entry.tabId"
       :tab="pane.activeId === entry.tabId ? tab : undefined"
@@ -88,7 +94,7 @@ const retainedMultiInstances = computed(() => {
   <component
     v-if="view && !view.lifetime"
     :is="view.component"
-    :key="view.multiInstance ? pane.activeId : view.id"
+    :key="`${view.multiInstance ? pane.activeId : view.id}:${refreshRevision(pane.activeId)}`"
     v-bind="viewProps"
   />
 </template>

@@ -1,0 +1,56 @@
+{
+  "specVersion": 1,
+  "moduleId": "import-source-markdown",
+  "moduleVersion": "1.0.0",
+  "goal": "Import Markdown folders, Obsidian vaults or ZIPs, and Notion export ZIP archives into workspace documents and assets.",
+  "capabilitiesRequired": [],
+  "capabilitiesProvided": [
+    "service.import.source"
+  ],
+  "dataContracts": [
+    {
+      "id": "imported-markdown-vault",
+      "version": 1,
+      "storageTier": "workspace-files",
+      "paths": [
+        "**/*.md",
+        "assets/**"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "markdown": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "markdown"
+        ]
+      },
+      "compatibility": "additive"
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "import-source-markdown-describe",
+      "title": "Describe Markdown/Obsidian/Notion archive importer in isolated sandbox",
+      "targetRoot": "module:import-source-markdown",
+      "sideEffects": "isolated-only",
+      "steps": [
+        {
+          "kind": "capability-call",
+          "target": "module:import-source-markdown/service.import.source",
+          "input": {
+            "op": "describe"
+          },
+          "expect": {
+            "ok": true
+          }
+        }
+      ]
+    }
+  ]
+}

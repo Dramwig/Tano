@@ -1,4 +1,4 @@
-import { isElement } from '@tano.page/editor/dom-realm';
+import { isElement } from '../primitives/dom-realm';
 import {
   isDataTableFilePath,
   isWorkspaceInternalPath,

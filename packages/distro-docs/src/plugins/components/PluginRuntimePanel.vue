@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
-import { ref, watch } from 'vue';
+import { t } from '@tano.page/workbench/i18n';
+import { computed, ref, watch } from 'vue';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import PluginViewNode from './views/PluginViewNode.vue';
 import PluginCustomView from './views/PluginCustomView.vue';
 import type { PluginViewNode as ViewNode } from '@tano.page/protocol';
 import type { PluginRuntimeState } from '@tano.page/workbench/plugins/host';
+const props = defineProps<{ plugins?: readonly PluginRuntimeState[] }>();
 const store = useWorkspaceStore();
+const plugins = computed(() => props.plugins ?? store.pluginRuntime);
 const error = ref('');
 const pending = ref('');
 const values = ref<Record<string, Record<string, string>>>({});
 let generation = 0;
-watch(() => `${store.workspace?.id}:${store.pluginRuntime.map(plugin => plugin.instanceId).join(',')}`, () => {
+watch(() => `${store.workspace?.id}:${plugins.value.map(plugin => plugin.instanceId).join(',')}`, () => {
   generation++; values.value = {}; error.value = ''; pending.value = '';
 });
 function inputs(plugin: string, view: string, tree: ViewNode) {
@@ -34,10 +36,10 @@ async function invoke(plugin: PluginRuntimeState, kind: 'command' | 'action', na
 }
 </script>
 <template>
-  <section v-if="store.pluginRuntime.length" class="plugin-runtime" :aria-label="t('插件工具')">
+  <section v-if="plugins.length" class="plugin-runtime" :aria-label="t('插件工具')">
     <h2>{{ t('插件工具') }}</h2>
     <p v-if="error" role="alert">{{ error }}</p>
-    <article v-for="plugin in store.pluginRuntime" :key="plugin.id">
+    <article v-for="plugin in plugins" :key="plugin.id">
       <header><strong>{{ plugin.name }}</strong><span>{{ { idle: t('待唤醒'), loading: t('加载中'), running: t('运行中'), blocked: t('等待授权或运行环境'), error: t('已停止') }[plugin.status] }}</span></header>
       <p v-if="plugin.message" :role="plugin.status === 'error' ? 'alert' : 'status'">{{ plugin.message }}</p>
       <button v-if="plugin.status === 'error'" @click="store.restartPlugin(plugin.id, store.workspace!.id).catch(cause => error = String(cause))">{{ t('重新加载') }}</button>

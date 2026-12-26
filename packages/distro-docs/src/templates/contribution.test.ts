@@ -9,7 +9,7 @@ import {
   createWorkbenchContributionRegistry,
   shellContribution,
   type FactoryContributionContext,
-} from '@tano.page/workbench/shell/contributions';
+} from '@tano.page/workbench/distro';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import {
@@ -24,7 +24,7 @@ import {
   createFactoryModuleLoader,
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
-} from '@tano.page/workbench/kernel-host/factory/modules';
+} from '@tano.page/workbench/distro';
 import { nameTemplate, saveTemplate } from './workspace-templates';
 import {
   TEMPLATES_LIST_APPROVAL_SUMMARY,

@@ -1,5 +1,5 @@
 import { nextTick, type Ref } from 'vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import type { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { loadExternalMcpBridge } from '../agents/mcp-client';

@@ -11,8 +11,8 @@ import CapabilitySyntax from '@tano.page/workspace/workspace/components/Capabili
 import WorkspaceDeletionSettings from '@tano.page/workspace/workspace/components/WorkspaceDeletionSettings.vue';
 import WorkspaceGeneralSettings from '@tano.page/workspace/workspace/components/WorkspaceGeneralSettings.vue';
 import WorkspaceIcon from '@tano.page/workspace/workspace/components/WorkspaceIcon.vue';
-import { defaultCapabilities, defaultEditorPreferences, chineseInputOptions } from '@tano.page/editor/runtime';
-import type { EditorPreferences } from '@tano.page/editor/runtime';
+import { defaultCapabilities, defaultEditorPreferences, chineseInputOptions } from '@tano.page/protocol/editor-runtime';
+import type { EditorPreferences } from '@tano.page/protocol/editor-runtime';
 import type { CapabilityPatch } from '@tano.page/workspace/workspace/workspace-capabilities';
 import type { SettingsPageContext } from '../../runtime';
 import { defaultWorkspaceSettings } from '@tano.page/workspace/workspace/workspace-settings';

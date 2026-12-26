@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, inject, toRefs } from 'vue';
 import { List, ListTree, Pin, Puzzle, Search, X } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { vOutlineMotion } from '../outline/outline-motion';
 import { workbenchDocumentsKey, workbenchShellKey } from '@tano.page/workbench/shell/workbench-context';
-import { useOptionalRegion } from '@tano.page/workbench/shell/contributions/registry';
+import { useOptionalRegion } from '@tano.page/workbench/protocol-registry';
 const PluginSurface = useOptionalRegion('plugin-surface');
 import DocumentOutline from './DocumentOutline.vue';
 

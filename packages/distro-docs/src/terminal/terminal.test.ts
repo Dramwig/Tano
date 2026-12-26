@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { decodeBase64Bytes, extractShellLabel, stripAnsi } from './ansi';
+import { decodeBase64Bytes, extractShellLabel, normalizeTerminalTitle, stripAnsi } from './ansi';
 import { useTerminalStore } from './store';
+import { buildTerminalTheme, contrastRatio } from './theme';
 import { terminalContribution } from './distro/contribution';
 import {
   isTerminalTab,
@@ -68,6 +69,15 @@ describe('terminal helpers and store', () => {
     expect(stripAnsi('\x1b[32mhello\x1b[0m\r\nworld')).toBe('hello\nworld');
     expect(extractShellLabel('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe')).toBe('powershell');
     expect(extractShellLabel('/bin/zsh')).toBe('zsh');
+    expect(
+      normalizeTerminalTitle(
+        'C:\\Program Files\\WindowsApps\\Microsoft.PowerShell_7.7.1.0_x64__8wekyb3d8bbwe\\pwsh.exe',
+      ),
+    ).toBe('pwsh');
+    expect(normalizeTerminalTitle('Administrator: C:\\Windows\\System32\\cmd.exe')).toBe('cmd');
+    expect(normalizeTerminalTitle('C:\\Windows\\system32\\cmd.exe - npm run dev')).toBe('npm run dev');
+    expect(normalizeTerminalTitle('/opt/homebrew/bin/fish')).toBe('fish');
+    expect(normalizeTerminalTitle('npm run dev')).toBe('npm run dev');
     expect(new TextDecoder().decode(decodeBase64Bytes(Buffer.from('ok').toString('base64')))).toBe('ok');
   });
 
@@ -93,6 +103,11 @@ describe('terminal helpers and store', () => {
     expect(received).toEqual(['\x1b[36mready\x1b[0m\r\n']);
     expect(store.readOutput('term-1')).toContain('ready');
 
+    store.setTitle(
+      'term-1',
+      'C:\\Program Files\\WindowsApps\\Microsoft.PowerShell_7.7.1.0_x64__8wekyb3d8bbwe\\pwsh.exe',
+    );
+    expect(store.sessions['term-1'].title).toBe('pwsh');
     store.setTitle('term-1', 'npm run dev');
     expect(store.sessions['term-1'].title).toBe('npm run dev');
 
@@ -131,6 +146,7 @@ describe('terminal helpers and store', () => {
     expect(created?.resources?.[0]?.scheme).toBe('terminal');
     expect(created?.views?.[0]?.multiInstance).toBe(true);
     expect(created?.views?.[0]?.lifetime).toBe('open');
+    expect(created?.views?.[0]?.topbar).toBeUndefined();
     expect(created?.commands?.some((c) => c.id === 'terminal.new' && c.placement === 'new-tab')).toBe(true);
     expect(
       created?.agentTools?.map((tool) => ('name' in tool ? tool.name : tool.id)),
@@ -158,4 +174,68 @@ it('rejects queued output and exit events from a closed session with a reused ID
   mock.emitOutput('reused', 'current');
   expect(store.readOutput('reused')).toBe('current');
   await store.disposeAll();
+});
+
+describe('terminal theme palette', () => {
+  const ansiKeys = [
+    'black',
+    'red',
+    'green',
+    'yellow',
+    'blue',
+    'magenta',
+    'cyan',
+    'white',
+    'brightBlack',
+    'brightRed',
+    'brightGreen',
+    'brightYellow',
+    'brightBlue',
+    'brightMagenta',
+    'brightCyan',
+    'brightWhite',
+  ] as const;
+
+  it('provides a complete high-contrast ANSI palette and visible cursor on light backgrounds', () => {
+    const theme = buildTerminalTheme({
+      mode: 'light',
+      background: '#ffffff',
+      foreground: '#1f2328',
+    });
+
+    expect(theme.cursor).toBe('#1f2328');
+    expect(theme.cursorAccent).toBe('#ffffff');
+
+    for (const key of ansiKeys) {
+      const color = theme[key];
+      expect(color, `missing light ANSI color ${key}`).toBeTruthy();
+      const ratio = contrastRatio(color!, theme.background!);
+      expect(ratio, `low contrast for light ANSI ${key} (${color})`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('provides a complete readable ANSI palette on dark backgrounds', () => {
+    const theme = buildTerminalTheme({
+      mode: 'dark',
+      background: '#1f1f1e',
+      foreground: '#d8d7d4',
+    });
+
+    expect(theme.cursor).toBe('#d8d7d4');
+    expect(theme.cursorAccent).toBe('#1f1f1e');
+
+    for (const key of ansiKeys) {
+      const color = theme[key];
+      expect(color, `missing dark ANSI color ${key}`).toBeTruthy();
+      if (key === 'black') continue;
+      const ratio = contrastRatio(color!, theme.background!);
+      expect(ratio, `low contrast for dark ANSI ${key} (${color})`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('infers dark palette from background luminance even when mode is omitted', () => {
+    const theme = buildTerminalTheme({ background: '#18181b' });
+    expect(theme.foreground).toBe('#d8d7d4');
+    expect(contrastRatio(theme.brightWhite!, theme.background!)).toBeGreaterThanOrEqual(4.5);
+  });
 });

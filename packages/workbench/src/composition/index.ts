@@ -9,4 +9,4 @@ export * from './upgrade';
 export { createDesktopProfileBackend } from './desktop-backend';
 export * from './session';
 export { sandboxViewId } from '../kernel-host/sandbox-workbench/config';
-export { suggestResource, suggestModules } from './discovery';
+export { suggestResource, suggestMarketplaceResource, suggestModules } from './discovery';

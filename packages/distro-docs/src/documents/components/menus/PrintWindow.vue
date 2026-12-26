@@ -10,8 +10,9 @@ import { Printer, X } from 'lucide-vue-next';
 import { PRINT_CONTENT, PRINT_LOADED, PRINT_READY, printWindowRequest, type PrintWindowContent } from '../../io/print-window';
 import { defaultPrintSettings, printPageCss, printPapers, validPrintRanges } from '../../io/print-settings';
 import PdfPreview from '@tano.page/workspace/files/components/PdfPreview.vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import '@tano.page/workbench/styles.css';
+import '@tano.page/editor/layered.css';
 
 const request = printWindowRequest()!;
 const title = ref(t('正在准备打印…'));

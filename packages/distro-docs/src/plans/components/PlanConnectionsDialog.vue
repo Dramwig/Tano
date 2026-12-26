@@ -4,7 +4,7 @@ const { window, document } = useWindowContext();
 
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { resizeHeight, settleHeight } from '@tano.page/editor/motion';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { AlertTriangle, CalendarDays, Check, ChevronLeft, ChevronRight, ListTodo, RefreshCw, Trash2, Unlink, X } from 'lucide-vue-next';
 import { usePlanSyncStore } from '../sync/store';
@@ -14,7 +14,7 @@ import { parseCalendar } from '../sync/ical';
 import type { ImportPreview } from '../sync/ical';
 import { CONNECTION_COLORS, connectionColorCss, defaultConnectionColor, providers } from '../sync/types';
 import type { Account, Collection, ConnectionColor, ProviderId, SyncKind } from '../sync/types';
-import ModalBackdrop from '@tano.page/workbench/shell/components/ModalBackdrop.vue';
+import ModalBackdrop from '@tano.page/workbench/components/ModalBackdrop.vue';
 import PlanProviderIcon from './PlanProviderIcon.vue';
 
 const props = defineProps<{ initialKind: SyncKind }>();
@@ -255,6 +255,9 @@ const time = (value?: string) => value ? new Date(value).toLocaleString(uiLocale
         <div ref="contentSizer" class="connection-sizer">
         <div ref="contentInner" class="connection-content">
           <p v-if="error || sync.loadError" class="connection-alert is-error" role="alert"><AlertTriangle :size="14" /><span>{{ error || sync.loadError }}</span></p>
+          <p v-if="selectedProvider && sync.providerStrategyReady(selectedProvider) === false" class="connection-note" role="status">
+            {{ t('此服务的同步策略未启用。可在设置的功能模块中启用，当前使用默认同步规则。') }}
+          </p>
           <p v-if="message" class="connection-alert is-success" role="status"><Check :size="14" /><span>{{ message }}</span></p>
           <template v-if="!inFlow">
             <section v-if="activeConnections.length" class="connection-section" :aria-label="t('已连接的清单')">

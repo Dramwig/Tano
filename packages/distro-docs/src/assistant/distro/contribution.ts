@@ -5,8 +5,8 @@ import { attachDocumentPorts } from './ports/document-ports';
 import { attachRemoteMcp } from './ports/remote-mcp';
 import { Bot } from 'lucide-vue-next';
 import { defineAsyncComponent } from 'vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import { t } from '@tano.page/workbench/i18n';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import { attachInbox, inboxView } from './inbox-view';
 import { agentInboxKey } from '../agents/agent-controller';
 import { butterflyScope } from '../butterfly/butterfly';
@@ -44,6 +44,11 @@ export const assistantContribution: FactoryContributionDefinition = {
         home: true,
         component: AssistantPagePane,
         tab: { get label() { return t('助手'); }, icon: Bot },
+        async refresh({ tabId }) {
+          const assistant = getAssistant();
+          await assistant.reloadConnections();
+          if (assistant.isFullscreenTab(tabId)) return 'handled';
+        },
       }],
       navigation: [{
         id: 'assistant',
@@ -86,6 +91,13 @@ export const assistantContribution: FactoryContributionDefinition = {
         createInlineController: (deps) => useInlineAssistant(deps as unknown as InlineAssistantDeps),
         createPerchDirective: () => butterflyPerchDirective(useButterflyController()),
         openPage: (storeArg, id, create) => openAssistantPage((storeArg ?? store) as typeof store, getAssistant(), id, create),
+        async askInNewSession(prompt) {
+          const assistant = getAssistant();
+          if (!store.workspace || !assistant.available || assistant.loading) return;
+          openAssistantPage(store, assistant, undefined, true);
+          assistant.prompt = prompt;
+          await assistant.send();
+        },
         openForDocument(documentId, prompt) {
           const assistant = getAssistant();
           if (!documentId || !assistant.available || assistant.busy || assistant.applying || assistant.loading) return false;

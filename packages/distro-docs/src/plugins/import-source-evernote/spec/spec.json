@@ -1,0 +1,56 @@
+{
+  "specVersion": 1,
+  "moduleId": "import-source-evernote",
+  "moduleVersion": "1.0.0",
+  "goal": "Convert Evernote .enex archive bundles into workspace Markdown notes and streamed attachments via the import pipeline.",
+  "capabilitiesRequired": [],
+  "capabilitiesProvided": [
+    "service.import.source"
+  ],
+  "dataContracts": [
+    {
+      "id": "imported-enex-markdown",
+      "version": 1,
+      "storageTier": "workspace-files",
+      "paths": [
+        "**/*.md",
+        "assets/**"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "markdown": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "markdown"
+        ]
+      },
+      "compatibility": "additive"
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "import-source-evernote-describe",
+      "title": "Describe ENEX converter capabilities on isolated fixture",
+      "targetRoot": "module:import-source-evernote",
+      "sideEffects": "isolated-only",
+      "steps": [
+        {
+          "kind": "capability-call",
+          "target": "module:import-source-evernote/service.import.source",
+          "input": {
+            "op": "describe"
+          },
+          "expect": {
+            "ok": true
+          }
+        }
+      ]
+    }
+  ]
+}

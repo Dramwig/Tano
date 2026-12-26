@@ -1,27 +1,31 @@
 <script setup lang="ts">
 import './plugin-center.css';
-import { computed, getCurrentInstance, inject, ref, watch } from 'vue';
+import { computed, getCurrentInstance, inject, onScopeDispose, ref, watch } from 'vue';
 import type { Pinia } from 'pinia';
 import { Download, FileInput, Info, Keyboard, LoaderCircle, PanelsTopLeft, ShieldCheck, SquareTerminal, TriangleAlert } from 'lucide-vue-next';
-import { checkPluginCompatibility, type PluginInputRuleDefinition, type PluginMode } from '@tano.page/protocol';
+import { checkPluginCompatibility, comparePluginVersions, type PluginInputRuleDefinition, type PluginMode } from '@tano.page/protocol';
 import { inputRuleKey } from '@tano.page/editor/runtime';
 import { resolveEditorInputRulesRegistry } from '@tano.page/workbench/plugins/input-rules/registry';
-import { findDistroSandboxModule, tanoWorkbenchDistroManifest } from '../../../kernel-host/factory/distro-manifest';
+import { findDistroSandboxModule } from '@tano.page/workbench/kernel-host';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { isFeatureEnabled } from '@tano.page/workbench/features';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import { vEnterStagger } from '@tano.page/workbench/shell/layout/enter-stagger';
+import { t } from '@tano.page/workbench/i18n';
+import { vEnterStagger } from '@tano.page/workbench/shell-workbench';
 import { workbenchPrefsKey } from '@tano.page/workbench/shell/workbench-context';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { bundledPluginCatalog } from '@tano.page/workbench/plugins/catalog/plugin-catalog';
-import { pluginPermissionLabels as permissionLabels } from '@tano.page/workbench/plugins/catalog/plugin-permissions';
+import { PERSONAL_SPACE_ID } from '@tano.page/workspace/workspace/mounts';
+import { useDistroPluginCatalog } from '../../catalog/distro-catalog';
+import { pluginPermissionLabels as permissionLabels } from '@tano.page/workbench/plugins/permissions';
 import { userScopeUnsupportedReason } from '@tano.page/workbench/plugins/user-plugins';
 import { usePluginActions } from '../../use-plugin-actions';
+import { buildMarketplaceItems, sameCatalogRelease } from '../../catalog/marketplace-items';
+import CatalogReleaseDetails from '../../catalog/CatalogReleaseDetails.vue';
 import PluginIcon from '../PluginIcon.vue';
+import LoadingSkeleton from '@tano.page/workbench/components/LoadingSkeleton.vue';
 import PluginMaintenance from './PluginMaintenance.vue';
 import PluginSettingsForm from '../PluginSettingsForm.vue';
 import PluginTrustDialog from '../PluginTrustDialog.vue';
-const props = defineProps<{ pluginId: string; developerMode?: boolean }>();
+const props = defineProps<{ pluginId: string; sourceId?: string; developerMode?: boolean }>();
 const workbench = inject(workbenchPrefsKey, null);
 const isDeveloperMode = computed(() => props.developerMode ?? Boolean(workbench?.developerMode));
 const useRegistrySettings = computed(() => isFeatureEnabled('settingsRegistry'));
@@ -33,13 +37,16 @@ function openPluginSettingsInPanel() {
   };
 }
 const store = useWorkspaceStore();
+const isUnifiedSpace = computed(() => store.workspace?.id === PERSONAL_SPACE_ID);
 const runtime = useWorkbenchRuntime();
+const { manifest: distro, bundled } = useDistroPluginCatalog();
 const seedTick = ref(0);
 const seedBusy = ref(false);
 const activePinia =
   (getCurrentInstance()?.appContext.config.globalProperties.$pinia as Pinia | undefined) ?? null;
 const kernelSandboxEntry = computed(() => {
-  const entry = findDistroSandboxModule(props.pluginId);
+  if (props.sourceId) return undefined;
+  const entry = findDistroSandboxModule(props.pluginId, distro.value);
   return entry?.sandboxLoader?.format === 'kernel-sandbox' ? entry : undefined;
 });
 const kernelSandboxActive = computed(() => {
@@ -79,10 +86,64 @@ async function toggleKernelSandbox() {
     seedBusy.value = false;
   }
 }
+const remoteSource = computed(() =>
+  props.sourceId ? store.catalogSources.find(entry => entry.id === props.sourceId && entry.enabled) : undefined,
+);
+const remoteSourceResult = computed(() =>
+  props.sourceId ? store.loadedPluginCatalogs.find(entry => entry.source.id === props.sourceId) : undefined,
+);
+const marketEntry = computed(() => {
+  if (!props.sourceId) return undefined;
+  const source = remoteSourceResult.value;
+  return source && buildMarketplaceItems([], [source], store.installedPlugins, store.pluginHostEnvironment)
+    .find(item => item.manifest.id === props.pluginId);
+});
+const versionDigest = ref('');
+const installScope = ref<'workspace' | 'user'>('workspace');
+const remotePending = ref(false);
+const remoteCatalogLoading = ref(false);
+let remoteOperation = new AbortController();
+let remoteLoadOperation = new AbortController();
+const chosenRelease = computed(() => {
+  const remote = marketEntry.value?.remote;
+  return remote?.versions.find(release => release.integrity === versionDigest.value) ?? remote?.release;
+});
+watch([() => props.pluginId, () => props.sourceId, () => store.workspace?.id], () => {
+  remoteOperation.abort();
+  remoteOperation = new AbortController();
+  remotePending.value = false;
+  versionDigest.value = '';
+  installScope.value = store.workspace?.id === PERSONAL_SPACE_ID ? 'user' : 'workspace';
+}, { immediate: true });
+watch([() => props.sourceId, remoteSource, remoteSourceResult], ([sourceId, source, result]) => {
+  if (!sourceId || !source || result) {
+    remoteLoadOperation.abort();
+    remoteLoadOperation = new AbortController();
+    remoteCatalogLoading.value = false;
+    return;
+  }
+  if (remoteCatalogLoading.value) return;
+  remoteLoadOperation.abort();
+  remoteLoadOperation = new AbortController();
+  const signal = remoteLoadOperation.signal;
+  remoteCatalogLoading.value = true;
+  void store.loadPluginCatalogSource(sourceId, signal)
+    .catch(() => {})
+    .finally(() => {
+      if (!signal.aborted) remoteCatalogLoading.value = false;
+    });
+}, { immediate: true });
+onScopeDispose(() => {
+  remoteOperation.abort();
+  remoteLoadOperation.abort();
+});
+
 const detail = computed(() => {
+  if (props.sourceId) return chosenRelease.value?.manifest;
   const installed = store.installedPlugins.find((item) => item.manifest.id === props.pluginId)?.manifest;
   if (installed) return installed;
-  const fromCatalog = bundledPluginCatalog.find((item) => item.manifest.id === props.pluginId)?.manifest;
+  const fromCatalog = bundled.value.find((item) => item.manifest.id === props.pluginId)?.manifest ??
+    findDistroSandboxModule(props.pluginId, distro.value)?.sandboxLoader?.pluginManifest;
   if (fromCatalog) return fromCatalog;
   const seed = kernelSandboxEntry.value;
   if (!seed) return undefined;
@@ -90,7 +151,7 @@ const detail = computed(() => {
     manifestVersion: 1 as const,
     id: seed.id,
     name: seed.name ?? seed.id,
-    version: seed.version ?? tanoWorkbenchDistroManifest.version,
+    version: seed.version ?? distro.value.version,
     description: seed.description ?? '',
     objectTypes: [],
     relationTypes: [],
@@ -111,8 +172,59 @@ const {
   savePolicy,
   saveUserSettings,
   installFromCatalog,
-} = usePluginActions(detail);
+} = usePluginActions(detail, () => bundled.value);
 const trustDialogOpen = ref(false);
+const exactReleaseInstalled = computed(() =>
+  !!chosenRelease.value && sameCatalogRelease(selectedInstallation.value, chosenRelease.value),
+);
+const showInstalledReleaseState = computed(() => !props.sourceId || exactReleaseInstalled.value);
+const remoteAction = computed(() => {
+  const installed = selectedInstallation.value;
+  const release = chosenRelease.value;
+  if (!installed || !release) return t('安装所选版本');
+  const order = comparePluginVersions(release.manifest.version, installed.manifest.version);
+  return order > 0 ? t('升级到所选版本') : order < 0 ? t('降级到所选版本') : t('安装所选版本');
+});
+async function approveRelease() {
+  const release = chosenRelease.value;
+  const workspace = store.workspace?.id;
+  if (!release || release.status !== 'published' || !workspace || !exactReleaseInstalled.value ||
+    !needsDeviceAuthorization.value || remotePending.value) return;
+  const signal = remoteOperation.signal;
+  remotePending.value = true;
+  error.value = '';
+  try {
+    await store.approveCatalogInstallation(release.manifest.id, release.integrity, workspace, signal);
+  } catch (cause) {
+    if (!signal.aborted) error.value = cause instanceof Error ? cause.message : String(cause);
+  } finally {
+    if (!signal.aborted) remotePending.value = false;
+  }
+}
+async function installRemote() {
+  const release = chosenRelease.value;
+  const sourceId = props.sourceId;
+  const workspace = store.workspace?.id;
+  if (!release || !sourceId || !workspace || remotePending.value || exactReleaseInstalled.value ||
+    release.status !== 'published' || !compatibility.value.compatible ||
+    (installScope.value === 'workspace' ? !store.canManagePlugins : !!userScopeBlocked.value)) return;
+  const signal = remoteOperation.signal;
+  remotePending.value = true;
+  error.value = '';
+  status.value = '';
+  try {
+    await store.installFromCatalogSource(sourceId, release, workspace, signal, installScope.value);
+    if (signal.aborted) return;
+    status.value = t('已安装 {0}。', [release.manifest.version]);
+    if (release.manifest.manifestVersion === 2 && exactReleaseInstalled.value && needsDeviceAuthorization.value) {
+      await store.approveCatalogInstallation(release.manifest.id, release.integrity, workspace, signal);
+    }
+  } catch (cause) {
+    if (!signal.aborted) error.value = cause instanceof Error ? cause.message : String(cause);
+  } finally {
+    if (!signal.aborted) remotePending.value = false;
+  }
+}
 const needsDeviceAuthorization = computed(
   () =>
     Boolean(
@@ -183,13 +295,13 @@ const tabs = computed(() => [
   '详细信息',
   ...(detailViews.value.length || commands.value.length || fileHandlers.value.length || inputRules.value.length ? ['功能'] : []),
   ...(detail.value?.manifestVersion === 2 ? ['权限'] : []),
-  ...(selectedInstallation.value && !selectedInstallation.value.system ? ['设置'] : []),
+  ...(selectedInstallation.value && !selectedInstallation.value.system && (!props.sourceId || exactReleaseInstalled.value) ? ['设置'] : []),
 ]);
 const active = ref('详细信息');
 watch(tabs, (values) => {
   if (!values.includes(active.value)) active.value = values[0];
 });
-const catalogEntry = computed(() => bundledPluginCatalog.find((item) => item.manifest.id === props.pluginId));
+const catalogEntry = computed(() => bundled.value.find((item) => item.manifest.id === props.pluginId));
 const installKind = computed(() => {
   const item = selectedInstallation.value;
   if (!item) return kernelSandboxEntry.value ? t('内置模块') : '';
@@ -228,26 +340,55 @@ const modeLabels: Record<PluginMode, string> = {
       <p v-if="status" class="pd-notice" role="status">{{ status }}</p>
 
       <header class="pd-hero">
-        <PluginIcon :id="detail.id" :size="88" />
+        <PluginIcon
+          :id="detail.id"
+          :src="marketEntry?.icon"
+          :dark-src="marketEntry?.iconDark"
+          :background="marketEntry?.iconBackground ?? detail.iconBackground"
+          :size="88"
+        />
         <div class="pd-hero-copy">
           <h1>{{ detail.name }}</h1>
           <p v-if="detail.description" class="pd-summary">{{ detail.description }}</p>
           <div class="pd-meta">
             <span>v{{ detail.version }}</span>
-            <span v-if="installKind">{{ installKind }}</span>
+            <span v-if="marketEntry?.remote">{{ marketEntry.remote.source.kind === 'official' ? t(marketEntry.remote.source.label) : marketEntry.remote.source.label }}</span>
+            <span v-else-if="installKind">{{ installKind }}</span>
             <span v-else-if="catalogEntry">{{ t(catalogEntry.category.label) }}</span>
-            <span v-if="selectedInstallation" class="pd-state" :class="{ enabled: selectedInstallation.enabled }"
+            <span v-if="showInstalledReleaseState && selectedInstallation" class="pd-state" :class="{ enabled: selectedInstallation.enabled }"
               ><i aria-hidden="true" />{{ selectedInstallation.enabled ? t('已启用') : t('已停用') }}</span
             >
             <span v-else-if="kernelSandboxEntry" class="pd-state" :class="{ enabled: kernelSandboxActive }"
               ><i aria-hidden="true" />{{ kernelSandboxActive ? t('已启用') : t('已停用') }}</span
             >
-            <span v-if="needsDeviceAuthorization" class="pd-state pd-state-warn"
+            <span v-if="showInstalledReleaseState && needsDeviceAuthorization" class="pd-state pd-state-warn"
               ><i aria-hidden="true" />{{ t('待信任授权') }}</span
             >
           </div>
           <div class="detail-footer pd-actions">
-            <template v-if="selectedInstallation"
+            <template v-if="sourceId && chosenRelease">
+              <label>{{ t('选择版本') }}
+                <select :value="chosenRelease.integrity" :aria-label="t('目录插件版本')" :disabled="remotePending"
+                  @change="versionDigest = ($event.target as HTMLSelectElement).value">
+                  <option v-for="version in marketEntry?.remote?.versions" :key="version.integrity" :value="version.integrity">
+                    {{ version.manifest.version }}{{ version.status === 'withdrawn' ? t('（已撤回）') : version === marketEntry?.remote?.recommended ? t('（推荐）') : '' }}
+                  </option>
+                </select>
+              </label>
+              <label>{{ t('安装范围') }}
+                <select v-model="installScope" :aria-label="t('目录插件安装范围')" :disabled="remotePending">
+                  <option value="workspace">{{ t('当前工作区（随工作区同步）') }}</option>
+                  <option value="user" :disabled="!!userScopeBlocked">{{ t('全局插件（跨工作区生效）') }}</option>
+                </select>
+              </label>
+              <button v-if="chosenRelease.status === 'published' && exactReleaseInstalled && needsDeviceAuthorization" type="button" class="pc-button pc-primary"
+                :disabled="remotePending" @click="approveRelease">{{ t('信任并授权运行') }}</button>
+              <button v-else type="button" class="pc-button pc-primary"
+                :disabled="remotePending || exactReleaseInstalled || !compatibility.compatible || chosenRelease.status !== 'published' ||
+                  (installScope === 'workspace' ? !store.canManagePlugins : !!userScopeBlocked)"
+                @click="installRemote">{{ remotePending ? t('正在校验并安装…') : chosenRelease.status === 'withdrawn' ? t('已撤回') : exactReleaseInstalled ? t('已安装此版本') : remoteAction }}</button>
+            </template>
+            <template v-else-if="selectedInstallation"
               ><button
                 v-if="needsDeviceAuthorization"
                 class="pc-button pc-primary"
@@ -284,15 +425,15 @@ const modeLabels: Record<PluginMode, string> = {
             </template><template v-else>
               <button
                 class="pc-button pc-primary"
-                :disabled="busy || !store.canManagePlugins"
-                @click="installFromCatalog(detail, 'workspace')"
+                :disabled="busy || (!catalogEntry?.factorySandboxed && !isUnifiedSpace && !store.canManagePlugins)"
+                @click="installFromCatalog(detail, isUnifiedSpace && !userScopeBlocked ? 'user' : 'workspace')"
               >
                 <Download v-if="!busy" :size="15" /><LoaderCircle v-else class="pc-spin" :size="15" />{{
                   busy ? t('正在安装…') : t('安装插件')
                 }}
               </button>
               <button
-                v-if="!userScopeBlocked"
+                v-if="!catalogEntry?.factorySandboxed && !userScopeBlocked && !isUnifiedSpace"
                 class="pc-button pc-secondary"
                 :disabled="busy"
                 @click="installFromCatalog(detail, 'user')"
@@ -304,6 +445,11 @@ const modeLabels: Record<PluginMode, string> = {
         </div>
       </header>
 
+      <CatalogReleaseDetails v-if="marketEntry?.remote && chosenRelease && active === tabKeys.details"
+        :release="chosenRelease" :publisher="marketEntry.remote.publisher" :installed="selectedInstallation"
+        :workspace="store.workspace?.name" />
+      <p v-if="sourceId && userScopeBlocked && installScope === 'user'" class="pd-notice" role="status">{{ userScopeBlocked }}</p>
+      <p v-if="sourceId && installScope === 'workspace' && !store.canManagePlugins" class="pd-notice" role="status">{{ t('需要工作区管理员安装或更新插件。') }}</p>
       <p v-if="!compatibility.compatible" role="alert" class="pd-notice pd-warning">
         <TriangleAlert :size="15" aria-hidden="true" /><span>{{ compatibility.reason }}</span>
       </p>
@@ -483,7 +629,7 @@ const modeLabels: Record<PluginMode, string> = {
                 }}
               </p>
               <div
-                v-if="selectedInstallation && !selectedInstallation.system && !selectedInstallation.factory"
+                v-if="!sourceId && selectedInstallation && !selectedInstallation.system && !selectedInstallation.factory"
                 class="pd-inline-actions"
               >
                 <button class="pc-button pc-secondary" @click="authorize(!selectedInstallation.authorized)">
@@ -501,7 +647,7 @@ const modeLabels: Record<PluginMode, string> = {
                   {{ t('在我的全部个人工作区授权此版本') }}
                 </button>
               </div>
-              <p v-if="selectedInstallation?.globallyAuthorized" class="pd-hint">
+              <p v-if="showInstalledReleaseState && selectedInstallation?.globallyAuthorized" class="pd-hint">
                 {{ t('此精确版本已授权在你可管理的个人工作区自动运行；非管理员的团队工作区仍需单独授权。') }}
               </p>
               <p
@@ -662,7 +808,7 @@ const modeLabels: Record<PluginMode, string> = {
       </div>
     </div>
     <PluginTrustDialog
-      v-if="trustDialogOpen && needsDeviceAuthorization && detail && selectedInstallation"
+      v-if="!sourceId && trustDialogOpen && needsDeviceAuthorization && detail && selectedInstallation"
       :manifest="detail"
       :scope="selectedInstallation.scope"
       :can-authorize-all-workspaces="
@@ -675,8 +821,17 @@ const modeLabels: Record<PluginMode, string> = {
       @confirm="confirmTrust"
     />
   </article>
+  <div v-else-if="sourceId && remoteCatalogLoading" class="pd-shell">
+    <LoadingSkeleton :rows="5" />
+  </div>
+  <p v-else-if="sourceId && remoteSourceResult?.error" class="pd-notice pd-error" role="alert">{{ remoteSourceResult.error }}</p>
+  <p v-else-if="sourceId" class="pd-notice" role="status">{{ t('此插件目录源不可用。') }}</p>
 </template>
 <style scoped>
+.pd-catalog-icon { width: 88px; height: 88px; object-fit: contain; border-radius: 14px; }
+.pd-actions label { display: grid; gap: 4px; font-size: 12px; }
+.pd-actions select { max-width: 100%; padding: 5px; border: 1px solid var(--line); border-radius: 6px; }
+
 .plugin-detail-page {
   height: 100%;
   overflow: auto;

@@ -12,7 +12,7 @@ import '../../kernel-host/factory/distro-manifest';
 import { WorkspacePluginHost } from '@tano.page/workbench/plugins/workspace-plugins';
 import { factorySandboxPlugin, factorySandboxPluginIds, systemPluginIds } from '@tano.page/workbench/plugins/system';
 import { installUserPlugin } from '@tano.page/workbench/plugins/user-plugins';
-import { PluginPackageCache } from '@tano.page/workbench/plugins/catalog/packages';
+import { PluginPackageCache } from '@tano.page/workbench/plugins/packages';
 import {
   factorySandboxMigrationMarkerKey,
   migrateFactorySandboxModulesForWorkspace,

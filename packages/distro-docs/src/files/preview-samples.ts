@@ -1,5 +1,5 @@
 import { referenceSyntax, type ReferenceTarget } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import landscape from '../assets/preview-landscape.svg';
 
 export function previewTargets(): ReferenceTarget[] {

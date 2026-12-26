@@ -51,10 +51,13 @@
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 8px;
-  padding: 16px 10px 4px;
+  padding: 16px 0 0;
   box-shadow: 0 12px 28px #0f0f0f10;
   pointer-events: auto;
   overscroll-behavior: contain;
+}
+.inspector-outline .outline {
+  padding: 0 10px 4px;
 }
 .inspector-outline .outline::-webkit-scrollbar {
   display: none;
@@ -72,6 +75,15 @@
   box-shadow: none;
   scrollbar-width: none;
   pointer-events: auto;
+}
+.inspector-hover-outline:not(:hover):not(:focus-within):not([data-outline-closing]) .outline {
+  padding: 0;
+}
+.inspector-hover-outline:not(:hover):not(:focus-within):not([data-outline-closing]) .outline > .tano-scrollbars,
+.inspector-outline[data-outline-animating] .outline > .tano-scrollbars {
+  opacity: 0;
+  visibility: hidden;
+  transition: none;
 }
 .inspector-tabs {
   height: 44px;
@@ -115,7 +127,7 @@
   flex-shrink: 0;
   align-items: center;
   gap: 3px;
-  padding: 0 3px 9px 10px;
+  padding: 0 13px 9px 20px;
 }
 .outline-controls > span {
   flex: 1;
@@ -146,6 +158,9 @@
   border: 1px solid var(--line);
   border-radius: 6px;
   color: var(--muted);
+}
+.inspector-outline .outline-search {
+  margin: 0 13px 9px;
 }
 .outline-search input {
   width: 100%;

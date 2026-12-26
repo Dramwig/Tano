@@ -1,18 +1,40 @@
 use super::{
     hash,
     identity::{assert_workspace_identity, database},
-    is_data_table, is_markdown, modified,
+    is_markdown, is_structured_doc, modified,
     path_guard::{ensure_file_parent, is_workspace_data_path, resolve, resolve_storage},
     Snapshot, WriteResult, MAX_DOCUMENT_BYTES, MAX_WORKSPACE_ENTRIES,
 };
-use crate::error::NativeError;
 pub use crate::temporary::temporary;
+use crate::{error::NativeError, SessionMode};
 use rusqlite::params;
-use std::{fs, path::Path};
+use std::{fs, io::Read, path::Path};
+
+/// Bounded regular-file reader that rejects symlinks and oversized payloads.
+pub fn read_bounded(path: &Path, limit: usize) -> Result<Vec<u8>, String> {
+    let metadata = fs::symlink_metadata(path).map_err(|_| "目标文件已不可用")?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() || metadata.len() > limit as u64 {
+        return Err("需要普通文件，且文件不能超过容量限制".into());
+    }
+    let mut result = Vec::new();
+    fs::File::open(path)
+        .map_err(|_| "无法读取目标文件")?
+        .take(limit as u64 + 1)
+        .read_to_end(&mut result)
+        .map_err(|_| "无法读取目标文件")?;
+    if result.len() > limit {
+        return Err("目标文件超过容量限制".into());
+    }
+    Ok(result)
+}
 
 /// Unlike recycling a directory, this never removes hidden or concurrently added children.
 pub fn remove_empty_folder(root: &Path, workspace_id: &str, relative: &str) -> Result<(), String> {
     assert_workspace_identity(root, workspace_id)?;
+    remove_user_folder(root, relative)
+}
+
+pub(crate) fn remove_user_folder(root: &Path, relative: &str) -> Result<(), String> {
     let target = resolve(root, relative, true)?;
     if fs::symlink_metadata(root.join(relative))
         .map_err(|e| e.to_string())?
@@ -28,6 +50,11 @@ pub fn remove_empty_folder(root: &Path, workspace_id: &str, relative: &str) -> R
         return Err(NativeError::InvalidPath("只能移除空文件夹").into());
     }
     fs::remove_dir(target).map_err(|e| format!("文件夹不为空或无法移除：{e}"))
+}
+
+fn is_conflict_copy(path: &Path) -> bool {
+    path.extension().is_some_and(|ext| ext == "json")
+        && path.ancestors().any(|p| p.ends_with(".tano/conflicts"))
 }
 
 fn is_workspace_module_package_file(path: &Path) -> bool {
@@ -58,8 +85,9 @@ pub(crate) fn read_workspace_input(path: &Path) -> Result<Snapshot, String> {
 
 pub fn read(path: &Path) -> Result<Snapshot, String> {
     if !is_markdown(path)
-        && !is_data_table(path)
+        && !is_structured_doc(path)
         && !is_workspace_module_package_file(path)
+        && !is_conflict_copy(path)
         && path.file_name().is_none_or(|name| {
             name != "capabilities.json"
                 && !name.to_string_lossy().ends_with(".tano.json")
@@ -119,8 +147,9 @@ pub(crate) fn validate_create_input(path: &Path, content: &str, code: bool) -> R
         return Ok(());
     }
     if !is_markdown(path)
-        && !is_data_table(path)
+        && !is_structured_doc(path)
         && !is_workspace_module_package_file(path)
+        && !is_conflict_copy(path)
         && path.file_name().is_none_or(|name| {
             name != "capabilities.json"
                 && !name.to_string_lossy().ends_with(".tano.json")
@@ -282,7 +311,7 @@ pub fn write(path: &Path, content: &str, expected: &str) -> Result<WriteResult, 
 }
 
 #[cfg(windows)]
-fn rename_noclobber(source: &Path, destination: &Path) -> Result<(), String> {
+fn rename_noclobber(source: &Path, destination: &Path) -> std::io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
     let from: Vec<u16> = source.as_os_str().encode_wide().chain(Some(0)).collect();
@@ -293,16 +322,16 @@ fn rename_noclobber(source: &Path, destination: &Path) -> Result<(), String> {
         .collect();
     // Without MOVEFILE_REPLACE_EXISTING, a concurrent destination creation fails safely.
     if unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), 0) } == 0 {
-        return Err(std::io::Error::last_os_error().to_string());
+        return Err(std::io::Error::last_os_error());
     }
     Ok(())
 }
 
 #[cfg(any(target_os = "android", target_os = "linux"))]
-fn rename_noclobber(source: &Path, destination: &Path) -> Result<(), String> {
+fn rename_noclobber(source: &Path, destination: &Path) -> std::io::Result<()> {
     use std::{ffi::CString, os::unix::ffi::OsStrExt};
-    let from = CString::new(source.as_os_str().as_bytes()).map_err(|e| e.to_string())?;
-    let to = CString::new(destination.as_os_str().as_bytes()).map_err(|e| e.to_string())?;
+    let from = CString::new(source.as_os_str().as_bytes())?;
+    let to = CString::new(destination.as_os_str().as_bytes())?;
     // renameat2 preserves the inode and atomically refuses an existing destination.
     // Android API 26–29 needs the syscall because Bionic lacks the wrapper.
     // SAFETY: both C strings outlive the syscall; no pointer is retained.
@@ -317,20 +346,20 @@ fn rename_noclobber(source: &Path, destination: &Path) -> Result<(), String> {
         )
     };
     if result != 0 {
-        return Err(std::io::Error::last_os_error().to_string());
+        return Err(std::io::Error::last_os_error());
     }
     Ok(())
 }
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-fn rename_noclobber(source: &Path, destination: &Path) -> Result<(), String> {
+fn rename_noclobber(source: &Path, destination: &Path) -> std::io::Result<()> {
     use std::{ffi::CString, os::unix::ffi::OsStrExt};
-    let from = CString::new(source.as_os_str().as_bytes()).map_err(|e| e.to_string())?;
-    let to = CString::new(destination.as_os_str().as_bytes()).map_err(|e| e.to_string())?;
+    let from = CString::new(source.as_os_str().as_bytes())?;
+    let to = CString::new(destination.as_os_str().as_bytes())?;
     // renamex_np with RENAME_EXCL atomically moves both files and directories without clobbering.
     let result = unsafe { libc::renamex_np(from.as_ptr(), to.as_ptr(), libc::RENAME_EXCL) };
     if result != 0 {
-        return Err(std::io::Error::last_os_error().to_string());
+        return Err(std::io::Error::last_os_error());
     }
     Ok(())
 }
@@ -342,11 +371,11 @@ fn rename_noclobber(source: &Path, destination: &Path) -> Result<(), String> {
     target_os = "macos",
     target_os = "ios"
 )))]
-fn rename_noclobber(source: &Path, destination: &Path) -> Result<(), String> {
-    fs::hard_link(source, destination).map_err(|e| e.to_string())?;
+fn rename_noclobber(source: &Path, destination: &Path) -> std::io::Result<()> {
+    fs::hard_link(source, destination)?;
     if let Err(error) = fs::remove_file(source) {
         let _ = fs::remove_file(destination);
-        return Err(error.to_string());
+        return Err(error);
     }
     Ok(())
 }
@@ -358,12 +387,25 @@ pub fn rename(
     to: &str,
     cache: &Path,
 ) -> Result<(), String> {
+    rename_mode(root, workspace_id, from, to, cache, SessionMode::Managed)
+}
+
+pub(crate) fn rename_mode(
+    root: &Path,
+    workspace_id: &str,
+    from: &str,
+    to: &str,
+    cache: &Path,
+    mode: SessionMode,
+) -> Result<(), String> {
+    mode.check_path(from)?;
+    mode.check_path(to)?;
     let source = resolve(root, from, true)?;
     let destination = resolve(root, to, false)?;
-    if !source.is_file() || !(is_markdown(&destination) || is_data_table(&destination)) {
+    if !source.is_file() || !(is_markdown(&destination) || is_structured_doc(&destination)) {
         return Err(NativeError::UnsupportedFormat("只能重命名 Markdown 文件和数据表").into());
     }
-    move_entry(root, workspace_id, from, to, cache)
+    move_entry_mode(root, workspace_id, from, to, cache, mode)
 }
 
 pub fn move_entry(
@@ -373,6 +415,19 @@ pub fn move_entry(
     to: &str,
     cache: &Path,
 ) -> Result<(), String> {
+    move_entry_mode(root, workspace_id, from, to, cache, SessionMode::Managed)
+}
+
+pub(crate) fn move_entry_mode(
+    root: &Path,
+    workspace_id: &str,
+    from: &str,
+    to: &str,
+    cache: &Path,
+    mode: SessionMode,
+) -> Result<(), String> {
+    mode.check_path(from)?;
+    mode.check_path(to)?;
     if from == to || to.starts_with(&format!("{from}/")) {
         return Err(NativeError::InvalidPath("不能将文件夹移动到自身或子文件夹").into());
     }
@@ -398,8 +453,10 @@ pub fn move_entry(
             params![workspace_id, to, destination_prefix],
         )
         .map_err(|e| e.to_string())?;
-    crate::identity_manifest::begin_move(root, workspace_id, cache, from, to)?;
-    rename_noclobber(&source, &destination)?;
+    if mode == SessionMode::Managed {
+        crate::identity_manifest::begin_move(root, workspace_id, cache, from, to)?;
+    }
+    rename_noclobber(&source, &destination).map_err(|e| e.to_string())?;
     let source_prefix = format!("{from}/");
     transaction
         .execute(
@@ -408,7 +465,94 @@ pub fn move_entry(
         )
         .map_err(|e| e.to_string())?;
     transaction.commit().map_err(|e| e.to_string())?;
-    crate::identity_manifest::recover_move(root, workspace_id, cache)?;
+    if mode == SessionMode::Managed {
+        crate::identity_manifest::recover_move(root, workspace_id, cache)?;
+    }
+    Ok(())
+}
+
+/// Move a single file under the session lock. Both mounts share this index.
+/// A cross-volume copy must succeed and still match the source before recycling.
+#[cfg(desktop)]
+pub(crate) fn move_between_mounts(
+    source: &crate::Session,
+    destination: &crate::Session,
+    from: &str,
+    to: &str,
+    cache: &Path,
+) -> Result<(), String> {
+    if source.mode != SessionMode::Mount
+        || destination.mode != SessionMode::Mount
+        || source.id == destination.id
+    {
+        return Err("仅支持在两个本地挂载目录之间移动文件".into());
+    }
+    let src = resolve(&source.root, from, true)?;
+    if !src.is_file() {
+        return Err("跨目录移动仅支持普通文件".into());
+    }
+    let dst = super::ensure_user_file_parent(&destination.root, to)?;
+    if dst.exists() {
+        return Err(NativeError::AlreadyExists("目标名称已经存在").into());
+    }
+    let mut db = database(cache)?;
+    let tx = db
+        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .map_err(|e| e.to_string())?;
+    let id: String = tx
+        .query_row(
+            "SELECT id FROM files WHERE workspace_id=?1 AND path=?2 AND deleted=0",
+            params![source.id, from],
+            |r| r.get(0),
+        )
+        .map_err(|_| "源文件身份已变化，请刷新后重试")?;
+    tx.execute(
+        "DELETE FROM files WHERE workspace_id=?1 AND path=?2",
+        params![destination.id, to],
+    )
+    .map_err(|e| e.to_string())?;
+    tx.execute(
+        "UPDATE files SET workspace_id=?3,path=?4 WHERE workspace_id=?1 AND path=?2",
+        params![source.id, from, destination.id, to],
+    )
+    .map_err(|e| e.to_string())?;
+    tx.execute(
+        "DELETE FROM reference_ids WHERE workspace_id=?1 AND id=?2",
+        params![source.id, id],
+    )
+    .map_err(|e| e.to_string())?;
+    super::claim_reference_id(&tx, &destination.id, &id)?;
+    if let Err(error) = rename_noclobber(&src, &dst) {
+        // Match the previous text-document copy/recycle behavior across volumes.
+        // Never retry a failed rename by replacing a destination.
+        if error.kind() != std::io::ErrorKind::CrossesDevices {
+            return Err(error.to_string());
+        }
+        let snapshot = if super::is_editable_code_path(&src) {
+            read_code(&src)?
+        } else {
+            read(&src)?
+        };
+        let code = super::is_editable_code_path(&dst);
+        validate_create_input(&dst, &snapshot.content, code)?;
+        create_atomic(&dst, snapshot.content.as_bytes())?;
+        for path in [&dst, &src] {
+            let bytes = read_bounded(path, MAX_DOCUMENT_BYTES as usize)?;
+            if hash(&bytes) != snapshot.hash {
+                return Err("移动期间文件已变化，两个副本均已保留".into());
+            }
+        }
+        trash::delete(&src).map_err(|e| format!("已复制文件，源文件未能移入回收站：{e}"))?;
+    }
+    tx.commit().map_err(|e| e.to_string())
+}
+
+/// Keep deleted identities reserved, including children recycled with a folder.
+pub(crate) fn mark_deleted(cache: &Path, workspace: &str, path: &str) -> Result<(), String> {
+    database(cache)?.execute(
+        "UPDATE files SET deleted=1 WHERE workspace_id=?1 AND (path=?2 OR substr(path,1,length(?2)+1)=?2 || '/')",
+        params![workspace, path],
+    ).map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -467,7 +611,7 @@ pub fn duplicate_entry(root: &Path, from: &str) -> Result<String, String> {
         .file_name()
         .and_then(|name| name.to_str())
         .ok_or("文件名包含无法复制的字符")?;
-    let (stem, extension) = if metadata.is_file() && is_data_table(&source) {
+    let (stem, extension) = if metadata.is_file() && is_structured_doc(&source) {
         name.split_at(name.len() - ".table.json".len())
     } else if metadata.is_file() {
         match name.rfind('.') {

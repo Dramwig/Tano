@@ -2,8 +2,8 @@
 import { useWindowContext } from '@tano.page/workbench/windows/context';
 const { window, document } = useWindowContext();
 const getComputedStyle = (element: Element, pseudo?: string | null) => window.getComputedStyle(element, pseudo);
-import LoadingSkeleton from '@tano.page/workbench/shell/components/LoadingSkeleton.vue';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import LoadingSkeleton from '@tano.page/workbench/components/LoadingSkeleton.vue';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import { onBeforeUnmount, ref, TransitionGroup, watch } from 'vue';
 import { animate } from 'motion/mini';
 import { springEasing } from '@tano.page/editor/motion';

@@ -7,7 +7,7 @@ import AssistantConnectionStatus from './AssistantConnectionStatus.vue';
 import { Gauge, LoaderCircle, TriangleAlert } from 'lucide-vue-next';
 import type { AssistantConnection, AssistantQuotaResult } from '@tano.page/protocol';
 import { useAssistantStore } from '../../store';
-import { uiLocale, t } from '@tano.page/workbench/i18n/i18n';
+import { uiLocale, t } from '@tano.page/workbench/i18n';
 const props = defineProps<{ connection: AssistantConnection; request?: number }>();
 const emit = defineEmits<{ loading: [boolean] }>();
 const assistant = useAssistantStore();

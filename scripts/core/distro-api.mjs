@@ -24,7 +24,9 @@ const printer = ts.createPrinter({ removeComments: true, newLine: ts.NewLineKind
 const services = new Set([
   'WORKBENCH_API_VERSION', 'isCompatibleWorkbenchApi',
   'DistroProductIdentity', 'DistroDefaultLayout', 'DistroFeatureDeclaration',
-  'DistroNativeRequirements', 'DistroManifestMetadata', 'DistroManifest',
+  'DistroNativeRequirements', 'DistroManifestMetadata', 'DistroManifest', 'DistroModuleEntry', 'DistroModuleExposure',
+  'distroEntryExposure', 'listDistroMarketplaceModules', 'listDistroBuiltinSandboxModules',
+  'listDistroCompanionModules', 'listDistroExperimentalModules', 'DescribedDistroModule',
   'ResourceSchemeContribution', 'BufferProviderContribution', 'ViewSlotContribution',
   'AgentToolContribution',
   'ObjectRecord', 'PersonalPlanDraft', 'WorkbenchPlansService',

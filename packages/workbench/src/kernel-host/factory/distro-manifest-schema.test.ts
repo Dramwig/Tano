@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DISTRO_MANIFEST_VERSION,
+  distroEntryExposure,
   resolveDistroModules,
   validateDistroManifest,
   type DistroManifest,
@@ -21,7 +22,7 @@ function baseManifest(): DistroManifest {
     shell: ['tano.workbench'],
     modules: [
       { id: 'tano.second', order: 20, requires: ['workbench.factory.regions'] },
-      { id: 'tano.first', order: 10, requires: ['workbench.factory.tab-views'] },
+      { id: 'tano.first', order: 10, requires: ['workbench.views'] },
       { id: 'tano.desktop-only', order: 15, platforms: ['desktop'], feature: 'desktopMail' },
       { id: 'tano.web-only', order: 25, platforms: ['web'] },
     ],
@@ -59,6 +60,19 @@ describe('distro-manifest', () => {
     expect(() =>
       validateDistroManifest({ ...base, manifestVersion: 2 as never }),
     ).toThrow(/Unsupported distribution manifestVersion/);
+  });
+
+  it('validates exposure and host references independently of module order', () => {
+    const base = baseManifest();
+    const module = { id: 'tano.display', exposure: 'companion', hostModule: 'tano.first' } as const;
+    const validated = validateDistroManifest({ ...base, modules: [module, ...base.modules] });
+    expect(validated.modules[0]).toMatchObject(module);
+    expect(distroEntryExposure(validated.modules[0]!)).toBe('companion');
+    expect(distroEntryExposure({ domain: 'trusted' })).toBe('builtin');
+    for (const hostModule of ['tano.display', 'tano.absent', 'bad ID']) {
+      expect(() => validateDistroManifest({ ...base, modules: [{ ...module, hostModule }] })).toThrow(/hostModule/);
+    }
+    expect(() => validateDistroManifest({ ...base, modules: [{ ...module, exposure: 'unknown' as never }] })).toThrow(/exposure/);
   });
 
   it('filters by platform and feature flag and sorts deterministically by order', () => {

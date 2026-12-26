@@ -34,12 +34,12 @@ import {
   type FileMetadataState,
 } from '../files/file-metadata';
 import { recordHelpCompleted, recordHelpPlanEdit } from '@tano.page/workbench/help/help-checklist';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { InstalledObjectPlugin } from '@tano.page/workbench/stores/ports/workspace-plugins-port';
 import type {
   WorkspaceDocumentTemplate,
   WorkspaceTemplatesRuntime,
-} from '@tano.page/workbench/stores/ports/workspace-templates-port';
+} from './ports/workspace-templates-port';
 import type { Activity, ObjectRecord } from './workspace-types';
 
 export type WorkspaceRelationChange =

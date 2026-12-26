@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { effectScope, ref, shallowRef, type Ref, type ShallowRef } from 'vue';
-import type { WorkspaceCapabilities } from '@tano.page/editor/runtime';
+import type { WorkspaceCapabilities } from '@tano.page/protocol/editor-runtime';
 import type {
   AssistantPreview,
   AssistantProposal,

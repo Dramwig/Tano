@@ -19,7 +19,7 @@ import {
 } from 'lucide-vue-next';
 import ShortcutHint from '@tano.page/editor/shortcut-hint';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { OpenDocument } from '@tano.page/workspace/stores/workspace-types';
 import {
   workbenchDocumentsKey,
@@ -31,7 +31,7 @@ import DocumentExportMenu from './DocumentExportMenu.vue';
 import DocumentGlobalMenu from './DocumentGlobalMenu.vue';
 import DocumentPrintButton from './DocumentPrintButton.vue';
 import PageDisplayOptions from '@tano.page/workbench/shell/components/toolbar/PageDisplayOptions.vue';
-import { useOptionalRegion } from '@tano.page/workbench/shell/contributions/registry';
+import { useOptionalRegion } from '@tano.page/workbench/protocol-registry';
 const PluginMenu = useOptionalRegion('plugin-menu');
 
 defineProps<{
@@ -121,6 +121,7 @@ const { historyPage, historyPanel, removeDocument } = toRefs(modals);
       :ref="setDocumentMenuElement"
       class="dropdown compact-action-menu document-dropdown"
       data-surface-role="popover"
+      @contextmenu.stop.prevent
       @keydown="documentMenuKeydown"
     >
       <component :is="PluginMenu" v-if="PluginMenu" location="document" :file-id="active.id" @selected="menu = false" />

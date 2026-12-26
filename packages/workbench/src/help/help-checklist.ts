@@ -1,9 +1,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
-import type { ReferenceTarget, WorkspaceObject } from '@tano.page/protocol';
-import { referenceKey } from '@tano.page/protocol';
-import { contentReferences } from '@tano.page/editor/content-references';
+import { isActionableTask, isPlanCompleted, isPlanObject, validEventDate, validEventTime, type WorkspaceObject } from '@tano.page/protocol';
 import { helpChecklist, selectHelpLesson, type HelpAvailability, type HelpChecklistId, type HelpContext, type HelpLessonCursor } from './help-content';
-import { helpMarkdownSnapshot, markdownMilestones, newMarkdownMilestones, planMilestones } from './help-milestones';
+export type { HelpChecklistId } from './help-content';
 
 // Automatic milestones do not inherit the old manually checked v1 progress.
 export const helpChecklistKey = 'tano.preference.helpChecklist.v2';
@@ -53,26 +51,17 @@ export function recordHelpCompleted(...ids: HelpChecklistId[]) {
   window.dispatchEvent(new CustomEvent(changedEvent, { detail: fresh }));
 }
 
-/** Called for an accepted local edit, never for loading or receiving document content. */
-export function recordHelpDocumentEdit(id: string, before: string, after: string, targets: readonly ReferenceTarget[]) {
-  if (typeof window === 'undefined' || before.trim() === after.trim() || !after.trim()) return;
-  recordHelpCompleted('welcome', 'empty-document');
-  const completed = readHelpCompleted();
-  if (markdownMilestones.some(id => !completed.includes(id))) {
-    try { recordHelpCompleted(...newMarkdownMilestones(before, after)); }
-    catch { /* An unfinished syntax fragment must never interrupt the editor. */ }
-  }
-  if (completed.includes('document')) return;
-  const source = targets.find(target => target.type === 'document' && target.id === id);
-  if (!source) return;
-  try {
-    const links = (content: string) => contentReferences(targets, new Map([[referenceKey(source), content]]),
-      content => helpMarkdownSnapshot(content).links)
-      .filter(edge => edge.target.type === 'document' && edge.target.id !== id && !edge.missing && !edge.archived)
-      .map(edge => referenceKey(edge.target));
-    const previous = new Set(links(before));
-    if (links(after).some(key => !previous.has(key))) recordHelpCompleted('document');
-  } catch { /* Guidance must never interrupt editing malformed or partial Markdown. */ }
+/** Receives only successfully saved user changes, not hydrated or remote records. */
+export function planMilestones(before: WorkspaceObject | undefined, after: WorkspaceObject): HelpChecklistId[] {
+  if (!isPlanObject(after)) return [];
+  const result: HelpChecklistId[] = before ? [] : ['plan'];
+  const previous = before?.properties ?? {}, current = after.properties;
+  if ((validEventDate(current.date) && current.date !== previous.date) ||
+      (validEventTime(current.start) && validEventTime(current.end) &&
+       (current.start !== previous.start || current.end !== previous.end))) result.push('plan-date');
+  if (after.description.trim() && after.description !== before?.description) result.push('plan-description');
+  if (isActionableTask(after) && isPlanCompleted(after) && !(before && isPlanCompleted(before))) result.push('plan-complete');
+  return result;
 }
 
 export function recordHelpPlanEdit(before: WorkspaceObject | undefined, after: WorkspaceObject) {

@@ -64,4 +64,4 @@ it.runIf(process.platform === 'win32')('roundtrips through Windows DPAPI', () =>
   const ciphertext = protectToken('test-only-not-a-real-credential');
   expect(ciphertext).not.toContain('test-only');
   expect(protectToken(ciphertext, true)).toBe('test-only-not-a-real-credential');
-});
+}, 20_000); // Both directions start a real Windows PowerShell process.

@@ -17,7 +17,7 @@ export function registerWorkbenchExtensionContributions(
   registry.register({
     id: 'workbench.extensions',
     contributions: {
-      tabViews: extensions.views?.map(view => ({
+      views: extensions.views?.map(view => ({
         id: view.id,
         component: view.component,
         tab: view,

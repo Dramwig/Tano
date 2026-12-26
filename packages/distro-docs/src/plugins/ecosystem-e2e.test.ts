@@ -19,7 +19,7 @@ import { configureWorkbench, createLocalExtensions } from '@tano.page/workbench/
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { createWorkspacePluginsState } from './runtime/workspace-plugins-state';
 import { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import { useAssistantStore } from '../assistant/store';
 import { pluginAssistantWireName } from './runtime/assistant-bridge';
 

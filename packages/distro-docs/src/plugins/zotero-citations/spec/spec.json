@@ -1,0 +1,94 @@
+{
+  "specVersion": 1,
+  "moduleId": "zotero-citations",
+  "moduleVersion": "1.0.0",
+  "goal": "Search Zotero libraries or local BibTeX/CSL-JSON bibliographies, insert Pandoc citations into Markdown, create paper objects, and expose citation lookup/formatting services.",
+  "capabilitiesRequired": [
+    "documents.read",
+    "documents.write",
+    "attachments.read",
+    "attachments.write",
+    "objects.read",
+    "objects.write",
+    "storage",
+    "connections",
+    "ui"
+  ],
+  "capabilitiesProvided": [
+    "service.citations.lookup",
+    "service.citations.format",
+    "view.citations",
+    "view.library"
+  ],
+  "dataContracts": [
+    {
+      "id": "zotero-paper-objects",
+      "version": 1,
+      "storageTier": "tano-objects",
+      "paths": [
+        ".tano/objects/*.tano.json"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "name"
+        ]
+      },
+      "compatibility": "additive"
+    },
+    {
+      "id": "zotero-bibliography-cache",
+      "version": 1,
+      "storageTier": "private-cache",
+      "privateCacheJustification": "Caches parsed CSL-JSON/BibTeX index entries locally to avoid reparsing large libraries on every keystroke; user-owned references remain in Markdown and .tano/objects.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array"
+          }
+        }
+      },
+      "compatibility": "additive"
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "zotero-citation-format-isolated",
+      "title": "Format synthetic CSL citation item without remote Zotero network access",
+      "targetRoot": "module:zotero-citations",
+      "sideEffects": "isolated-only",
+      "steps": [
+        {
+          "kind": "capability-call",
+          "target": "module:zotero-citations/service.citations.format",
+          "input": {
+            "style": "apa7",
+            "keys": [
+              "sample2026"
+            ]
+          },
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "kind": "autp-assert",
+          "target": "module:zotero-citations/citations",
+          "expect": {
+            "visible": true
+          }
+        }
+      ]
+    }
+  ]
+}

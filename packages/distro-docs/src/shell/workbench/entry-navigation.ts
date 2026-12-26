@@ -10,15 +10,15 @@ import {
   type FileEntry,
   type ReferenceIdentity,
 } from '@tano.page/protocol';
-import type { AttachmentService, AttachmentStatusUpdate } from '@tano.page/workbench/shell/contracts/attachments';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import type { EntryNavigationStorePort } from '@tano.page/workbench/shell/contracts/workbench-store';
+import type { AttachmentService, AttachmentStatusUpdate } from '@tano.page/workbench/protocol-registry';
+import { t } from '@tano.page/workbench/i18n';
+import type { EntryNavigationStorePort } from '@tano.page/workbench/protocol-registry';
 import { PLUGINS_TAB_ID, type MarketplaceSection } from '@tano.page/workbench/stores/ports/workspace-plugins-port';
-import type { ObjectRecord } from '@tano.page/workbench/shell/contracts/workbench-session';
+import type { ObjectRecord } from '@tano.page/workbench/protocol-registry';
 import type { WindowContext } from '@tano.page/workbench/windows/context';
-import type { useAuxiliaryWindows } from '@tano.page/workbench/windows/manager';
-import type { WorkbenchPlansService } from '@tano.page/workbench/shell/contributions/types';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import type { useAuxiliaryWindows } from '@tano.page/workbench/shell-workbench';
+import type { WorkbenchPlansService } from '@tano.page/workbench/protocol-registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 
 export interface WorkbenchEntryNavigationDeps {
   store: EntryNavigationStorePort;

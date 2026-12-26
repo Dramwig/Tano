@@ -1,0 +1,28 @@
+{
+  "specVersion": 1,
+  "moduleId": "material-icon-theme",
+  "moduleVersion": "1.1.0",
+  "goal": "Provide declarative offline Material file and folder icons with expanded and light/dark variants without executable script permissions.",
+  "capabilitiesRequired": [],
+  "capabilitiesProvided": [
+    "declarative.file-icon-theme"
+  ],
+  "dataContracts": [],
+  "acceptanceCases": [
+    {
+      "id": "material-icon-theme-activates",
+      "title": "Register declarative Material icon theme entries without mutating workspace files",
+      "targetRoot": "module:material-icon-theme",
+      "sideEffects": "isolated-only",
+      "steps": [
+        {
+          "kind": "autp-assert",
+          "target": "module:material-icon-theme/theme",
+          "expect": {
+            "registered": true
+          }
+        }
+      ]
+    }
+  ]
+}

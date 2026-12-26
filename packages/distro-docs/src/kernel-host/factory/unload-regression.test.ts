@@ -8,7 +8,7 @@ import {
   createWorkbenchContributionRegistry,
   shellContribution,
   type FactoryContributionContext,
-} from '@tano.page/workbench/shell/contributions';
+} from '@tano.page/workbench/distro';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { tanoWorkbenchDistroManifest } from './distro-manifest';
@@ -16,7 +16,7 @@ import {
   createFactoryModuleLoader,
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
-} from '@tano.page/workbench/kernel-host/factory/modules';
+} from '@tano.page/workbench/distro';
 
 describe('M3 factory module unload/reload isolation regression', () => {
   afterEach(() => {
@@ -81,7 +81,7 @@ describe('M3 factory module unload/reload isolation regression', () => {
       await loader.unload(moduleId);
       expect(activeIds()).not.toContain(moduleId);
       expect(activeIds()).toContain('tano.workbench');
-      expect(registry.get('tabViews', 'view:settings')).toBeDefined();
+      expect(registry.get('views', 'view:settings')).toBeDefined();
 
       const body = `# Core Note\n\nSaved without ${moduleId} (${index})\n`;
       store.edit(body);
@@ -98,7 +98,7 @@ describe('M3 factory module unload/reload isolation regression', () => {
       await loader.unload(moduleId);
     }
     expect(activeIds()).toEqual(['tano.workbench']);
-    expect(registry.get('tabViews', 'view:settings')).toBeDefined();
+    expect(registry.get('views', 'view:settings')).toBeDefined();
     for (const moduleId of activeNonShell) {
       expect(activeIds()).not.toContain(moduleId);
     }

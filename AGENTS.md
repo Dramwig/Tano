@@ -6,7 +6,8 @@ Tano — Humans and agents, on the same page.
 ## Invariants
 
 - Markdown files are the content source of truth. Never move primary content into a database or Yjs binary.
-- Cache and application state belong in application data, not in the workspace. `.tano/config.json` contains only portable workspace identity.
+- Desktop unified space uses one `tano-personal-space` session, available even with zero mounts. Keep mounted projects clean. Store mount UUIDs in `<app_data>/workspace-registrations/` and globally unique six-hex file IDs in `<app_data>/index.sqlite`. Never create, update or require a mounted project's `.tano/`.
+- Route virtual `.tano/*` data to `<app_data>/unified-space/.tano/`. Read legacy project metadata only for non-destructive migration and optional compatibility probes. Never delete the source or overwrite a migrated destination. Legacy managed `open_workspace`, mobile and SSH retain their portable identity and manifest contracts.
 - All Tano-owned portable data belongs under `.tano/` (objects, relations, and workspace rules). Never create platform data files or folders at the workspace root. User Markdown and attachments remain ordinary workspace files.
 - An external edit must never be overwritten silently. Read/compare/write with a base hash, merge independent edits, and preserve both versions on conflict.
 - File identity is independent of its path. Future collaboration rooms use workspace UUID + short file ID.

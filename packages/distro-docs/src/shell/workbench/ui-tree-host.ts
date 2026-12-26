@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ComputedRef, Ref } from 'vue';
 import type { useDocumentActions } from '../../composables/use-document-actions';
-import type { useInlineAssistant } from '@tano.page/workbench/composables/use-inline-assistant';
+import type { useInlineAssistant } from '../use-inline-assistant';
 import type { useWorkbenchModals } from '../../composables/use-workbench-modals';
 import type { useWorkbenchOutline } from '../../composables/use-workbench-outline';
-import type { useWorkbenchPreferences } from '@tano.page/workbench/composables/use-workbench-preferences';
+import type { useWorkbenchPreferences } from '@tano.page/workbench/shell-workbench';
 import type { useWorkbenchSettings } from '../../composables/use-workbench-settings';
-import type { useWorkbenchViews } from '@tano.page/workbench/composables/use-workbench-views';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import type { UiTreeHostStorePort } from '@tano.page/workbench/shell/contracts/workbench-store';
-import type { ObjectRecord } from '@tano.page/workbench/shell/contracts/workbench-session';
+import type { useWorkbenchViews } from '@tano.page/workbench/shell-workbench';
+import { t } from '@tano.page/workbench/i18n';
+import type { UiTreeHostStorePort } from '@tano.page/workbench/protocol-registry';
+import type { ObjectRecord } from '@tano.page/workbench/protocol-registry';
 import { bindWorkbenchUiTree } from '@tano.page/workbench/ui-tree';
-import type { useAuxiliaryWindows } from '@tano.page/workbench/windows/manager';
-import type { WorkbenchContributionRegistry } from '@tano.page/workbench/shell/contributions/registry';
-import type { WorkbenchAssistantHandle, WorkbenchPlansService } from '@tano.page/workbench/shell/contributions/types';
-import type { WorkbenchCommand } from '@tano.page/workbench/shell/navigation/command-palette';
+import type { useAuxiliaryWindows } from '@tano.page/workbench/shell-workbench';
+import type { WorkbenchContributionRegistry } from '@tano.page/workbench/protocol-registry';
+import type { WorkbenchAssistantHandle, WorkbenchPlansService } from '@tano.page/workbench/protocol-registry';
+import type { WorkbenchCommand } from '@tano.page/workbench/shell-workbench';
 
 export interface WorkbenchUiTreeHostDeps {
   appVersion: string;

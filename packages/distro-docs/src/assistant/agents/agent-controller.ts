@@ -3,6 +3,7 @@ import { commentMentionEvents, isAgentPerson, parseCommentFile, isAssistantModel
 import type { AgentBinding, AgentInbox, AgentTask, AssistantSession } from '@tano.page/protocol';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import { PERSONAL_SPACE_ID } from '@tano.page/workspace/adapter';
 import { nativeAssistantTransport, demoAssistantTransport } from '../transport';
 import { captureCatalog } from '../distro/native';
 import { AgentTaskQueue } from './inbox';
@@ -90,6 +91,11 @@ export function useAgentInboxController(pinia?: import('pinia').Pinia) {
   async function tick() {
     const current = workspace.workspace;
     if (disposed || suspended || scanning || workspace.openingWorkspace || !current || !workspace.capabilities.features.objectReferences) return;
+    if (current.id === PERSONAL_SPACE_ID && !current.path) {
+      tasks.value = [...hostedState?.tasks ?? []];
+      bindings.value = [...hostedState?.bindings ?? []];
+      return;
+    }
     scanning = true;
     const signal = lifecycle.signal;
     const valid = () => !signal.aborted && !disposed && !suspended && !workspace.openingWorkspace &&

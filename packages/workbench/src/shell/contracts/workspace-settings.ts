@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { WorkspaceCapabilities } from '@tano.page/editor/runtime';
+import type { WorkspaceCapabilities } from '@tano.page/protocol/editor-runtime';
 import { basename, isWorkspaceInternalPath, parentPath, type FileEntry } from '@tano.page/protocol';
 import type { PageTitleSource } from '../../shells/workbench/navigation/page-title-source';
 

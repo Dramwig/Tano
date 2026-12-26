@@ -5,7 +5,7 @@ import {
   shortcutBindingFromEvent,
   shortcutKeys,
   type ShortcutBinding,
-} from '@tano.page/workbench/shell/navigation/shortcuts';
+} from '@tano.page/workbench/shortcuts';
 
 export type VoiceInputState = 'idle' | 'requesting' | 'recording' | 'transcribing';
 export type VoiceInputMode = 'api' | 'speech';

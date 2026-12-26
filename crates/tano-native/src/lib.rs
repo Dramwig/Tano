@@ -18,6 +18,30 @@
 pub mod activation;
 #[cfg(all(windows, feature = "readonly-transport"))]
 mod readonly;
+#[cfg(all(windows, feature = "readonly-transport"))]
+#[path = "mail/readonly_imap.rs"]
+pub(crate) mod readonly_imap;
+#[cfg(any(tano_local_seed_dev, all(test, windows)))]
+pub(crate) const DELEGATED_REVIEW_PROFILES: &[&str] = &["agent", "mail"];
+
+#[cfg(all(windows, feature = "readonly-transport"))]
+pub(crate) fn readonly_transport_policy() -> &'static readonly::ReadonlyPolicy {
+    &readonly_imap::POLICY
+}
+
+#[cfg(all(windows, feature = "readonly-transport"))]
+pub(crate) async fn readonly_transport_execute<
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+>(
+    stream: S,
+    user: &str,
+    secret: &str,
+    input: readonly::Input,
+    quota: usize,
+    permit: readonly::Permit,
+) -> Result<(readonly::Reply, usize), String> {
+    readonly_imap::execute(stream, user, secret, input, quota, permit).await
+}
 #[cfg(desktop)]
 pub use tano_host::activation::CommandBinding;
 #[cfg(feature = "storage")]
@@ -103,6 +127,7 @@ use error::NativeError;
 use std::sync::Arc;
 #[cfg(feature = "storage")]
 use std::{
+    collections::HashMap,
     path::{Path, PathBuf},
     sync::Mutex,
 };
@@ -111,7 +136,31 @@ use tauri::Manager;
 use tauri::State;
 
 #[cfg(feature = "storage")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SessionMode {
+    Managed,
+    Mount,
+    SpaceStore,
+}
+
+#[cfg(feature = "storage")]
+impl SessionMode {
+    /// Apply the session boundary before resolving paths or creating parents.
+    pub(crate) fn check_path(self, path: &str) -> Result<(), String> {
+        match self {
+            Self::Managed => Ok(()),
+            Self::Mount => storage::validate_relative_path(path, false),
+            Self::SpaceStore if storage::is_workspace_data_path(path) => {
+                storage::validate_relative_path(path, true)
+            }
+            Self::SpaceStore => Err(NativeError::InvalidPath("个人空间仅允许访问空间数据").into()),
+        }
+    }
+}
+
+#[cfg(feature = "storage")]
 pub struct Session {
+    pub(crate) mode: SessionMode,
     pub root: PathBuf,
     pub id: String,
     pub(crate) root_key: String,
@@ -143,36 +192,97 @@ pub struct AppState {
     pub(crate) session: Mutex<SessionSlot>,
 }
 
-// Even an empty slot has an identity. Every write replaces it under the same
-// mutex so pending SSH opens can detect close/reopen without holding a session.
+// Multi-mount session pool: every bound local or remote folder lives here
+// concurrently with its own watcher and lock. `primary_id`
+// preserves backward compatibility for callers that omit `workspace_id`.
 #[cfg(feature = "storage")]
 #[derive(Default)]
 pub(crate) struct SessionSlot {
-    active: Option<ActiveSession>,
+    sessions: HashMap<String, ActiveSession>,
+    space_store: Option<ActiveSession>,
+    primary_id: Option<String>,
     #[cfg(all(desktop, feature = "ssh"))]
     incarnation: Arc<()>,
 }
 
 #[cfg(feature = "storage")]
+pub(crate) const PERSONAL_SPACE_ID: &str = "tano-personal-space";
+
+#[cfg(feature = "storage")]
 impl SessionSlot {
     pub(crate) fn as_ref(&self) -> Option<&ActiveSession> {
-        self.active.as_ref()
+        self.primary_id
+            .as_deref()
+            .and_then(|id| self.sessions.get(id))
+            .or_else(|| self.sessions.values().next())
     }
 
-    fn replace(&mut self, next: Option<ActiveSession>) -> Option<ActiveSession> {
+    pub(crate) fn set_space_store(&mut self, session: Session) {
+        debug_assert_eq!(session.mode, SessionMode::SpaceStore);
+        debug_assert_eq!(session.id, PERSONAL_SPACE_ID);
+        self.space_store = Some(ActiveSession::Local(session));
+    }
+
+    pub(crate) fn space_store(&self) -> Option<&Session> {
+        match self.space_store.as_ref()? {
+            ActiveSession::Local(session) => Some(session),
+            #[cfg(all(desktop, feature = "ssh"))]
+            ActiveSession::Remote(_) => None,
+        }
+    }
+
+    pub(crate) fn get(&self, id: &str) -> Option<&ActiveSession> {
+        if id == PERSONAL_SPACE_ID {
+            return self.space_store.as_ref();
+        }
+        self.sessions.get(id)
+    }
+
+    pub(crate) fn find_local_by_root(&self, root: &Path) -> Option<&Session> {
+        self.sessions.values().find_map(|active| match active {
+            ActiveSession::Local(session) if session.root == root => Some(session),
+            _ => None,
+        })
+    }
+
+    pub(crate) fn mount(&mut self, next: ActiveSession) {
+        let id = next.id().to_string();
+        if self.primary_id.is_none() {
+            self.primary_id = Some(id.clone());
+        }
+        self.sessions.insert(id, next);
+    }
+
+    pub(crate) fn unmount(&mut self, id: &str) -> Option<ActiveSession> {
+        let removed = self.sessions.remove(id);
+        if self.primary_id.as_deref() == Some(id) {
+            self.primary_id = self.sessions.keys().next().cloned();
+        }
+        removed
+    }
+
+    pub(crate) fn take(&mut self) -> Option<ActiveSession> {
         #[cfg(all(desktop, feature = "ssh"))]
         {
             self.incarnation = Arc::new(());
         }
-        std::mem::replace(&mut self.active, next)
-    }
-
-    pub(crate) fn take(&mut self) -> Option<ActiveSession> {
-        self.replace(None)
+        let primary = self.primary_id.take();
+        let removed = primary.and_then(|id| self.sessions.remove(&id));
+        self.space_store = None;
+        self.sessions.clear();
+        removed
     }
 
     pub(crate) fn install(&mut self, next: ActiveSession) {
-        drop(self.replace(Some(next)));
+        #[cfg(all(desktop, feature = "ssh"))]
+        {
+            self.incarnation = Arc::new(());
+        }
+        self.space_store = None;
+        self.sessions.clear();
+        let id = next.id().to_string();
+        self.primary_id = Some(id.clone());
+        self.sessions.insert(id, next);
     }
 }
 
@@ -186,35 +296,81 @@ pub(crate) fn remote_session(state: &AppState) -> Option<Arc<ssh::session::Remot
 }
 
 #[cfg(all(desktop, feature = "ssh"))]
+pub(crate) fn remote_target_session(
+    workspace_id: Option<&str>,
+    state: &AppState,
+) -> Result<Option<Arc<ssh::session::RemoteSession>>, String> {
+    if let Some(id) = workspace_id {
+        return remote_workspace_session(id, state);
+    }
+    Ok(remote_session(state))
+}
+
+#[cfg(all(desktop, feature = "ssh"))]
 pub(crate) fn remote_workspace_session(
     workspace_id: &str,
     state: &AppState,
 ) -> Result<Option<Arc<ssh::session::RemoteSession>>, String> {
     let guard = state.session.lock().map_err(|e| e.to_string())?;
-    match guard.as_ref() {
+    match guard.get(workspace_id) {
         Some(ActiveSession::Remote(remote)) => {
             (remote.check)()?;
-            if remote.id != workspace_id {
+            Ok(Some(remote.clone()))
+        }
+        Some(ActiveSession::Local(_)) => Ok(None),
+        None => {
+            if let Some(ActiveSession::Remote(_)) = guard.as_ref() {
                 return Err(
                     NativeError::WorkspaceSwitched("所属工作空间已切换，操作已取消").into(),
                 );
             }
-            Ok(Some(remote.clone()))
+            Ok(None)
         }
-        _ => Ok(None),
     }
 }
 
 #[cfg(feature = "storage")]
-pub(crate) fn with_session<T>(
+fn validate_local_session(session: &Session) -> Result<(), String> {
+    if !session.root_key.is_empty() && storage::native_key(&session.root) != session.root_key {
+        return Err(NativeError::WorkspaceSwitched("工作区根目录已替换，请重新打开工作区").into());
+    }
+    if session.mode == SessionMode::Managed {
+        return identity_manifest::require(&session.root, &session.id);
+    }
+    if !session.root.is_dir() {
+        return Err(NativeError::WorkspaceSwitched("挂载目录已不可访问，请检查文件夹").into());
+    }
+    Ok(())
+}
+
+#[cfg(feature = "storage")]
+pub(crate) fn with_target_session<T>(
+    workspace_id: Option<&str>,
     state: State<AppState>,
     f: impl FnOnce(&Session) -> Result<T, String>,
+) -> Result<T, String> {
+    with_session_slot(workspace_id, state, |session, _| f(session))
+}
+
+#[cfg(feature = "storage")]
+fn with_session_slot<T>(
+    workspace_id: Option<&str>,
+    state: State<AppState>,
+    f: impl FnOnce(&Session, &SessionSlot) -> Result<T, String>,
 ) -> Result<T, String> {
     // Every command using this lock must dispatch off the window thread. Opening
     // a workspace holds it during scanning; a synchronous IPC/asset callback
     // waiting here would stall the WebView and all window events.
     let guard = state.session.lock().map_err(|e| e.to_string())?;
-    let active = guard.as_ref().ok_or(NativeError::WorkspaceNotOpen)?;
+    if guard.as_ref().is_none() && guard.space_store().is_none() {
+        return Err(NativeError::WorkspaceNotOpen.into());
+    }
+    let active = match workspace_id {
+        None => guard.as_ref().ok_or(NativeError::WorkspaceNotOpen)?,
+        Some(id) => guard
+            .get(id)
+            .ok_or_else(|| NativeError::WorkspaceSwitched("所属工作空间已切换，操作已取消"))?,
+    };
     let session = match active {
         ActiveSession::Local(s) => s,
         #[cfg(all(desktop, feature = "ssh"))]
@@ -222,11 +378,8 @@ pub(crate) fn with_session<T>(
             return Err("当前打开的是 SSH 远程工作区，此操作仅支持本地工作区".into());
         }
     };
-    if !session.root_key.is_empty() && storage::native_key(&session.root) != session.root_key {
-        return Err(NativeError::WorkspaceSwitched("工作区根目录已替换，请重新打开工作区").into());
-    }
-    identity_manifest::require(&session.root, &session.id)?;
-    f(session)
+    validate_local_session(session)?;
+    f(session, &guard)
 }
 
 #[cfg(feature = "storage")]
@@ -252,12 +405,7 @@ pub fn with_workspace_session<T>(
     state: State<AppState>,
     f: impl FnOnce(&Session) -> Result<T, String>,
 ) -> Result<T, String> {
-    with_session(state, |session| {
-        if session.id != workspace_id {
-            return Err(NativeError::WorkspaceSwitched("所属工作空间已切换，操作已取消").into());
-        }
-        f(session)
-    })
+    with_target_session(Some(workspace_id), state, f)
 }
 
 #[cfg(feature = "storage")]
@@ -311,6 +459,103 @@ pub fn configure_with_commands(
 }
 
 #[cfg(desktop)]
+fn default_activation_hooks() -> (
+    std::collections::HashMap<&'static str, activation::RetireHook>,
+    std::collections::HashMap<&'static str, activation::ClaimHook>,
+) {
+    use std::sync::Arc;
+    let mut retire: std::collections::HashMap<&'static str, activation::RetireHook> =
+        std::collections::HashMap::new();
+    let mut claim: std::collections::HashMap<&'static str, activation::ClaimHook> =
+        std::collections::HashMap::new();
+
+    #[cfg(feature = "storage")]
+    retire.insert(
+        "native.storage",
+        Arc::new(|app, _| {
+            crate::ipc::workspace::stop_workspace_plugin_calls(app);
+            let state = app.state::<crate::AppState>();
+            let mut session = state.session.lock().unwrap_or_else(|p| p.into_inner());
+            session.take();
+        }),
+    );
+    #[cfg(feature = "plugins")]
+    retire.insert(
+        "native.plugins",
+        Arc::new(|app, retired| {
+            app.state::<crate::plugin_native::PluginNativeState>()
+                .stop_window(&retired.window);
+        }),
+    );
+    #[cfg(feature = "import")]
+    retire.insert(
+        "native.import",
+        Arc::new(|_, _| crate::import_connections::retire()),
+    );
+    #[cfg(all(desktop, feature = "terminal"))]
+    retire.insert(
+        "native.terminal",
+        Arc::new(|app, _| app.state::<crate::terminal::TerminalState>().kill_all()),
+    );
+    #[cfg(all(desktop, feature = "browser"))]
+    retire.insert(
+        "native.browser",
+        Arc::new(|app, _| app.state::<crate::browser::BrowserState>().close_all(app)),
+    );
+    #[cfg(feature = "execution")]
+    retire.insert(
+        "native.execution",
+        Arc::new(|app, _| app.state::<crate::execution::ExecutionState>().cancel_all()),
+    );
+    #[cfg(feature = "model-gateway")]
+    retire.insert(
+        "native.model-gateway",
+        Arc::new(|app, _| app.state::<crate::model_gateway::GatewayState>().close()),
+    );
+    #[cfg(feature = "agent-harness")]
+    retire.insert(
+        "native.agent-harness",
+        Arc::new(|app, retired| {
+            app.state::<crate::assistant::AssistantState>()
+                .stop_window(&retired.window);
+        }),
+    );
+    #[cfg(feature = "models-extensions")]
+    retire.insert(
+        "native.models-extensions",
+        Arc::new(|app, retired| {
+            app.state::<crate::assistant::CatalogState>()
+                .stop_window(&retired.window);
+        }),
+    );
+    #[cfg(feature = "ssh")]
+    retire.insert(
+        "native.ssh",
+        Arc::new(|app, _| app.state::<crate::ssh::SshState>().retire(app)),
+    );
+    #[cfg(feature = "mail")]
+    retire.insert(
+        "native.mail",
+        Arc::new(|app, _| app.state::<crate::mail::MailState>().retire()),
+    );
+    #[cfg(feature = "agent-gateway")]
+    {
+        retire.insert(
+            "native.live-bridge",
+            Arc::new(|app, _| {
+                app.state::<crate::live_bridge::LiveBridgeState>().cleanup();
+            }),
+        );
+        claim.insert(
+            "native.live-bridge",
+            Arc::new(|app| crate::live_bridge::start(app.clone())),
+        );
+    }
+
+    (retire, claim)
+}
+
+#[cfg(desktop)]
 pub fn configure_with_activations(
     builder: tauri::Builder<tauri::Wry>,
     commands: &'static [&'static str],
@@ -318,8 +563,10 @@ pub fn configure_with_activations(
     policy: &'static [activation::FactoryActivation],
 ) -> tauri::Builder<tauri::Wry> {
     let mut host = registered_host_builder();
+    let (retire_hooks, claim_hooks) = default_activation_hooks();
     let state = activation::NativeActivations::bind(&mut host, policy)
-        .expect("invalid native activation bindings");
+        .expect("invalid native activation bindings")
+        .with_lifecycle_hooks(retire_hooks, claim_hooks);
     configure_host(activation::attach(builder, state), commands, extra, host)
 }
 
@@ -454,8 +701,22 @@ fn configure_host(
                 responder.respond(denied());
                 return;
             }
+            let requested_ws_id = request
+                .uri()
+                .path()
+                .trim_start_matches('/')
+                .split('/')
+                .next()
+                .filter(|segment| !segment.is_empty())
+                .map(|segment| segment.to_string());
             #[cfg(all(desktop, feature = "ssh"))]
-            let remote_opt = remote_session(&app.state::<AppState>());
+            let remote_opt = {
+                let state = app.state::<AppState>();
+                match requested_ws_id.as_deref() {
+                    Some(id) => remote_workspace_session(id, &state).ok().flatten(),
+                    None => remote_session(&state),
+                }
+            };
             #[cfg(all(desktop, feature = "ssh"))]
             if let Some(remote) = remote_opt {
                 tauri::async_runtime::spawn(async move {
@@ -474,15 +735,21 @@ fn configure_host(
             tauri::async_runtime::spawn_blocking(move || {
                 let state = app.state::<AppState>();
                 let response = match state.session.lock() {
-                    Ok(guard) => match guard.as_ref() {
-                        Some(ActiveSession::Local(session)) => {
-                            assets::respond(&session.root, &session.id, &request)
+                    Ok(guard) => {
+                        let target = requested_ws_id
+                            .as_deref()
+                            .and_then(|id| guard.get(id))
+                            .or_else(|| guard.as_ref());
+                        match target {
+                            Some(ActiveSession::Local(session)) => {
+                                assets::respond(&session.root, &session.id, &request)
+                            }
+                            _ => tauri::http::Response::builder()
+                                .status(404)
+                                .body(b"No workspace".to_vec())
+                                .expect("static response"),
                         }
-                        _ => tauri::http::Response::builder()
-                            .status(404)
-                            .body(b"No workspace".to_vec())
-                            .expect("static response"),
-                    },
+                    }
                     _ => tauri::http::Response::builder()
                         .status(404)
                         .body(b"No workspace".to_vec())

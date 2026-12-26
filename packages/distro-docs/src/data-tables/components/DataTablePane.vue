@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { inject } from 'vue';
 import type { WorkspacePane } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import { loadingComponent } from '@tano.page/workbench/shell/loading-component';
+import { t } from '@tano.page/workbench/i18n';
+import { loadingComponent } from '@tano.page/workbench/loading-component';
 import { workbenchShellKey } from '@tano.page/workbench/shell/workbench-context';
 import { tableFileId } from '../data-tables';
 

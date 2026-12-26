@@ -22,6 +22,7 @@ export interface ModulesAndWorkspaceBindings {
   setShortcuts(bindings: ShortcutBindings): void;
   isSshVisible(): boolean;
   hasWorkspace(): boolean;
+  isUnifiedSpace?(): boolean;
   getWorkspaceId(): string | undefined;
   isWebMode(): boolean;
   getWorkspaceSettings(): WorkspaceSettings | undefined;
@@ -80,7 +81,7 @@ export function createModulesAndWorkspaceSections(
       icon: FolderCog,
       order: 10,
       legacyPage: 'workspace',
-      isVisible: () => bindings.hasWorkspace(),
+      isVisible: () => bindings.hasWorkspace() && !bindings.isUnifiedSpace?.(),
     },
     {
       id: 'about',
@@ -96,6 +97,9 @@ export function createModulesAndWorkspaceSections(
 export function createModulesAndWorkspaceSettings(
   bindings: ModulesAndWorkspaceBindings,
 ): TrustedSettingDefinition[] {
+  const isLegacyWorkspaceVisible = () => bindings.hasWorkspace() && !bindings.isUnifiedSpace?.();
+  const isUnified = () => Boolean(bindings.isUnifiedSpace?.());
+
   function emitWorkspacePatch<K extends WorkspaceSettingKey>(
     key: K,
     value: WorkspaceSettings[K],
@@ -165,12 +169,24 @@ export function createModulesAndWorkspaceSettings(
       section: 'module.assistant',
       order: 30,
       label: '编程模式',
-      description: '允许助手在审批后执行工作区终端命令与代码任务。',
+      description: '允许助手在审批后执行目录终端命令与代码任务。',
       keywords: 'assistant coding shell terminal mode 编程 终端',
       platforms: ['desktop'],
       storage: { legacyKey: 'tano.preference.assistantCodingMode' },
       legacySearchId: 'assistant-coding-mode',
       legacyPage: 'assistant',
+    },
+    {
+      key: 'assistant.externalAgent',
+      type: 'custom',
+      scope: 'device',
+      section: 'module.assistant',
+      order: 40,
+      label: '与 Agent 一起工作',
+      description: '为已挂载目录生成 AGENTS.md 协作指引、查看外部 Agent 修改并复制 MCP 配置。',
+      keywords: 'agent mcp claude cursor codex AGENTS.md 外部 协作',
+      platforms: ['desktop'],
+      isVisible: isUnified,
     },
     {
       key: 'ssh.hosts',
@@ -212,6 +228,7 @@ export function createModulesAndWorkspaceSettings(
       default: '',
       legacySearchId: 'workspace-name',
       legacyPage: 'workspace',
+      isVisible: isLegacyWorkspaceVisible,
       backing: {
         get: () => bindings.getWorkspaceSettings()?.name ?? '',
         set: (value) => emitWorkspacePatch('name', String(value)),
@@ -229,6 +246,7 @@ export function createModulesAndWorkspaceSettings(
       default: '',
       legacySearchId: 'workspace-icon',
       legacyPage: 'workspace',
+      isVisible: isLegacyWorkspaceVisible,
       backing: {
         get: () => bindings.getWorkspaceSettings()?.icon ?? '',
         set: (value) => emitWorkspacePatch('icon', String(value)),
@@ -251,6 +269,7 @@ export function createModulesAndWorkspaceSettings(
       ],
       legacySearchId: 'workspace-home-page',
       legacyPage: 'workspace',
+      isVisible: isLegacyWorkspaceVisible,
       backing: {
         get: () => bindings.getWorkspaceSettings()?.homePageId ?? '',
         set: (value) => emitWorkspacePatch('homePageId', String(value)),
@@ -273,6 +292,7 @@ export function createModulesAndWorkspaceSettings(
       ],
       legacySearchId: 'workspace-title-source',
       legacyPage: 'workspace',
+      isVisible: isLegacyWorkspaceVisible,
       backing: {
         get: () => bindings.getWorkspaceSettings()?.pageTitleSource ?? 'frontmatter-first',
         set: (value) =>
@@ -297,6 +317,7 @@ export function createModulesAndWorkspaceSettings(
       ],
       legacySearchId: 'workspace-folder-home',
       legacyPage: 'workspace',
+      isVisible: isLegacyWorkspaceVisible,
       backing: {
         get: () => bindings.getWorkspaceSettings()?.folderHomeFileName ?? 'README.md',
         set: (value) =>
@@ -318,6 +339,7 @@ export function createModulesAndWorkspaceSettings(
       default: true,
       legacySearchId: 'workspace-show-plan',
       legacyPage: 'workspace',
+      isVisible: isLegacyWorkspaceVisible,
       backing: {
         get: () => bindings.getWorkspaceSettings()?.showPlan !== false,
         set: (value) => emitWorkspacePatch('showPlan', Boolean(value)),
@@ -335,6 +357,7 @@ export function createModulesAndWorkspaceSettings(
       default: true,
       legacySearchId: 'workspace-show-graph',
       legacyPage: 'workspace',
+      isVisible: isLegacyWorkspaceVisible,
       backing: {
         get: () => bindings.getWorkspaceSettings()?.showGraph !== false,
         set: (value) => emitWorkspacePatch('showGraph', Boolean(value)),
@@ -352,6 +375,7 @@ export function createModulesAndWorkspaceSettings(
       default: true,
       legacySearchId: 'workspace-show-plugins',
       legacyPage: 'workspace',
+      isVisible: isLegacyWorkspaceVisible,
       backing: {
         get: () => bindings.getWorkspaceSettings()?.showPlugins !== false,
         set: (value) => emitWorkspacePatch('showPlugins', Boolean(value)),
@@ -370,7 +394,7 @@ export function createModulesAndWorkspaceSettings(
       platforms: ['web'],
       legacySearchId: 'workspace-show-collaboration-views',
       legacyPage: 'workspace',
-      isVisible: () => bindings.isWebMode(),
+      isVisible: () => bindings.isWebMode() && isLegacyWorkspaceVisible(),
       backing: {
         get: () => bindings.getWorkspaceSettings()?.showCollaborationViews !== false,
         set: (value) => emitWorkspacePatch('showCollaborationViews', Boolean(value)),
@@ -387,6 +411,7 @@ export function createModulesAndWorkspaceSettings(
       keywords: 'export ZIP backup',
       legacySearchId: 'workspace-export',
       legacyPage: 'workspace',
+      isVisible: isLegacyWorkspaceVisible,
     },
     {
       key: 'workspace.id',
@@ -398,6 +423,7 @@ export function createModulesAndWorkspaceSettings(
       keywords: 'workspace id identifier',
       legacySearchId: 'workspace-id',
       legacyPage: 'workspace',
+      isVisible: isLegacyWorkspaceVisible,
     },
     {
       key: 'workspace.delete',
@@ -410,6 +436,7 @@ export function createModulesAndWorkspaceSettings(
       keywords: 'workspace delete remove',
       legacySearchId: 'workspace-delete',
       legacyPage: 'workspace',
+      isVisible: isLegacyWorkspaceVisible,
     },
     {
       key: 'about.updates',

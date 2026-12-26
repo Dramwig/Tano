@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { nativeAttachments } from './attachments';
-vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), convertFileSrc: vi.fn() }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), convertFileSrc: vi.fn(), isTauri: () => true }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ save: vi.fn() }));
 beforeEach(() => vi.clearAllMocks());
 it('writes spreadsheet bytes with a workspace and base hash, returning the backup path', async () => {

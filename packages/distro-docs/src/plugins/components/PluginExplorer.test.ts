@@ -65,44 +65,91 @@ function button(label: string) {
 }
 
 
-it('groups system installations and filters by plugin id and description', async () => {
- expect(root.querySelectorAll('.row')).toHaveLength(store.installedPlugins.length);
- const search = root.querySelector('input')!;
- search.value = 'no-such-plugin'; search.dispatchEvent(new Event('input')); await nextTick();
- expect(root.textContent).toContain('没有找到匹配的插件');
- expect(root.querySelectorAll('.row')).toHaveLength(0);
- search.value = store.installedPlugins[0]!.manifest.id; search.dispatchEvent(new Event('input')); await nextTick();
- expect(root.querySelectorAll('.row')).toHaveLength(1);
- expect(button('卸载插件')).toBeUndefined();
-});
-it('toggles device activation and respects required and disabled policies', async () => {
- button('停用插件').click();
- await vi.waitFor(() => expect(store.installedPlugins[0]!.enabled).toBe(false));
- expect(root.querySelector('.disabled')?.textContent).toContain('已停用');
- button('启用插件').click();
- await vi.waitFor(() => expect(store.installedPlugins[0]!.enabled).toBe(true));
- for (const mode of ['required', 'disabled'] as const) {
-  store.installedPlugins = store.installedPlugins.map(item => ({ ...item, rule: { ...item.rule!, mode } })); await nextTick();
-  expect(button('停用插件').disabled).toBe(true);
- }
-});
-it('automatically authorizes a low-risk recommendation, then removes it without deleting content', async () => {
- [...root.querySelectorAll<HTMLButtonElement>('button')].find(item => item.classList.contains('group') && item.textContent?.includes('推荐'))!.click(); await nextTick();
- const before = store.installedPlugins.map(item => item.manifest.id);
- const search = root.querySelector('input')!;
- search.value = 'excalidraw'; search.dispatchEvent(new Event('input')); await nextTick();
- button('安装').click();
- await vi.waitFor(() => expect(root.textContent).toContain('已安装并自动授权运行'));
- const installed = store.installedPlugins.find(item => item.manifest.id === 'excalidraw')!;
- expect(installed.enabled).toBe(true);
- expect(installed.authorized).toBe(true);
- button('卸载插件').click();
- await vi.waitFor(() => expect(store.installedPlugins.map(item => item.manifest.id)).toEqual(before));
+function rowButton(name: string) {
+  return [...root.querySelectorAll<HTMLButtonElement>('.row .main, button.row.main')].find(
+    (element) => element.querySelector('.name')?.textContent?.trim() === name,
+  )!;
+}
+
+it('hides group counts and inline download buttons while revealing built-in previews through menu or search', async () => {
+  expect(root.querySelector('.group-count')).toBeNull();
+  expect(root.querySelector('.install-action')).toBeNull();
+  expect(root.querySelector('section[aria-label="内置系统组件"]')).toBeNull();
+  button('显示内置系统组件').click();
+  await nextTick();
+  expect(root.querySelectorAll('section[aria-label="内置系统组件"] .row')).toHaveLength(2);
+  button('显示内置系统组件').click();
+
+  const search = root.querySelector('input')!;
+  search.value = 'word-preview'; search.dispatchEvent(new Event('input')); await nextTick();
+  expect(root.querySelectorAll('.row')).toHaveLength(1);
+  rowButton('Word 文档预览').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 60 }));
+  await nextTick();
+  expect(document.querySelector('[role="menu"]')).not.toBeNull();
+  expect(button('卸载插件')).toBeUndefined();
+  search.value = 'import-source-markdown'; search.dispatchEvent(new Event('input')); await nextTick();
+  expect(root.textContent).toContain('没有找到匹配的插件');
 });
 
-it('disables recommendation installs for members without management access', async () => {
- vi.spyOn(store, 'canManagePlugins', 'get').mockReturnValue(false);
- [...root.querySelectorAll<HTMLButtonElement>('button')].find(item => item.classList.contains('group') && item.textContent?.includes('推荐'))!.click(); await nextTick();
- const installs = [...root.querySelectorAll<HTMLButtonElement>('button')].filter(item => item.getAttribute('aria-label') === '安装');
- expect(installs.length).toBeGreaterThan(0); expect(installs.every(item => item.disabled)).toBe(true);
+it('opens details on click and supports installing and uninstalling via right-click context menu', async () => {
+  const before = store.installedPlugins.map(item => item.manifest.id);
+  const search = root.querySelector('input')!;
+  search.value = 'excalidraw'; search.dispatchEvent(new Event('input')); await nextTick();
+  expect(root.querySelector('.install-action')).toBeNull();
+
+  rowButton('Excalidraw').click();
+  await vi.waitFor(() => expect(store.activeId).toBe('plugin:excalidraw'));
+
+  rowButton('Excalidraw').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 32, clientY: 48 }));
+  await nextTick();
+  const menu = document.querySelector<HTMLElement>('.plugin-context-menu[role="menu"]');
+  expect(menu).not.toBeNull();
+  button('安装').click();
+  await vi.waitFor(() => expect(root.textContent).toContain('插件已启用'));
+  const installed = store.installedPlugins.find(item => item.manifest.id === 'excalidraw')!;
+  expect(installed.enabled).toBe(true);
+  expect(installed.authorized).toBe(true);
+
+  rowButton('Excalidraw').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 32, clientY: 48 }));
+  await nextTick();
+  expect(button('停用插件')).toBeDefined();
+  button('卸载插件').click();
+  await vi.waitFor(() => expect(store.installedPlugins.map(item => item.manifest.id)).toEqual(before));
+});
+
+it('keeps optional factory activation available in context menu while restricting ordinary workspace installs', async () => {
+  vi.spyOn(store, 'canManagePlugins', 'get').mockReturnValue(false);
+  const search = root.querySelector('input')!;
+  search.value = 'excalidraw'; search.dispatchEvent(new Event('input')); await nextTick();
+  rowButton('Excalidraw').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
+  await nextTick();
+  expect(button('安装').disabled).toBe(false);
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  await nextTick();
+  expect(document.querySelector('.plugin-context-menu')).toBeNull();
+
+  search.value = '研究工作台'; search.dispatchEvent(new Event('input')); await nextTick();
+  rowButton('研究工作台').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
+  await nextTick();
+  expect(button('安装').disabled).toBe(true);
+});
+
+it('filters installed plugins in the sidebar without showing group counts', async () => {
+  store.installedPlugins = [
+    ...store.installedPlugins,
+    { manifest: bundledObjectPlugins[0]!, enabled: true },
+    { manifest: bundledObjectPlugins[1]!, enabled: true },
+  ];
+  await nextTick();
+  expect(root.querySelector('.group-count')).toBeNull();
+  const search = root.querySelector('input')!;
+  search.value = '研究工作台';
+  search.dispatchEvent(new Event('input'));
+  await nextTick();
+  expect(root.querySelectorAll('.row')).toHaveLength(1);
+  search.value = '';
+  search.dispatchEvent(new Event('input'));
+  await nextTick();
+  expect(rowButton('研究工作台')).toBeDefined();
+  expect(rowButton('阅读书架')).toBeDefined();
 });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch, type ComputedRef, type Ref } from 'vue';
 import { captureList } from '@tano.page/editor/motion';
 import { DROP_PLACEHOLDER_PREFIX, flattenFileTree, indexFileTree, isDropPlaceholderId, withFileTreeDropPreview } from '../file-tree-model';
@@ -20,7 +20,8 @@ import {
 import FileTreeRename from './FileTreeRename.vue';
 import DocumentFileIcon from '../../documents/components/DocumentFileIcon.vue';
 import ResourceIcon from './ResourceIcon.vue';
-import LoadingSkeleton from '@tano.page/workbench/shell/components/LoadingSkeleton.vue';
+import { FILE_ICON_SIZES } from '@tano.page/workbench/file-icons/registry';
+import LoadingSkeleton from '@tano.page/workbench/components/LoadingSkeleton.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -41,6 +42,7 @@ const props = withDefaults(
     canDrag?: (file: FileEntry) => boolean;
     renamingId?: string;
     renameEntry?: (file: FileEntry, name: string) => Promise<void>;
+    initialCollapsed?: readonly string[];
   }>(),
   {
     parent: '',
@@ -81,8 +83,23 @@ interface FileTreeIndexScope {
 }
 const treeIndexKey = Symbol.for('tano-file-tree-index');
 const parentIndex = props.depth > 0 ? inject<FileTreeIndexScope | undefined>(treeIndexKey, undefined) : undefined;
-const collapsed = parentIndex?.collapsed ?? ref(new Set<string>());
+const collapsed = parentIndex?.collapsed ?? ref(new Set<string>(props.initialCollapsed ?? []));
 const expanded = parentIndex?.expanded ?? ref(new Set<string>());
+const seededCollapsed = new Set<string>(props.initialCollapsed ?? []);
+if (!parentIndex) {
+  watch(
+    () => props.initialCollapsed,
+    (paths) => {
+      if (!paths?.length) return;
+      for (const path of paths) {
+        if (!seededCollapsed.has(path)) {
+          seededCollapsed.add(path);
+          collapsed.value.add(path);
+        }
+      }
+    },
+  );
+}
 const isCollapsed = (path: string) =>
   largeTree.value ? !expanded.value.has(path) : collapsed.value.has(path);
 const homes = parentIndex?.homes ?? computed(() => indexFolderHomes(props.entries, props.folderHomeFileName));
@@ -102,15 +119,28 @@ const rows = computed(() => props.loading ? [] : virtual.value
       ({ file, depth: props.depth, position: index + 1, siblings: children.length })));
 // One motion scope per tree: nested folders report structure changes to the
 // root, which FLIPs moved rows, rises new rows in and ghosts removed rows out.
+type TreeMotionTrigger = (mode?: 'fold' | 'slot', mutate?: () => void) => void;
 const treeMotionKey = Symbol.for('tano-file-tree-motion');
-const parentTreeMotion = inject<((mode?: 'fold' | 'slot') => void) | undefined>(treeMotionKey, undefined);
+const parentTreeMotion = inject<TreeMotionTrigger | undefined>(treeMotionKey, undefined);
 let pendingTreeMotion: (() => void) | undefined;
-function beginRootTreeMotion(mode: 'fold' | 'slot' = 'fold') {
+function beginRootTreeMotion(mode: 'fold' | 'slot' = 'fold', mutate?: () => void) {
   const root = treeElement.value;
-  if (pendingTreeMotion || !root?.querySelector('.tree-row[data-entry-id]')) return;
-  pendingTreeMotion = captureList(root, '.tree-row[data-entry-id]', row => row.dataset.entryId,
-    { maxEnter: 24, strip: ['data-entry-id'], fold: mode === 'fold', slot: mode === 'slot' });
-  void nextTick(() => { const play = pendingTreeMotion; pendingTreeMotion = undefined; play?.(); });
+  if (pendingTreeMotion || !root?.querySelector('.tree-row[data-entry-id]')) {
+    mutate?.();
+    return;
+  }
+  const play = captureList(
+    root,
+    '.tree-row[data-entry-id], .tree-row[data-tree-motion-id]',
+    row => row.dataset.entryId ?? row.dataset.treeMotionId,
+    {
+      maxEnter: 24, strip: ['data-entry-id', 'data-tree-motion-id'],
+      fold: mode === 'fold', foldExitDelay: 0, slot: mode === 'slot',
+    },
+  );
+  mutate?.();
+  pendingTreeMotion = play;
+  void nextTick(() => { const run = pendingTreeMotion; pendingTreeMotion = undefined; run?.(); });
 }
 const beginTreeMotion = parentTreeMotion ?? beginRootTreeMotion;
 if (!parentTreeMotion) provide(treeMotionKey, beginRootTreeMotion);
@@ -210,10 +240,11 @@ function finishRename(file: FileEntry) {
   emit('renameFinished', file);
 }
 function toggle(path: string) {
-  beginTreeMotion();
-  const toggled = largeTree.value ? expanded.value : collapsed.value;
-  if (toggled.has(path)) toggled.delete(path);
-  else toggled.add(path);
+  beginTreeMotion('fold', () => {
+    const toggled = largeTree.value ? expanded.value : collapsed.value;
+    if (toggled.has(path)) toggled.delete(path);
+    else toggled.add(path);
+  });
 }
 function cancelHoverExpand(path?: string) {
   if (path && hoverExpandPath !== path) return;
@@ -393,7 +424,7 @@ function clickIcon(file: FileEntry, event: MouseEvent) {
     ref="treeElement"
     class="file-tree"
     :class="{ 'file-tree-virtual': virtual }"
-    :style="virtual ? { height: `${rows.length * treeRowHeight}px` } : undefined"
+    :style="virtual ? { height: `${(rows.length + ($slots.after ? 1 : 0)) * treeRowHeight}px` } : undefined"
     :role="depth === 0 ? 'tree' : 'group'"
     :aria-label="depth === 0 ? t('文件和文件夹') : undefined"
     @contextmenu.self.stop.prevent="emit('contextBlank', parent, $event)"
@@ -414,7 +445,7 @@ function clickIcon(file: FileEntry, event: MouseEvent) {
         :data-entry-id="file.id"
       >
         <span class="tree-icon" aria-hidden="true">
-          <ResourceIcon :path="file.path" :name="file.name" :kind="file.kind" :expanded="false" class="tree-item-icon" />
+          <ResourceIcon :path="file.path" :name="file.name" :kind="file.kind" :expanded="false" :size="FILE_ICON_SIZES.directory" class="tree-item-icon" />
         </span>
         <span class="tree-label">{{
           file.kind === 'directory' ? file.name : file.name.replace(/(\.table\.json|\.(md|markdown))$/i, '')
@@ -475,12 +506,14 @@ function clickIcon(file: FileEntry, event: MouseEvent) {
             class="tree-item-icon"
             :file="homeFor(file)!" :icon="documentIcons?.[homeFor(file)!.id]" :load="loadDocumentIcon"
             :resource="{ ...file, folderHome: true, expanded: !isCollapsed(file.path) }"
+            :size="FILE_ICON_SIZES.directory"
           />
           <DocumentFileIcon
             v-else-if="file.kind === 'file' && (isMarkdown(file.path) || isDataTableFilePath(file.path))"
             :file="file" :icon="documentIcons?.[file.id]" :load="isMarkdown(file.path) ? loadDocumentIcon : undefined"
+            :size="FILE_ICON_SIZES.directory"
           />
-          <ResourceIcon v-else :path="file.path" :name="file.name" :kind="file.kind" :expanded="!isCollapsed(file.path)" class="tree-item-icon" />
+          <ResourceIcon v-else :path="file.path" :name="file.name" :kind="file.kind" :expanded="!isCollapsed(file.path)" :size="FILE_ICON_SIZES.directory" class="tree-item-icon" />
           <component
             :is="isCollapsed(file.path) ? ChevronRight : ChevronDown"
             v-if="file.kind === 'directory'"
@@ -528,6 +561,14 @@ function clickIcon(file: FileEntry, event: MouseEvent) {
         @drop="(folder, event) => emit('drop', folder, event)"
         @rename-finished="emit('renameFinished', $event)"
       />
+    </li>
+    <li
+      v-if="depth === 0 && $slots.after"
+      role="none"
+      :class="{ 'file-tree-virtual-row': virtual }"
+      :style="virtual ? { top: `${rows.length * treeRowHeight}px`, height: `${treeRowHeight}px` } : undefined"
+    >
+      <slot name="after" />
     </li>
   </ul>
 </template>

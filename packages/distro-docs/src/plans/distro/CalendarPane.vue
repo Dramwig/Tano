@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue';
 import type { WorkspacePane } from '@tano.page/protocol';
-import { loadingComponent } from '@tano.page/workbench/shell/loading-component';
+import { loadingComponent } from '@tano.page/workbench/loading-component';
 import { workbenchShellKey } from '@tano.page/workbench/shell/workbench-context';
 import { usePlanSyncStore } from '../sync/store';
 import { usePlanStore } from '../state/store';
@@ -45,5 +45,9 @@ function openDailyNote(day: Date) {
     @select-month="shell.showCalendarMonth"
     @select-event="shell.showPlanEvent"
     @open-daily-note="openDailyNote"
+    @go-today="
+      shell.calendarDate = $event;
+      shell.sidebarCalendarDate = $event;
+    "
   />
 </template>

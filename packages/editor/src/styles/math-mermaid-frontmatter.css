@@ -173,7 +173,8 @@
 .frontmatter-panel:not([open]) .frontmatter-order-toggle {
   display: none;
 }
-.frontmatter-order-toggle:hover {
+.frontmatter-order-toggle:hover,
+.frontmatter-order-toggle[aria-pressed="true"] {
   background: var(--hover);
   color: var(--text);
 }
@@ -183,7 +184,8 @@
     pointer-events: none;
   }
   .frontmatter-panel:hover .frontmatter-order-toggle,
-  .frontmatter-order-toggle:focus-visible {
+  .frontmatter-order-toggle:focus-visible,
+  .frontmatter-order-toggle[aria-pressed="true"] {
     opacity: 1;
     pointer-events: auto;
   }

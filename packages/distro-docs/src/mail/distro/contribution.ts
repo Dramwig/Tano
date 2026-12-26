@@ -2,10 +2,10 @@
 import { bindCalendar } from './calendar';
 import { bindMailRules } from '../rules/consumer';
 import { Mail } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { claimNativeActivation } from '@tano.page/workbench/platform/native-bridge';
 import type { WorkbenchViewTab } from '@tano.page/workbench/runtime';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import { useMailStore } from '../store';
 import { MAIL_TAB_ID } from '../types';
 import MailNavigation from './MailNavigation.vue';
@@ -40,12 +40,24 @@ export const mailContribution: FactoryContributionDefinition = {
           ? { status: 'failed', reason: t('请先处理写信窗口中的内容并关闭窗口，再停用邮箱。') }
           : { status: 'saved' },
       }],
-      views: [{ id: MAIL_TAB_ID, component: MailPane, tab: mailTabView, home: true }],
+      views: [{
+        id: MAIL_TAB_ID,
+        component: MailPane,
+        tab: mailTabView,
+        home: true,
+        async refresh() {
+          const mail = useMailStore(pinia);
+          if (mail.selectedFolderId) await mail.syncSelectedFolder();
+          else await mail.refreshAccounts();
+          if (open()) return 'handled';
+        },
+      }],
       navigation: [{
         id: MAIL_TAB_ID,
         get label() { return t('邮箱'); },
         component: MailNavigation,
         sidebar: MailSidebar,
+        workspaceIcon: Mail,
       }],
     };
   },

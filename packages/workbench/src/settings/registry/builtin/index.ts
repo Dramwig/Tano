@@ -39,7 +39,7 @@ export function createBuiltinSettingsBundle(
 } {
   return {
     sections: [
-      ...createGeneralSections(),
+      ...createGeneralSections(bindings),
       ...createAppearanceSections(),
       ...createEditorSections(),
       ...createModulesAndWorkspaceSections(bindings),

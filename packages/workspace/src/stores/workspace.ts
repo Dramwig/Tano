@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, ref } from 'vue';
 import { defineStore } from 'pinia';
-import { registerWorkbenchStoreFactory } from '@tano.page/workbench/shell/contracts/workbench-store';
+import { registerWorkbenchStoreFactory } from '@tano.page/workbench/protocol-registry';
 import {
   FileRegistry,
   type DataTable,
@@ -8,13 +8,14 @@ import {
   type RecentWorkspace,
   type Workspace,
 } from '@tano.page/protocol';
+import { NativeAdapter, UnifiedSpaceAdapter } from '../workspace/adapter';
 import { createSuggestionTransactions } from '../workspace/suggestions/transactions';
 import { createWorkspaceAssistantHost } from '@tano.page/workbench/stores/ports/workspace-assistant-port';
 import { createWorkspaceDataTableHost } from '@tano.page/workbench/stores/ports/workspace-data-table-port';
 import { useDocumentIndex } from '../documents/document-index';
 import { createDocumentSession, documentDirty as dirty, type OpenDocument } from '../documents/document-session';
 import { optimisticFiles } from '../files/optimistic-files';
-import { createHelpEditQueue } from '@tano.page/workbench/help/help-edit-queue';
+import { createHelpEditQueue } from '../help/help-edit-queue';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { layoutDirty } from '../workspace/workspace-document-layout';
 import { WorkspaceLifecycle } from '../workspace/workspace-lifecycle';
@@ -26,7 +27,7 @@ import { createWorkspacePluginsHost, type InstalledObjectPlugin } from '@tano.pa
 import { createWorkspacePolicy } from './workspace-policy';
 import { createWorkspaceSession } from './workspace-session';
 import { createWorkspaceTabsLayout } from './workspace-tabs-layout';
-import type { WorkspaceTemplatesRuntime } from '@tano.page/workbench/stores/ports/workspace-templates-port';
+import type { WorkspaceTemplatesRuntime } from './ports/workspace-templates-port';
 import type {
   Activity,
   DocumentTab,
@@ -40,7 +41,14 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const helpEdits = createHelpEditQueue();
   onScopeDispose(helpEdits.dispose);
   const runtime = useWorkbenchRuntime();
-  const { adapter, mobile } = runtime;
+  const { mobile, native } = runtime;
+  const adapter =
+    native && !mobile && runtime.adapter instanceof NativeAdapter
+      ? new UnifiedSpaceAdapter()
+      : runtime.adapter;
+  if (adapter !== runtime.adapter) {
+    runtime.adapter = adapter;
+  }
   const isDemo = adapter.mode === 'demo';
   const isWeb = adapter.mode === 'web';
   const remembersStartupWorkspace = !isDemo && !isWeb;
@@ -246,6 +254,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     isPluginPreviewTab: plugins.isPreviewTab,
     findPluginCatalogManifest: plugins.findCatalogManifest,
     pluginCatalogDetailTabIds: plugins.catalogDetailTabIds,
+    isCatalogSourceEnabled: (sourceId) =>
+      plugins.catalogSources.value.some((source) => source.id === sourceId && source.enabled),
     activePluginSidebar,
     workspaceLoading,
     restoringDocuments,
@@ -329,6 +339,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     isUtilityTab: tabsLayout.isUtilityTab,
     removeTabAlias: tabsLayout.removeTabAlias,
     removeTabNavigation: tabsLayout.removeTabNavigation,
+    ensureMainWindowHasTab: tabsLayout.ensureMainWindowHasTab,
     ensureTabNavigation: tabsLayout.ensureTabNavigation,
     recordTabNavigation: tabsLayout.recordTabNavigation,
     displayPath,
@@ -524,6 +535,15 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     loadPluginConnections: plugins.loadPluginConnections,
     savePluginConnection: plugins.savePluginConnection,
     removePluginConnection: plugins.removePluginConnection,
+    catalogSources: plugins.catalogSources,
+    loadedPluginCatalogs: plugins.loadedPluginCatalogs,
+    addCatalogSource: plugins.addCatalogSource,
+    removeCatalogSource: plugins.removeCatalogSource,
+    toggleCatalogSource: plugins.toggleCatalogSource,
+    loadAllPluginCatalogs: plugins.loadAllPluginCatalogs,
+    loadPluginCatalogSource: plugins.loadPluginCatalogSource,
+    approveCatalogInstallation: plugins.approveCatalogInstallation,
+    installFromCatalogSource: plugins.installFromCatalogSource,
     loadPluginCatalog: plugins.loadPluginCatalog,
     installCatalogRelease: plugins.installCatalogRelease,
     canRemovePluginPackage: !!runtime.plugins?.repository?.remove,
@@ -610,6 +630,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     openDirectory: docIO.openDirectory,
     openFilesInNewTabsAt: docIO.openFilesInNewTabsAt,
     createBlankTab: tabsLayout.createBlankTab,
+    recentOpened: tabsLayout.recentOpened,
+    consumeBlankTabFocus: tabsLayout.consumeBlankTabFocus,
     openGraphTab: docIO.openGraphTab,
     openPluginsTab: docIO.openPluginsTab,
     marketplaceNavigation: docIO.marketplaceNavigation,
@@ -683,6 +705,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     },
     flush: docIO.flush,
     refresh: lifecycle.refresh,
+    refreshDocument: lifecycle.refreshDocument,
+    refreshWorkspaceIndex: lifecycle.refreshWorkspaceIndex,
     enableWorkspacePolling,
     search: async (query: string, signal?: AbortSignal) => {
       const scope = workspace.value?.id;

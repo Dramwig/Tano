@@ -5,6 +5,7 @@ use super::{
     path_guard::{ignored_workspace_name, is_workspace_data_directory, is_workspace_data_path},
     scan_cache, Entry, Workspace, MAX_DOCUMENT_BYTES, MAX_WORKSPACE_ENTRIES,
 };
+use crate::SessionMode;
 use rusqlite::params;
 use sha2::{Digest, Sha256};
 use std::{
@@ -36,6 +37,7 @@ pub(super) fn walk(
     entries: &mut Vec<Entry>,
     limit: usize,
     visited: &mut usize,
+    mode: SessionMode,
 ) -> Result<(), String> {
     for item in fs::read_dir(dir).map_err(|e| e.to_string())? {
         let item = item.map_err(|e| e.to_string())?;
@@ -47,11 +49,13 @@ pub(super) fn walk(
             .to_string_lossy()
             .replace('\\', "/");
         let internal = path == ".tano" || path.starts_with(".tano/");
-        if path != ".tano" && ignored_workspace_name(&name) {
+        if (mode == SessionMode::SpaceStore && !internal)
+            || ((mode == SessionMode::Mount || path != ".tano") && ignored_workspace_name(&name))
+        {
             continue;
         }
         let metadata = fs::symlink_metadata(item.path()).map_err(|e| e.to_string())?;
-        if metadata.file_type().is_symlink() {
+        if super::is_link(&metadata) {
             continue;
         }
         if !metadata.is_dir() && !metadata.is_file() {
@@ -69,7 +73,7 @@ pub(super) fn walk(
         if internal {
             if metadata.is_dir() {
                 if is_workspace_data_directory(&path) {
-                    walk(root, &item.path(), entries, limit, visited)?;
+                    walk(root, &item.path(), entries, limit, visited, mode)?;
                 }
                 continue;
             }
@@ -89,7 +93,7 @@ pub(super) fn walk(
             modified: modified(&metadata),
         });
         if metadata.is_dir() {
-            walk(root, &item.path(), entries, limit, visited)?;
+            walk(root, &item.path(), entries, limit, visited, mode)?;
         }
     }
     Ok(())
@@ -117,7 +121,39 @@ fn unique_unclaimed<'a>(
 }
 
 pub fn scan(root: &Path, id: &str, cache: &Path) -> Result<Workspace, String> {
-    scan_inner(root, id, cache, true)
+    scan_mode(root, id, cache, SessionMode::Managed)
+}
+
+pub(crate) fn scan_mount(root: &Path, id: &str, cache: &Path) -> Result<Workspace, String> {
+    scan_mode(root, id, cache, SessionMode::Mount)
+}
+
+pub(crate) fn scan_mode(
+    root: &Path,
+    id: &str,
+    cache: &Path,
+    mode: SessionMode,
+) -> Result<Workspace, String> {
+    scan_inner(root, id, cache, true, mode)
+}
+
+/// Read-only directory listing for mounted roots in the unified sidebar tree.
+/// Never acquires workspace locks, mutates `.tano/`, or switches active sessions.
+pub fn peek_entries(root: &Path) -> Result<Vec<Entry>, String> {
+    let mut entries = Vec::new();
+    let mut visited = 0;
+    walk(
+        root,
+        root,
+        &mut entries,
+        MAX_WORKSPACE_ENTRIES,
+        &mut visited,
+        SessionMode::Mount,
+    )?;
+    for entry in &mut entries {
+        entry.id = format!("peek:{}", entry.path);
+    }
+    Ok(entries)
 }
 
 #[cfg(test)]
@@ -126,7 +162,7 @@ pub(crate) fn scan_without_content_cache(
     id: &str,
     cache: &Path,
 ) -> Result<Workspace, String> {
-    scan_inner(root, id, cache, false)
+    scan_inner(root, id, cache, false, SessionMode::Managed)
 }
 
 #[cfg(test)]
@@ -134,16 +170,35 @@ pub(crate) fn take_scan_content_reads() -> usize {
     scan_cache::take_content_reads()
 }
 
-fn scan_inner(root: &Path, id: &str, cache: &Path, reuse: bool) -> Result<Workspace, String> {
-    crate::identity_manifest::recover_mutation(root, id, cache)?;
-    crate::identity_manifest::recover_move(root, id, cache)?;
+fn scan_inner(
+    root: &Path,
+    id: &str,
+    cache: &Path,
+    reuse: bool,
+    mode: SessionMode,
+) -> Result<Workspace, String> {
+    if mode == SessionMode::Managed {
+        crate::identity_manifest::recover_mutation(root, id, cache)?;
+        crate::identity_manifest::recover_move(root, id, cache)?;
+    }
     let mut entries = Vec::new();
-    walk(root, root, &mut entries, MAX_WORKSPACE_ENTRIES, &mut 0)?;
+    walk(
+        root,
+        root,
+        &mut entries,
+        MAX_WORKSPACE_ENTRIES,
+        &mut 0,
+        mode,
+    )?;
     let mut connection = database(cache)?;
     let transaction = connection
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(|e| e.to_string())?;
-    crate::identity_manifest::hydrate(&transaction, root, id)?;
+    match mode {
+        SessionMode::Managed => crate::identity_manifest::hydrate(&transaction, root, id)?,
+        SessionMode::Mount => super::adopt_mount(&transaction, root, id)?,
+        SessionMode::SpaceStore => {}
+    }
     transaction
         .execute_batch(
             "CREATE TABLE IF NOT EXISTS scan_fingerprints (
@@ -338,7 +393,8 @@ fn scan_inner(root: &Path, id: &str, cache: &Path, reuse: bool) -> Result<Worksp
         });
         entry.id = match identity.filter(|cached| is_short_id(&cached.id)) {
             Some(cached) => cached.id.clone(),
-            None => allocate_reference_id(&transaction, id)?,
+            None if mode == SessionMode::Managed => allocate_reference_id(&transaction, id)?,
+            None => super::identity::allocate_global_reference_id(&transaction, id)?,
         };
         let version = identity
             .map(|cached| cached.version + i64::from(cached.hash != digest))
@@ -391,7 +447,9 @@ fn scan_inner(root: &Path, id: &str, cache: &Path, reuse: bool) -> Result<Worksp
         .map_err(|e| e.to_string())?;
     super::object_cache::prune(&transaction, id)?;
     crate::search::prune(&transaction, id)?;
-    crate::identity_manifest::publish(&transaction, root, id)?;
+    if mode == SessionMode::Managed {
+        crate::identity_manifest::publish(&transaction, root, id)?;
+    }
     transaction.commit().map_err(|e| e.to_string())?;
     entries.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(Workspace {

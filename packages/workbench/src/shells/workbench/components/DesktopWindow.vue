@@ -3,15 +3,20 @@ import { t } from '../../../i18n/i18n';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import type { Component } from 'vue';
 import { useWindowContext } from '../windows/context';
+import { installGlobalContextMenuGuard } from '../windows/context-menu-guard';
+import { installGlobalNativeShortcutGuard } from '../windows/native-shortcut-guard';
 import { useWindowControlsLayer } from '../../../shell/window-controls-layer';
 
 /** nativeControls: the OS draws the window buttons (macOS traffic lights). */
 const props = defineProps<{ view?: Component; nativeControls?: boolean; title?: string }>();
 
-const appWindow = useWindowContext().native!;
+const windowContext = useWindowContext();
+const appWindow = windowContext.native!;
 const maximized = ref(false);
 const { controls, target: controlsTarget } = useWindowControlsLayer();
 let unlistenResize: (() => void) | undefined;
+let stopContextGuard: (() => void) | undefined;
+let stopShortcutGuard: (() => void) | undefined;
 let mounted = false;
 
 async function refreshMaximized() {
@@ -21,6 +26,8 @@ async function refreshMaximized() {
 
 onMounted(async () => {
   mounted = true;
+  stopContextGuard = installGlobalContextMenuGuard(windowContext.window);
+  stopShortcutGuard = installGlobalNativeShortcutGuard(windowContext.window);
   await refreshMaximized();
   const unlisten = await appWindow.onResized(() => void refreshMaximized());
   if (mounted) unlistenResize = unlisten;
@@ -29,6 +36,10 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   mounted = false;
+  stopContextGuard?.();
+  stopContextGuard = undefined;
+  stopShortcutGuard?.();
+  stopShortcutGuard = undefined;
   unlistenResize?.();
 });
 
@@ -59,8 +70,19 @@ async function toggleMaximize() {
     <Teleport v-if="controlsTarget && !props.nativeControls" :to="controlsTarget">
       <div ref="controls" popover="manual" class="desktop-window-actions" data-shell-window-actions :aria-label="t('窗口控制')" @click.stop @pointerdown.stop @keydown.stop>
         <button type="button" :aria-label="t('最小化')" :data-tooltip="t('最小化')" @click="appWindow.minimize()">
-          <svg class="desktop-window-icon desktop-window-minimize-icon" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-            <rect y="4" width="10" height="1" rx="0.5" fill="currentColor" />
+          <svg
+            class="desktop-window-icon desktop-window-minimize-icon"
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 8h10" />
           </svg>
         </button>
         <button
@@ -72,28 +94,33 @@ async function toggleMaximize() {
           <svg
             v-if="maximized"
             class="desktop-window-icon desktop-window-restore-icon"
-            width="10"
-            height="10"
-            viewBox="0 0 10 10"
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
             aria-hidden="true"
           >
-            <path
-              fill="currentColor"
-              d="M2.09 1A1.5 1.5 0 0 1 3.5 0H7a3 3 0 0 1 3 3v3.5A1.5 1.5 0 0 1 9 7.91V3a2 2 0 0 0-2-2H2.09ZM1.5 2h5A1.5 1.5 0 0 1 8 3.5v5A1.5 1.5 0 0 1 6.5 10h-5A1.5 1.5 0 0 1 0 8.5v-5A1.5 1.5 0 0 1 1.5 2Zm0 1a.5.5 0 0 0-.5.5v5a.5.5 0 0 0 .5.5h5a.5.5 0 0 0 .5-.5v-5a.5.5 0 0 0-.5-.5h-5Z"
-            />
+            <rect x="2.5" y="5.5" width="8" height="8" rx="1.75" />
+            <path d="M5.5 5.5V4.25A1.75 1.75 0 0 1 7.25 2.5h4.5A1.75 1.75 0 0 1 13.5 4.25v4.5a1.75 1.75 0 0 1-1.75 1.75H10.5" />
           </svg>
           <svg
             v-else
             class="desktop-window-icon desktop-window-maximize-icon"
-            width="10"
-            height="10"
-            viewBox="0 0 10 10"
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
             aria-hidden="true"
           >
-            <path
-              fill="currentColor"
-              d="M1.5 0h7A1.5 1.5 0 0 1 10 1.5v7A1.5 1.5 0 0 1 8.5 10h-7A1.5 1.5 0 0 1 0 8.5v-7A1.5 1.5 0 0 1 1.5 0Zm0 1a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.5-.5h-7Z"
-            />
+            <rect x="3" y="3" width="10" height="10" rx="2" />
           </svg>
         </button>
         <button
@@ -103,11 +130,19 @@ async function toggleMaximize() {
           :data-tooltip="t('关闭窗口')"
           @click="appWindow.close()"
         >
-          <svg class="desktop-window-icon desktop-window-close-icon" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-            <path
-              fill="currentColor"
-              d="M.853.147A.5.5 0 0 0 .147.853L4.293 5 .147 9.147a.5.5 0 0 0 .706.706L5 5.707l4.147 4.146a.5.5 0 0 0 .706-.706L5.707 5 9.853.853a.5.5 0 0 0-.706-.706L5 4.293.853.147Z"
-            />
+          <svg
+            class="desktop-window-icon desktop-window-close-icon"
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3.75 3.75 12.25 12.25M12.25 3.75 3.75 12.25" />
           </svg>
         </button>
       </div>
@@ -118,6 +153,9 @@ async function toggleMaximize() {
 
 <style>
 @layer components {
+:root {
+  --desktop-window-controls-width: 112px;
+}
 .desktop-window {
   --desktop-titlebar-height: var(--workbench-tabbar-height);
   position: relative;
@@ -141,7 +179,7 @@ async function toggleMaximize() {
   background: var(--workbench-back);
   color: var(--text-secondary);
   user-select: none;
-  padding-right: 138px;
+  padding-right: var(--desktop-window-controls-width, 112px);
   transition: left 240ms ease;
 }
 .desktop-window-titlebar::after {
@@ -245,17 +283,19 @@ async function toggleMaximize() {
 .desktop-window-actions {
   position: fixed;
   inset: 0 0 auto auto;
-  width: 138px;
-  height: calc(var(--workbench-tabbar-height) - 1px);
+  width: var(--desktop-window-controls-width, 112px);
+  height: var(--workbench-tabbar-height);
   margin: 0;
-  padding: 0;
+  padding: 0 8px;
   border: 0;
   border-radius: 0;
   overflow: visible;
   background: transparent;
   color: var(--text-secondary);
   display: flex;
-  align-items: stretch;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
   flex-shrink: 0;
 }
 .desktop-window-actions:not(:popover-open) {
@@ -284,18 +324,24 @@ async function toggleMaximize() {
   background: var(--paper);
 }
 .desktop-window-actions button {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-secondary);
+  transition: background-color 120ms ease, color 120ms ease;
 }
 .desktop-window-actions button:hover {
-  background: color-mix(in srgb, var(--text) 7%, transparent);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+}
+.desktop-window-actions button:focus-visible {
+  outline-offset: -2px;
 }
 .desktop-window-actions .desktop-window-close:hover {
   background: #d92d20;
@@ -303,8 +349,8 @@ async function toggleMaximize() {
 }
 .desktop-window-icon {
   display: block;
-  width: 10px;
-  height: 10px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
 }
 .desktop-window-content {
@@ -339,10 +385,43 @@ async function toggleMaximize() {
   padding-top: 0;
 }
 .workspace-native-tabs .workspace-pane-top-right > .workspace-tabbar {
-  padding-right: 138px;
+  padding-right: var(--desktop-window-controls-width, 112px);
 }
 /* Round each page surface below its tab strip (the surface is a real element, so menus are not clipped). */
 .workspace-native-tabs { --workspace-pane-surface-radius: 8px; }
+[data-window-drag] {
+  cursor: grab;
+  user-select: none;
+}
+[data-window-drag]:active {
+  cursor: grabbing;
+}
+[data-window-drag] :where(
+  select,
+  .desktop-tab,
+  .breadcrumb,
+  .topbar-right > *,
+  .dropdown,
+  .button-visibility-menu
+) {
+  cursor: default;
+}
+[data-window-drag] :where(
+  button,
+  a,
+  [role='button'],
+  [role='menuitem'],
+  [role='menuitemcheckbox'],
+  [role='tab']
+) {
+  cursor: pointer;
+}
+[data-window-drag] :where(button:disabled, [aria-disabled='true']) {
+  cursor: default;
+}
+[data-window-drag] :where(input, textarea, [contenteditable='true']) {
+  cursor: text;
+}
 .workspace-window-drag {
   flex: 1 0 24px;
   min-width: 24px;

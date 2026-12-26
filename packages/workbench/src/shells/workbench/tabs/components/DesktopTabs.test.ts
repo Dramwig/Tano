@@ -12,7 +12,13 @@ import WorkspacePanes from '../../components/WorkspacePanes.vue';
 import { dockLayout, layoutPanes, newPane } from '../../layout/pane-layout';
 import { finishedTabDrag, tabDragMetaType } from '../tab-docking';
 import { animate } from 'motion/mini';
-import { workbenchPrefsKey, type WorkbenchPrefsContext } from '../../../../shell/workbench-context';
+import {
+  workbenchPrefsKey,
+  workbenchShellKey,
+  type WorkbenchPrefsContext,
+  type WorkbenchShellContext,
+} from '../../../../shell/workbench-context';
+import { windowContextKey, type WindowContext } from '../../windows/context';
 
 vi.mock('motion/mini', () => ({
   animate: vi.fn(() => ({ finished: new Promise<void>(() => {}), cancel: vi.fn() })),
@@ -180,6 +186,36 @@ it('shows each document icon from its current draft and restores the default whe
   expect(buttons[1].querySelector('.desktop-tab-document-icon')).toBeNull();
   expect(buttons[1].querySelector('[data-file-icon="markdown"]')).not.toBeNull();
   expect(buttons[0].querySelector('.workspace-emoji-icon')?.getAttribute('data-emoji')).toBe('🌿');
+});
+
+it('keeps tab and drag-preview icon sizes unified at 15px across directories, documents, custom icons, and views', async () => {
+  fixture.store.tabs = [
+    { id: 'dir', path: 'Desktop/deep-dives', blank: false, directory: { path: 'Desktop/deep-dives', name: 'deep-dives', missing: false } },
+    { id: 'doc', path: 'note.md', blank: false, document: { id: 'doc', path: 'note.md', content: '---\nicon: icon:book\n---\n' } },
+    { id: 'graph', path: '', blank: false, graph: true },
+  ];
+  await nextTick();
+  const tabButtons = [...root.querySelectorAll<HTMLButtonElement>('.desktop-tab-switch')];
+  for (const button of tabButtons) {
+    const svg = button.querySelector('svg')!;
+    expect(svg.getAttribute('width')).toBe('15');
+    expect(svg.getAttribute('height')).toBe('15');
+  }
+  expect(tabButtons[1]!.querySelector<HTMLElement>('.desktop-tab-document-icon')?.style.width).toBe('15px');
+  expect(tabButtons[1]!.querySelector('svg')?.getAttribute('stroke-width')).toBe('1.6');
+
+  // Dragging a graph tab keeps the same 15px graph icon in its drag preview.
+  tabButtons[2]!.setPointerCapture = vi.fn();
+  tabButtons[2]!.hasPointerCapture = () => true;
+  tabButtons[2]!.releasePointerCapture = vi.fn();
+  pointer(tabButtons[2]!, 'pointerdown', 480);
+  pointer(tabButtons[2]!, 'pointermove', 260, 20);
+  await nextTick();
+  const previewSvg = document.body.querySelector('.desktop-tab-drag-preview svg')!;
+  expect(previewSvg.getAttribute('class')).toContain('lucide-git-fork');
+  expect(previewSvg.getAttribute('width')).toBe('15');
+  expect(previewSvg.getAttribute('height')).toBe('15');
+  pointer(tabButtons[2]!, 'pointercancel', 260, 20);
 });
 
 it('uses Office file icons for attachment tabs and their drag previews', async () => {
@@ -996,6 +1032,29 @@ it('renders and closes an empty tab without treating it as a document', async ()
   expect(fixture.store.close).toHaveBeenCalledWith('blank:test');
 });
 
+it('hides the close button and disables close actions on the sole main-window new tab', async () => {
+  fixture.store.tabs.splice(0, fixture.store.tabs.length, { id: 'blank:sole', path: '', blank: true });
+  fixture.store.layout = { kind: 'pane', id: 'pane-1', tabs: ['blank:sole'], activeId: 'blank:sole' };
+  fixture.store.panes = [fixture.store.layout];
+  fixture.store.activeId = 'blank:sole';
+  await nextTick();
+  const tab = root.querySelector<HTMLElement>('[data-id="blank:sole"]')!;
+  expect(tab.querySelector('.desktop-tab-close')).toBeNull();
+
+  tab.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
+  await nextTick();
+  const closeMenuItem = [...document.querySelectorAll<HTMLButtonElement>('.desktop-tab-context-menu [role="menuitem"]')]
+    .find((btn) => btn.textContent?.includes('关闭标签页'));
+  expect(closeMenuItem?.disabled).toBe(true);
+
+  const list = root.querySelector<HTMLElement>('.desktop-tab-list')!;
+  list.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 20 }));
+  await nextTick();
+  const closeAllItem = [...document.querySelectorAll<HTMLButtonElement>('.desktop-tab-context-menu [role="menuitem"]')]
+    .find((btn) => btn.textContent?.includes('关闭全部标签页'));
+  expect(closeAllItem?.disabled).toBe(true);
+});
+
 it('uses the wheel to scroll only when tabs overflow', () => {
   const strip = root.querySelector<HTMLElement>('.desktop-tab-strip')!;
   const list = root.querySelector<HTMLElement>('.desktop-tab-list')!;
@@ -1145,8 +1204,8 @@ it('keeps right-edge context menus below window controls after viewport clamping
   const controls = document.createElement('div');
   controls.className = 'desktop-window-actions';
   controls.getBoundingClientRect = () => ({
-    left: window.innerWidth - 138, right: window.innerWidth,
-    top: 0, bottom: 40, width: 138, height: 40,
+    left: window.innerWidth - 112, right: window.innerWidth,
+    top: 0, bottom: 36, width: 112, height: 36,
   }) as DOMRect;
   document.body.append(controls);
   const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(180);
@@ -1159,8 +1218,8 @@ it('keeps right-edge context menus below window controls after viewport clamping
     await nextTick();
     const menu = document.body.querySelector<HTMLElement>('.desktop-tab-context-menu')!;
     expect(menu.style.left).toBe(`${window.innerWidth - 188}px`);
-    expect(menu.style.top).toBe('48px');
-    expect(menu.style.maxHeight).toBe(`${window.innerHeight - 56}px`);
+    expect(menu.style.top).toBe('44px');
+    expect(menu.style.maxHeight).toBe(`${window.innerHeight - 52}px`);
   } finally {
     controls.remove();
     width.mockRestore();
@@ -1225,9 +1284,11 @@ it('updates the blank-track menu when developer mode changes', async () => {
   const menu = document.body.querySelector<HTMLElement>('.desktop-tab-context-menu')!;
   workbench.developerMode = false;
   await nextTick();
+  expect(menu.textContent).toContain('全局刷新');
   expect(menu.textContent).not.toContain('打开调试窗口');
   workbench.developerMode = true;
   await nextTick();
+  expect(menu.textContent).toContain('全局刷新');
   expect(menu.textContent).toContain('打开调试窗口');
 });
 
@@ -1242,17 +1303,170 @@ it.each([
   await nextTick();
   const menu = document.body.querySelector<HTMLElement>('.desktop-tab-context-menu')!;
   expect(menu.textContent).toContain('新建标签页');
+  expect(menu.textContent).toContain('全局刷新');
   expect(menu.textContent).not.toContain('打开调试窗口');
   expect(nativeCore.invoke).not.toHaveBeenCalled();
 });
 
-it('keeps devtools out of individual tab menus', async () => {
+it('keeps devtools and global refresh out of individual tab menus', async () => {
   root.querySelector<HTMLElement>('[data-id="a"]')!
     .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
   await nextTick();
   const menu = document.body.querySelector<HTMLElement>('.desktop-tab-context-menu')!;
   expect(menu.textContent).toContain('关闭标签页');
+  expect(menu.textContent).not.toContain('刷新标签页');
+  expect(menu.textContent).not.toContain('全局刷新');
   expect(menu.textContent).not.toContain('打开调试窗口');
+});
+
+it('shows single-tab refresh only on the currently displayed tab and refreshes only that tab', async () => {
+  const refreshTab = vi.fn(async () => {});
+  const reloadWorkbench = vi.fn(async () => {});
+  fixture.store.panes = [{ id: 'pane-1', tabs: ['a', 'b', 'c'], activeId: 'b' }];
+  fixture.store.focusPane = vi.fn();
+  app.unmount();
+  app = createApp(DesktopTabs, { paneId: 'pane-1' });
+  app.provide(workbenchPrefsKey, workbench as WorkbenchPrefsContext);
+  app.provide(workbenchShellKey, {
+    store: fixture.store,
+    workspace: fixture.store.workspace,
+    documentToolItems: [],
+    refreshTab,
+    reloadWorkbench,
+  } as WorkbenchShellContext);
+  app.mount(root.querySelector('.desktop-window-tab-slot')!);
+
+  // Inactive tab should not show single-tab refresh.
+  root.querySelector<HTMLElement>('[data-id="a"]')!
+    .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  await nextTick();
+  let menu = document.body.querySelector<HTMLElement>('.desktop-tab-context-menu')!;
+  expect(menu.textContent).not.toContain('刷新标签页');
+
+  // Blank track should show global refresh, not single-tab refresh.
+  root.querySelector<HTMLElement>('.desktop-window-drag')!
+    .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  await nextTick();
+  menu = document.body.querySelector<HTMLElement>('.desktop-tab-context-menu')!;
+  expect(menu.textContent).toContain('全局刷新');
+  expect(menu.textContent).not.toContain('刷新标签页');
+
+  // Currently displayed tab shows single-tab refresh and invokes refreshTab(tabId, paneId).
+  root.querySelector<HTMLElement>('[data-id="b"]')!
+    .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  await nextTick();
+  menu = document.body.querySelector<HTMLElement>('.desktop-tab-context-menu')!;
+  expect(menu.textContent).toContain('刷新标签页');
+  expect(menu.textContent).not.toContain('全局刷新');
+  [...menu.querySelectorAll('button')].find(button => button.textContent?.includes('刷新标签页'))!.click();
+  await vi.waitFor(() => expect(refreshTab).toHaveBeenCalledExactlyOnceWith('b', 'pane-1'));
+  expect(reloadWorkbench).not.toHaveBeenCalled();
+  expect(fixture.store.focusPane).toHaveBeenCalledWith('pane-1');
+  expect(document.body.querySelector('.desktop-tab-context-menu')).toBeNull();
+  expect(fixture.store.tabs.map((tab: { id: string }) => tab.id)).toEqual(['a', 'b', 'c']);
+  expect(fixture.store.activeId).toBe('b');
+});
+
+it('runs workbench reload from the blank track without mutating tabs and dismisses the menu', async () => {
+  const reloadWorkbench = vi.fn(async () => {});
+  app.unmount();
+  app = createApp(DesktopTabs);
+  app.provide(workbenchPrefsKey, workbench as WorkbenchPrefsContext);
+  app.provide(workbenchShellKey, {
+    store: fixture.store,
+    workspace: fixture.store.workspace,
+    documentToolItems: [],
+    reloadWorkbench,
+  } as WorkbenchShellContext);
+  app.mount(root.querySelector('.desktop-window-tab-slot')!);
+  root.querySelector<HTMLElement>('.desktop-window-drag')!
+    .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  await nextTick();
+  const menu = document.body.querySelector<HTMLElement>('.desktop-tab-context-menu')!;
+  [...menu.querySelectorAll('button')].find(button => button.textContent?.includes('全局刷新'))!.click();
+  await vi.waitFor(() => expect(reloadWorkbench).toHaveBeenCalledOnce());
+  expect(document.body.querySelector('.desktop-tab-context-menu')).toBeNull();
+  expect(fixture.store.tabs.map((tab: { id: string }) => tab.id)).toEqual(['a', 'b', 'c']);
+  expect(fixture.store.activeId).toBe('b');
+  expect(fixture.store.close).not.toHaveBeenCalled();
+});
+
+it('flushes before reloading in fallback mode and aborts reload if flush fails', async () => {
+  const reload = vi.fn();
+  const fakeWindow = new Proxy(window, {
+    get(target, prop, receiver) {
+      if (prop === 'location') return { reload };
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  const fakeContext: WindowContext = {
+    id: 'main',
+    label: 'main',
+    window: fakeWindow,
+    document,
+    overlays: document.body,
+    native: undefined,
+  };
+  fixture.store.flush = vi.fn(async () => false);
+  app.unmount();
+  app = createApp(DesktopTabs);
+  app.provide(workbenchPrefsKey, workbench as WorkbenchPrefsContext);
+  app.provide(windowContextKey, fakeContext);
+  app.mount(root.querySelector('.desktop-window-tab-slot')!);
+
+  root.querySelector<HTMLElement>('.desktop-window-drag')!
+    .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  await nextTick();
+  [...document.body.querySelectorAll<HTMLButtonElement>('.desktop-tab-context-menu button')]
+    .find(button => button.textContent?.includes('全局刷新'))!.click();
+  await vi.waitFor(() => expect(fixture.store.flush).toHaveBeenCalledOnce());
+  expect(reload).not.toHaveBeenCalled();
+  expect(fixture.store.report).toHaveBeenCalledWith('还有未保存的内容，刷新已取消。请先保存或另存副本。');
+
+  fixture.store.flush = vi.fn(async () => true);
+  root.querySelector<HTMLElement>('.desktop-window-drag')!
+    .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  await nextTick();
+  [...document.body.querySelectorAll<HTMLButtonElement>('.desktop-tab-context-menu button')]
+    .find(button => button.textContent?.includes('全局刷新'))!.click();
+  await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+  expect(fixture.store.flush).toHaveBeenCalledOnce();
+});
+
+it('reloads opener window instead of about:blank when triggered from an auxiliary window fallback', async () => {
+  const popupReload = vi.fn();
+  const openerReload = vi.fn();
+  const fakeAuxWindow = new Proxy(window, {
+    get(target, prop, receiver) {
+      if (prop === 'location') return { reload: popupReload };
+      if (prop === 'opener') return { closed: false, location: { reload: openerReload } };
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  const fakeContext: WindowContext = {
+    id: 'aux-1',
+    label: 'aux-aux-1',
+    window: fakeAuxWindow,
+    document,
+    overlays: document.body,
+    native: undefined,
+  };
+  fixture.store.flush = vi.fn(async () => true);
+  app.unmount();
+  app = createApp(DesktopTabs);
+  app.provide(workbenchPrefsKey, workbench as WorkbenchPrefsContext);
+  app.provide(windowContextKey, fakeContext);
+  app.mount(root.querySelector('.desktop-window-tab-slot')!);
+
+  root.querySelector<HTMLElement>('.desktop-window-drag')!
+    .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  await nextTick();
+  [...document.body.querySelectorAll<HTMLButtonElement>('.desktop-tab-context-menu button')]
+    .find(button => button.textContent?.includes('全局刷新'))!.click();
+  await vi.waitFor(() => expect(openerReload).toHaveBeenCalledOnce());
+  expect(popupReload).not.toHaveBeenCalled();
 });
 
 it('closes only tabs to the right of the clicked tab', async () => {
@@ -1452,4 +1666,91 @@ it('releases frozen tab widths immediately when the pane tabbar container resize
   } finally {
     window.ResizeObserver = originalResizeObserver;
   }
+});
+
+it('opens a new-page dropdown menu when right-clicking the + button and self-guards open tab menus', async () => {
+  app.unmount();
+  const contributions = useWorkbenchContributions();
+  const runTerminal = vi.fn();
+  const runGraph = vi.fn();
+  const createNewEntry = vi.fn();
+  const onNewDocument = vi.fn();
+  const onNewTab = vi.fn();
+  contributions.registerPoint('data-tables', 'fileHandlers', [
+    { id: 'data-tables', component: WorkspaceIcon, matches: () => false } as never,
+  ]);
+  contributions.registerPoint('terminal', 'commands', [
+    {
+      id: 'terminal.new',
+      label: '新建终端',
+      placement: 'new-tab',
+      available: true,
+      run: runTerminal,
+    } as never,
+  ]);
+  contributions.registerPoint('graph', 'commands', [
+    {
+      id: 'workbench.graph',
+      label: '打开关系图谱',
+      available: true,
+      run: runGraph,
+    } as never,
+  ]);
+  app = createApp(() =>
+    h(DesktopTabs, {
+      'onNew-document': onNewDocument,
+      'onNew-tab': onNewTab,
+    }),
+  );
+  app.provide(workbenchPrefsKey, workbench as WorkbenchPrefsContext);
+  app.provide(workbenchShellKey, {
+    store: fixture.store,
+    workspace: fixture.store.workspace,
+    documentToolItems: [],
+    createNewEntry,
+  } as unknown as WorkbenchShellContext);
+  app.mount(root.querySelector('.desktop-window-tab-slot')!);
+  await nextTick();
+
+  const addButton = root.querySelector<HTMLButtonElement>('.desktop-tab-add')!;
+  const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 260, clientY: 16 });
+  addButton.dispatchEvent(event);
+  await nextTick();
+  expect(event.defaultPrevented).toBe(true);
+  const menuEl = document.querySelector<HTMLElement>('.desktop-tab-context-menu')!;
+  expect(menuEl).not.toBeNull();
+  expect(menuEl.getAttribute('aria-label')).toBe('新建页面');
+  const labels = [...menuEl.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].map((b) => b.textContent?.trim());
+  expect(labels).toEqual(['新建文档', '新建数据表', '新建空白标签页', '新建终端', '打开关系图谱']);
+
+  // Self-guard: right-clicking inside the open menu does not bubble or dismiss it.
+  const bodySpy = vi.fn();
+  document.body.addEventListener('contextmenu', bodySpy);
+  const inner = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+  menuEl.dispatchEvent(inner);
+  document.body.removeEventListener('contextmenu', bodySpy);
+  expect(inner.defaultPrevented).toBe(true);
+  expect(bodySpy).not.toHaveBeenCalled();
+  expect(document.querySelector('.desktop-tab-context-menu')).not.toBeNull();
+
+  // Trigger contributed new-tab command
+  [...menuEl.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((b) => b.textContent?.includes('新建终端'))!.click();
+  await nextTick();
+  expect(runTerminal).toHaveBeenCalledTimes(1);
+  expect(document.querySelector('.desktop-tab-context-menu')).toBeNull();
+
+  // Trigger data table creation
+  addButton.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  await nextTick();
+  [...document.querySelectorAll<HTMLButtonElement>('.desktop-tab-context-menu [role="menuitem"]')].find((b) => b.textContent?.includes('新建数据表'))!.click();
+  await nextTick();
+  expect(createNewEntry).toHaveBeenCalledWith('table');
+
+  // Blank strip gap opens the tab-bar menu
+  const strip = root.querySelector<HTMLElement>('.desktop-tab-strip')!;
+  const stripEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+  strip.dispatchEvent(stripEvent);
+  await nextTick();
+  expect(stripEvent.defaultPrevented).toBe(true);
+  expect(document.querySelector('.desktop-tab-context-menu')?.getAttribute('aria-label')).toBe('标签栏操作');
 });

@@ -1,5 +1,5 @@
 /* Scrollbars. The workbench draws its own overlay scrollbars (section below,
-   @tano.page/editor/overlay-scrollbar). The native rules here only style what
+   primitives/overlay-scrollbar.ts). The native rules here only style what
    cannot host an overlay — textareas and editable content — and isolated
    plugin viewers that reuse this stylesheet without the overlay runtime. */
 :root {

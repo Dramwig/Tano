@@ -309,7 +309,7 @@ button:hover {
   /* Keep the resize edge above the editor toolbar's stacking context (3). */
   z-index: 4;
   width: var(--sidebar-width);
-  flex: 0 0 var(--sidebar-width);
+  flex: 0 0 auto;
   background: var(--workbench-sidebar);
   border-right: 0;
   display: flex;
@@ -329,7 +329,8 @@ button:hover {
   z-index: 40;
 }
 .sidebar > * {
-  min-width: calc(var(--sidebar-width) - 15px);
+  /* Follow the live content box (the drawer has 7px of padding on each side). */
+  min-width: calc(100% - 1px);
 }
 .sidebar > .sidebar-resize-handle {
   --resize-rail: color-mix(in srgb, var(--text) 14%, transparent);
@@ -427,9 +428,13 @@ button:hover {
     background: Highlight;
   }
 }
-.sidebar-resizing,
-.sidebar-resizing * {
-  cursor: col-resize !important;
+/* The shell captures the pointer. Avoid restyling every descendant's cursor. */
+.app-shell.sidebar-resizing::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  cursor: col-resize;
 }
 :root.assistant-sidebar-resizing,
 :root.assistant-sidebar-resizing * {
@@ -624,8 +629,10 @@ button:hover {
   margin-left: auto;
 }
 .workspace-picker-wrap {
-  flex: 1;
-  min-width: 0;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 .workspace-list-avatar {
   flex: 0 0 27px;
@@ -666,48 +673,9 @@ button:hover {
 @media (max-width: 500px) {
 }
 .workspace-picker {
-  width: 100%;
+  flex: 0 0 28px;
+  width: 28px;
   height: 26px;
-  display: flex;
-  text-align: left;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  border-radius: 5px;
-  padding: 0 5px;
-  min-width: 0;
-}
-.workspace-picker:hover {
-  background: var(--hover);
-}
-.workspace-avatar {
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  border-radius: 5px;
-}
-.workspace-picker-text {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-.workspace-picker > svg {
-  flex-shrink: 0;
-  /* The chevron has more intrinsic side padding than the workspace glyph. */
-  margin-inline-start: -1px;
-}
-.workspace-picker strong {
-  display: block;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 16px;
-  /* Align the visible UI-font strokes with the adjacent icon strokes. */
-  transform: translateY(-1px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .extension-sidebar {
   display: flex;
@@ -747,9 +715,11 @@ button:hover {
   display: flex;
   flex-shrink: 0;
   align-items: center;
+  min-width: 0;
   min-height: 32px;
   padding: 0 0 0 5px;
   margin-bottom: 4px;
+  overflow: hidden;
 }
 .sidebar-view-header + .sidebar-content {
   margin-top: 0;
@@ -768,6 +738,139 @@ button:hover {
 }
 .workspace-root-header + .sidebar-content {
   margin-top: 0;
+}
+.tree-row.workspace-root-header {
+  height: 32px;
+  margin: 1px 0;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+.space-mount-row-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.space-mount-row-wrap.is-loading .tree-item-icon {
+  visibility: hidden;
+}
+.space-mount-row-wrap > .tree-row {
+  flex: 1;
+  min-width: 0;
+}
+.space-mount-row-actions {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding-left: 6px;
+  background: linear-gradient(to right, transparent, var(--hover) 26%);
+  border-radius: 5px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.space-mount-row-wrap:hover .space-mount-row-actions,
+.space-mount-row-wrap:focus-within .space-mount-row-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+.space-mount-row-actions .icon-button {
+  width: 24px;
+  height: 24px;
+  color: var(--muted);
+}
+.space-mount-row-actions .icon-button:hover:not(:disabled) {
+  color: var(--text);
+}
+.space-mount-add-row {
+  color: var(--muted);
+  margin-top: 2px;
+  opacity: 0;
+  transition: opacity 160ms var(--ease-standard), background-color 140ms ease, color 140ms ease;
+}
+.space-mount-add-row:hover,
+.space-mount-add-row:focus-visible,
+.space-mount-add-row.is-revealed {
+  opacity: 1;
+}
+.space-mount-add-row:hover {
+  color: var(--text-secondary);
+}
+@media (hover: none) {
+  .space-mount-add-row {
+    opacity: 1;
+  }
+}
+.space-mounts-scroll {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.space-mounts-below-zone {
+  flex: 1 0 32px;
+  min-height: 32px;
+}
+.space-cloud-mounts {
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.space-mount-spinner {
+  color: var(--green);
+  visibility: visible !important;
+  animation: space-mount-spin 1s linear infinite;
+}
+@keyframes space-mount-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.space-mounts-empty-state {
+  margin: 8px 4px;
+  padding: 14px 12px;
+  border-radius: 8px;
+  border: 1px dashed var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.space-mounts-empty-state p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.space-mounts-empty-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface, var(--workbench-sidebar));
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+}
+.space-mounts-empty-btn:hover:not(:disabled) {
+  background: var(--hover);
+}
+.workspace-utility-trigger {
+  color: var(--text-secondary);
+}
+.workspace-utility-trigger:hover {
+  color: var(--text);
+}
+.workspace-utility-trigger strong {
+  font-size: 12.5px;
+  font-weight: 500;
 }
 .assistant-page-placeholder { padding: 24px; }
 .section-label > span {
@@ -963,8 +1066,11 @@ button:hover {
 .tree-row:hover .tree-icon {
   opacity: 1;
 }
-.tree-icon > svg, .tree-icon > .document-file-icon {
+.tree-icon > svg, .tree-icon > .document-file-icon, .tree-icon > .tree-item-icon {
   grid-area: 1 / 1;
+}
+.file-tree .tree-icon > .workspace-default-icon {
+  color: var(--muted);
 }
 .tree-chevron {
   color: var(--muted);
@@ -1008,14 +1114,30 @@ button:hover {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
   flex-shrink: 0;
   margin: auto -7px 0;
   border-top: 0;
-  padding: 6px 2px 6px 5px;
+  padding: 6px 8px;
   background: var(--workbench-sidebar);
 }
-.sidebar-bottom > .icon-button {
+.sidebar-bottom-primary {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.sidebar-bottom-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.sidebar-bottom > .icon-button,
+.sidebar-bottom-primary > .icon-button,
+.sidebar-bottom-actions > .icon-button,
+.sidebar-bottom-actions .workspace-picker.icon-button {
   flex: 0 0 28px;
   width: 28px;
   height: 26px;
@@ -1047,7 +1169,15 @@ button:hover {
   color: var(--muted);
   line-height: 1.8;
 }
-.workspace-page-content,
+.workspace-page-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-top-left-radius: var(--workspace-pane-surface-radius, 0px);
+}
 .workspace-page-body {
   display: contents;
 }
@@ -1059,6 +1189,8 @@ button:hover {
   flex: 1;
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
+  border-top-left-radius: var(--workspace-pane-surface-radius, 0px);
 }
 .main-column {
   --topbar-height: var(--workbench-topbar-height);

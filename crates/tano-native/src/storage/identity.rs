@@ -1,5 +1,6 @@
 use super::io::create_atomic;
 use crate::error::{NativeError, NativeResult};
+use crate::PERSONAL_SPACE_ID;
 use rusqlite::{params, Connection};
 use std::{
     fs,
@@ -14,13 +15,13 @@ pub(crate) fn identity_path(root: &Path) -> Result<PathBuf, String> {
 
 fn identity_path_inner(root: &Path) -> NativeResult<PathBuf> {
     let dir = root.join(".tano");
-    if fs::symlink_metadata(&dir).is_ok_and(|m| m.file_type().is_symlink() || !m.is_dir()) {
+    if fs::symlink_metadata(&dir).is_ok_and(|m| super::is_link(&m) || !m.is_dir()) {
         return Err(NativeError::SymlinkEscape(
             ".tano 必须是普通文件夹，不能是符号链接",
         ));
     }
     let path = dir.join("config.json");
-    if fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink() || !m.is_file()) {
+    if fs::symlink_metadata(&path).is_ok_and(|m| super::is_link(&m) || !m.is_file()) {
         return Err(NativeError::SymlinkEscape(
             "工作空间配置必须是普通文件，不能是符号链接",
         ));
@@ -124,7 +125,15 @@ pub fn database(path: &Path) -> Result<Connection, String> {
             )
             .map_err(|e| e.to_string())?;
     }
-    transaction.execute_batch("CREATE TABLE IF NOT EXISTS reference_ids (workspace_id TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(workspace_id,id)); INSERT OR IGNORE INTO reference_ids SELECT workspace_id,id FROM files;").map_err(|e| e.to_string())?;
+    transaction.execute_batch(
+        "CREATE TABLE IF NOT EXISTS reference_ids (workspace_id TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(workspace_id,id));
+         CREATE INDEX IF NOT EXISTS reference_ids_by_id ON reference_ids(id);
+         INSERT OR IGNORE INTO reference_ids SELECT workspace_id,id FROM files;
+         CREATE TABLE IF NOT EXISTS unified_mounts (workspace_id TEXT PRIMARY KEY);
+         CREATE TABLE IF NOT EXISTS unified_id_remaps (
+             workspace_id TEXT NOT NULL, old_id TEXT NOT NULL, new_id TEXT NOT NULL,
+             PRIMARY KEY(workspace_id,old_id));"
+    ).map_err(|e| e.to_string())?;
     transaction.commit().map_err(|e| e.to_string())?;
     crate::search::initialize(&connection)?;
     Ok(connection)
@@ -175,7 +184,123 @@ pub(crate) fn allocate_reference_id(
     Err("无法分配未占用的短 ID，请稍后重试".into())
 }
 
-#[cfg(test)]
+// Callers hold an IMMEDIATE transaction across the lookup and both claims.
+fn claim_global_reference_id(db: &Connection, workspace: &str, id: &str) -> Result<bool, String> {
+    let occupied: bool = db
+        .prepare_cached("SELECT EXISTS(SELECT 1 FROM reference_ids WHERE id=?1)")
+        .map_err(|e| e.to_string())?
+        .query_row([id], |row| row.get(0))
+        .map_err(|e| e.to_string())?;
+    if occupied {
+        return Ok(false);
+    }
+    claim_reference_id(db, PERSONAL_SPACE_ID, id)?;
+    if workspace != PERSONAL_SPACE_ID {
+        claim_reference_id(db, workspace, id)?;
+    }
+    Ok(true)
+}
+
+pub(super) fn allocate_global_reference_id(
+    db: &Connection,
+    workspace: &str,
+) -> Result<String, String> {
+    for _ in 0..256 {
+        let candidate = Uuid::new_v4().simple().to_string()[..6].to_string();
+        if claim_global_reference_id(db, workspace, &candidate)? {
+            return Ok(candidate);
+        }
+    }
+    Err("无法分配未占用的短 ID，请稍后重试".into())
+}
+
+pub(crate) fn claim_external_global(cache: &Path, workspace: &str, id: &str) -> Result<(), String> {
+    let mut db = database(cache)?;
+    let tx = db
+        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .map_err(|e| e.to_string())?;
+    if !is_short_id(id) || !claim_global_reference_id(&tx, workspace, id)? {
+        return Err("对象 ID 已被使用或预留，请重新生成建议".into());
+    }
+    tx.commit().map_err(|e| e.to_string())
+}
+
+/// Adopt cached/portable file identities once, before allocating new IDs.
+/// Keep collision remaps in SQLite so interrupted sidecar migration can resume.
+pub(crate) fn adopt_mount(
+    db: &rusqlite::Transaction<'_>,
+    root: &Path,
+    workspace: &str,
+) -> Result<(), String> {
+    if db
+        .execute(
+            "INSERT OR IGNORE INTO unified_mounts VALUES(?1)",
+            [workspace],
+        )
+        .map_err(|e| e.to_string())?
+        == 0
+    {
+        return Ok(());
+    }
+    let cached: bool = db
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM files WHERE workspace_id=?1)",
+            [workspace],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+    if !cached && super::plain_directory(&root.join(".tano")) {
+        if let Ok(Some(manifest)) = crate::identity_manifest::read(root, workspace) {
+            for file in manifest
+                .files
+                .iter()
+                .filter(|f| !f.path.starts_with(".tano/"))
+            {
+                db.execute("INSERT INTO files(workspace_id,path,id,hash,version,deleted,native_key) VALUES(?1,?2,?3,?4,?5,?6,'')",
+                    params![workspace,file.path,file.id,file.hash,file.version,file.deleted]).map_err(|e| e.to_string())?;
+            }
+            for id in manifest.reserved_ids {
+                claim_reference_id(db, workspace, &id)?;
+            }
+        }
+    }
+    // Internal paths in a legacy cache must never match ordinary files by content.
+    db.execute(
+        "UPDATE files SET deleted=1 WHERE workspace_id=?1 AND path LIKE '.tano/%'",
+        [workspace],
+    )
+    .map_err(|e| e.to_string())?;
+    let mut query = db
+        .prepare("SELECT DISTINCT id FROM files WHERE workspace_id=?1 AND deleted=0")
+        .map_err(|e| e.to_string())?;
+    let ids = query
+        .query_map([workspace], |row| row.get::<_, String>(0))
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+    for id in ids.into_iter().filter(|id| is_short_id(id)) {
+        if !claim_reference_id(db, PERSONAL_SPACE_ID, &id)? {
+            let new_id = allocate_global_reference_id(db, workspace)?;
+            db.execute(
+                "UPDATE files SET id=?3 WHERE workspace_id=?1 AND id=?2 AND deleted=0",
+                params![workspace, id, new_id],
+            )
+            .map_err(|e| e.to_string())?;
+            db.execute(
+                "DELETE FROM reference_ids WHERE workspace_id=?1 AND id=?2",
+                params![workspace, id],
+            )
+            .map_err(|e| e.to_string())?;
+            db.execute(
+                "INSERT INTO unified_id_remaps VALUES(?1,?2,?3)",
+                params![workspace, id, new_id],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn reserve_reference_id(
     cache: &Path,
     workspace: &str,
@@ -185,10 +310,10 @@ pub(crate) fn reserve_reference_id(
     let transaction = connection
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(|e| e.to_string())?;
-    for id in occupied {
-        claim_reference_id(&transaction, workspace, id)?;
+    for id in occupied.iter().filter(|id| is_short_id(id)) {
+        claim_reference_id(&transaction, PERSONAL_SPACE_ID, id)?;
     }
-    let id = allocate_reference_id(&transaction, workspace)?;
+    let id = allocate_global_reference_id(&transaction, workspace)?;
     transaction.commit().map_err(|e| e.to_string())?;
     Ok(id)
 }

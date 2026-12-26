@@ -89,6 +89,7 @@
   :root[data-layout='islands'] .pane-divider { --pane-divider-line: transparent; }
   /* Islands draw their own front panels (the cards), so the generic page surface is not used. */
   :root[data-layout='islands'] .workspace-pane-surface { display: none; }
+  :root[data-layout='islands'] .workspace-native-tabs { --workspace-pane-surface-radius: 0px; }
   :root[data-layout='islands'] .workspace-pane-tabbar + .workspace-pane-tabbar::before { display: none; }
   /* Split tab strips span the pane including its half-gap of desk; inset them so each strip starts
      exactly above its card. Then keep a tab strip that opens at the card's edge clear of the rounded

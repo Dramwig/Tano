@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import DocumentScrollbar from '@tano.page/workbench/documents/components/DocumentScrollbar.vue';
+import DocumentScrollbar from '@tano.page/workspace/documents/components/DocumentScrollbar.vue';
 import DocumentTitle from './DocumentTitle.vue';
 import MarkdownEditorSkeleton from './MarkdownEditorSkeleton.vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 defineProps<{ unlimited?: boolean; touch?: boolean }>();
 const scroll = ref<HTMLElement>();
 const rename = async () => {};

@@ -35,10 +35,18 @@ import {
 } from '@tano.page/protocol';
 import { workspaceInvoke as invoke } from './distro/native';
 export { workspaceInvoke } from './distro/native';
+export {
+  UnifiedSpaceAdapter,
+  PERSONAL_SPACE_ID,
+  getActiveUnifiedSpace,
+  resolveUnifiedMountPath,
+  isMountRootEntryId,
+  mountIdFromEntryId,
+} from './mounts/unified-space-adapter';
 import { demoFiles } from './demo/demo';
 import { isAssistantFile, validAssistantDestination } from '@tano.page/protocol/assistant-files';
 
-import { mobile, native } from '@tano.page/workbench/platform/platform';
+import { mobile, native } from '@tano.page/workbench/platform';
 export { native };
 const DEMO_KEY = 'tano.demo.v2';
 type DemoFiles = Record<string, { id: string; content: string; modified: number }>;

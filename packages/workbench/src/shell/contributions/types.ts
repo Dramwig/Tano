@@ -66,9 +66,7 @@ import type { UiTreeSubtreeProvider } from '../../ui-tree/registry';
 import type { WorkbenchUiTreeBindingDeps } from '../../ui-tree/workbench-binding';
 import type { TrustedAssistantToolsProvider } from './assistant-tools';
 import type { WorkbenchContributionRegistry } from './registry';
-import type { WorkbenchCommandsDeps } from '../../shells/workbench/navigation/use-workbench-commands';
-import type { WorkbenchCommand } from '../../shells/workbench/navigation/command-palette';
-import type { ShortcutBindings } from '../../shells/workbench/navigation/shortcuts';
+import type { ShortcutBindings, WorkbenchCommand, WorkbenchCommandsDeps } from '../contracts/commands';
 
 export interface PaneContentContext {
   tabId: string;
@@ -86,13 +84,23 @@ export interface ViewContribution {
   /** Resolve dynamic tab metadata (title, icon, scope, detachability) for a matched `tabId`. */
   resolveTab?(tabId: string): Omit<WorkbenchViewTab, 'id'> | undefined;
   matches?(context: PaneContentContext): boolean;
+  /**
+   * Optional tab-scoped refresh handler invoked when refreshing only this tab.
+   * Return `'handled'` to keep the current view mounted in place; otherwise
+   * the shell remounts only this tab's view after the hook resolves.
+   */
+  refresh?(context: PaneContentContext): Promise<'handled' | void> | 'handled' | void;
   lifetime?: 'cached' | 'open';
   auxiliaryTopbar?: boolean;
   auxiliaryTopbarMatches?(context: PaneContentContext): boolean;
   home?: boolean;
   hints?: ContributionHints;
-  /** @deprecated Shell-specific hint; shells may ignore this. */
+  /**
+   * Opt-in shell topbar configuration. Views that omit `topbar` own their own
+   * page header/chrome and do not render the shell `PaneTopbar`.
+   */
   topbar?: {
+    hidden?: boolean;
     hideBreadcrumb?: boolean;
     className?: string;
     label?: string;
@@ -103,15 +111,17 @@ export interface ViewContribution {
   extension?: WorkbenchView;
 }
 
-/** @deprecated Use `ViewContribution` (`workbench.views`). */
-export type TabViewContribution = ViewContribution;
-
 export interface FileHandlerContribution {
   id: string;
   component: Component;
   priority?: number;
   renderWhileLoading?: boolean;
   matches(context: PaneContentContext): boolean;
+  /**
+   * Optional tab-scoped refresh handler invoked before remounting the file view.
+   * Return `'handled'` to skip component remounting.
+   */
+  refresh?(context: PaneContentContext): Promise<'handled' | void> | 'handled' | void;
 }
 
 export interface NavigationContribution {
@@ -127,9 +137,6 @@ export interface NavigationContribution {
   hints?: ContributionHints;
 }
 
-/** @deprecated Use `NavigationContribution` (`workbench.navigation`). */
-export type NavigationItem = NavigationContribution;
-
 export type CommandContribution = (WorkbenchCommand | {
   id: string;
   resolve(context: WorkbenchCommandsDeps): WorkbenchCommand;
@@ -144,14 +151,9 @@ export interface StatusContribution {
   id: string;
   label?: string;
   component?: Component;
-  /** @deprecated Layout position from 0.x `topbarItems`; use `viewStatusItems` or `viewActionItems`. */
-  section?: 'leading' | 'trailing';
   matches?(context: PaneContentContext): boolean;
   hints?: ContributionHints;
 }
-
-/** @deprecated Use `StatusContribution` (`workbench.status`). */
-export type TopbarItem = StatusContribution;
 
 export interface WorkbenchUpdatesService {
   id: 'updates';
@@ -227,6 +229,13 @@ export interface WorkbenchPlansService {
 
 export interface WorkbenchPluginsService {
   id: 'plugins';
+  discoverFactoryPlugins?(query: import('../../kernel-host/factory/composition').ActivationQuery): readonly {
+    id: string;
+    name: string;
+    open: () => Promise<void>;
+  }[];
+  factoryPluginState?(id: string): { enabled: boolean; canToggle: boolean } | undefined;
+  setFactoryPluginEnabled?(id: string, enabled: boolean): Promise<void>;
   readonly iconComponent: Component;
   getViewHeaderTitle(runtime: unknown, view: { pluginId: string; id: string }): string | undefined;
   getPreviewStatus(runtime: unknown, view: { pluginId: string; id: string }): { kind: 'preview'; label: string; detail: string }[];
@@ -394,6 +403,8 @@ export interface WorkbenchAssistantService {
   createInlineController(deps: Record<string, unknown>): WorkbenchInlineAssistantController;
   createPerchDirective(): ObjectDirective<HTMLElement, WorkbenchButterflyPerch | undefined>;
   openPage(store: unknown, id?: string, create?: boolean): void;
+  /** Open a new conversation and send an explicitly submitted launcher query. */
+  askInNewSession?(prompt: string): Promise<void>;
   /** Opens document context without sending. A busy assistant keeps its current draft. */
   openForDocument(documentId: string, prompt?: string): boolean;
   preloadPanel(): Promise<void>;
@@ -490,27 +501,15 @@ export interface WorkbenchContributions {
   navigation: NavigationContribution;
   /** Intent-based global status contributions (`workbench.status`, ADR 0007 S2). */
   status: StatusContribution;
-  /** @deprecated Use `views` (`workbench.views`). */
-  tabViews: TabViewContribution;
   fileHandlers: FileHandlerContribution;
   resources: ResourceSchemeContribution;
   buffers: BufferProviderContribution;
-  /** @deprecated Use `navigation` (`workbench.navigation`). */
-  sidebarItems: NavigationItem;
-  /** @deprecated Use `navigation` (`workbench.navigation`, `hints: { priority: 'secondary' }`). */
-  headerItems: NavigationItem;
-  /** @deprecated Use `status` for global status, `viewStatusItems` / `viewActionItems` for view-scoped controls. */
-  topbarItems: TopbarItem;
-  /** @deprecated Merged into `viewActionItems` (`workbench.view-actions`). */
-  viewToolbarItems: NavigationItem;
   /** General pane view status slot (`workbench.view-status`). */
   viewStatusItems: ViewSlotContribution;
-  /** General pane view action slot (`workbench.view-actions`, absorbing `viewToolbarItems`). */
+  /** General pane view action slot (`workbench.view-actions`). */
   viewActionItems: ViewSlotContribution;
   /** General agent tool contributions (`workbench.agent-tools`). */
   agentTools: AgentToolContribution | TrustedAssistantToolsProvider;
-  /** @deprecated Merged into `viewActionItems` (`workbench.view-actions`). */
-  documentToolItems: NavigationItem;
   commands: CommandContribution;
   commandSources: CommandSource;
   settingsPages: SettingsPage;

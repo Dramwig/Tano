@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import { computed, getCurrentInstance, inject, ref, toRefs, watch } from 'vue';
 import type { Pinia } from 'pinia';
 import { AlertTriangle, ArrowUpRight, Eye, ListTodo, WrapText } from 'lucide-vue-next';
 import { defaultSelectionContext } from '@tano.page/editor/selection-context';
+import type { EditorExtension } from '@tano.page/editor/extension';
 import { safeRemoteImage, type WorkspacePane } from '@tano.page/protocol';
 import { resolveEditorInputRulesRegistry } from '../editor/input-rules';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { OpenDocument } from '@tano.page/workspace/stores/workspace-types';
-import { shortcutAriaLabel, shortcutKeys } from '@tano.page/workbench/shell/navigation/shortcuts';
+import { shortcutAriaLabel, shortcutKeys } from '@tano.page/workbench/shortcuts';
 import { createEditorPluginAdapters } from '@tano.page/workspace/documents/editor-plugin-adapters';
 import {
   CalloutIconPicker,
@@ -25,11 +26,11 @@ import {
   workbenchShellKey,
 } from '@tano.page/workbench/shell/workbench-context';
 import ButtonVisibilityGroup from '@tano.page/workbench/shell/components/toolbar/ButtonVisibilityGroup.vue';
-import LayoutDocumentChrome from '@tano.page/workbench/shell/components/toolbar/LayoutDocumentChrome.vue';
+import LayoutDocumentChrome from './toolbar/LayoutDocumentChrome.vue';
 import PageSearch from '@tano.page/workbench/shell/components/PageSearch.vue';
-import { useOptionalRegion } from '@tano.page/workbench/shell/contributions/registry';
+import { useOptionalRegion } from '@tano.page/workbench/protocol-registry';
 const PluginDocumentSlot = useOptionalRegion('plugin-document-slot');
-import DocumentScrollbar from '@tano.page/workbench/documents/components/DocumentScrollbar.vue';
+import DocumentScrollbar from '@tano.page/workspace/documents/components/DocumentScrollbar.vue';
 import DocumentStarter from './DocumentStarter.vue';
 import DocumentConflictMerge from './review/DocumentConflictMerge.vue';
 import DocumentSuggestions from './review/DocumentSuggestions.vue';
@@ -110,6 +111,9 @@ const {
   showAllLineNumbers,
   showDocumentProperties,
   showDocumentDiscussion,
+  workspaceLocked,
+  pageLocked,
+  togglePageLock,
 } = toRefs(prefs);
 const {
   openAssistant,
@@ -164,6 +168,14 @@ function switchCodeToPreview() {
 }
 
 const documentEditorPreferences = computed(() => editorPreferences.value);
+const canUnlockActivePage = computed(
+  () =>
+    Boolean(pageLocked.value) &&
+    !workspaceLocked.value &&
+    !workspace.value?.readOnly &&
+    !props.active.missing &&
+    !props.active.conflict,
+);
 
 const activePinia =
   (getCurrentInstance()?.appContext.config.globalProperties.$pinia as Pinia | undefined) ?? null;
@@ -503,6 +515,7 @@ const hostBlocks = createHostBlocks();
               :ref="(el) => setPaneEditor(pane.id, el)"
               :document-id="active.id"
               :readonly="suggestions.readonly"
+              :can-unlock-page="canUnlockActivePage && !suggestions.suggesting"
               :open-links-on-tap="touchLayout"
               :reveal-markdown="suggestions.suggesting ? false : revealMarkdown"
               :show-document-properties="showDocumentProperties"
@@ -511,7 +524,7 @@ const hostBlocks = createHostBlocks();
               :preferences="documentEditorPreferences"
               :input-rules="activeEditorInputRules"
               :translate="t"
-              :extension="active.id === store.active?.id ? editing.active?.extension : undefined"
+              :extension="active.id === store.active?.id ? (editing.active?.extension as EditorExtension | undefined) : undefined"
               :model-value="suggestions.content"
               :table-layouts="active.tableLayout?.file.tables"
               :comment-anchors="commentAnchors[active.id]"
@@ -536,6 +549,7 @@ const hostBlocks = createHostBlocks();
               @edit-source="setPaneSource(pane.activeId, true)"
               @selection-change="paneSelections[pane.id] = $event"
               @blank-block-ai="openBlankBlockAssistant(pane.id, active.id)"
+              @unlock-page="togglePageLock()"
             >
               <template
                 v-if="!suggestions.suggesting && !active.missing && !active.conflict && !active.error"

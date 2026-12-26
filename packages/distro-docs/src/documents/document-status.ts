@@ -1,8 +1,8 @@
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { documentDirty, type OpenDocument } from '@tano.page/workspace/documents/document-session';
 import { layoutDirty } from '@tano.page/workspace/workspace/workspace-document-layout';
 
-import type { DocumentStatusItem, DocumentStatusKind, DocumentSyncStatus } from '@tano.page/workbench/shell/contracts/attachments';
+import type { DocumentStatusItem, DocumentStatusKind, DocumentSyncStatus } from '@tano.page/workbench/protocol-registry';
 
 export type { DocumentStatusItem, DocumentStatusKind, DocumentSyncStatus };
 const priority: DocumentStatusKind[] = ['error', 'offline', 'pushing', 'syncing', 'saving', 'locked', 'preview', 'updated', 'saved'];

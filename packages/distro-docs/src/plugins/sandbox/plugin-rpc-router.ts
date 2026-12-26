@@ -35,7 +35,7 @@ import { assistantHash } from '@tano.page/protocol/plugin-data';
 import type { useDocumentIndex } from '@tano.page/workspace/documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '@tano.page/workspace/documents/document-session';
 import { nativeAttachments } from '@tano.page/workspace/files/attachments';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { WorkspaceObjectsRuntime } from '@tano.page/workspace/stores/workspace-knowledge';
 import { mergeObject, saveObject, type ObjectRecord } from '@tano.page/workspace/workspace/objects/workspace-objects';
 import { saveRelationChange } from '@tano.page/workspace/workspace/objects/workspace-relations';

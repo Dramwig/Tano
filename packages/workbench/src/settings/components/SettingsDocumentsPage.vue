@@ -2,7 +2,7 @@
 import { computed, inject } from 'vue';
 import { getActivePinia } from 'pinia';
 import { BookOpen } from 'lucide-vue-next';
-import { featureDefinitions, type WorkspaceCapabilities } from '@tano.page/editor/runtime';
+import { featureDefinitions, type WorkspaceCapabilities } from '@tano.page/protocol/editor-runtime';
 import { t } from '../../i18n/i18n';
 import { useWorkbenchContributions } from '../../shell/contributions/registry';
 import { settingHint } from '../setting-examples';

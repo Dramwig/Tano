@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
 import { createKernel, KERNEL_ABI_VERSION } from '@tano.page/kernel';
-import { DISTRO_MANIFEST_VERSION, type DistroManifest } from '@tano.page/workbench/kernel-host/factory/distro-manifest-schema';
+import { DISTRO_MANIFEST_VERSION, type DistroManifest } from '@tano.page/workbench/distro';
 import { createPinia, setActivePinia } from 'pinia';
 import { createFactoryModulesController, createTanoWorkbenchModule } from '@tano.page/workbench/kernel-host';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -11,7 +11,7 @@ import {
   createWorkbenchContributionRegistry,
   shellContribution,
   type FactoryContributionContext,
-} from '@tano.page/workbench/shell/contributions';
+} from '@tano.page/workbench/distro';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import {
@@ -24,7 +24,7 @@ import {
   createFactoryModuleLoader,
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
-} from '@tano.page/workbench/kernel-host/factory/modules';
+} from '@tano.page/workbench/distro';
 
 async function bootWithManifest(
   manifest: DistroManifest,
@@ -148,9 +148,9 @@ describe('M4 distribution manifest & scoped least-privilege capabilities', () =>
     }
 
     expect(registry.get('fileHandlers', 'editor.markdown')).toBeDefined();
-    expect(registry.get('tabViews', 'view:settings')).toBeDefined();
-    expect(registry.get('tabViews', 'view:assistant')).toBeUndefined();
-    expect(registry.get('tabViews', 'view:plugins')).toBeUndefined();
+    expect(registry.get('views', 'view:settings')).toBeDefined();
+    expect(registry.get('views', 'view:assistant')).toBeUndefined();
+    expect(registry.get('views', 'view:plugins')).toBeUndefined();
 
     store.edit('# Hello\n\nMinimal distro edit\n');
     await store.flush();
@@ -251,7 +251,9 @@ describe('M4 distribution manifest & scoped least-privilege capabilities', () =>
     for (const omitted of tanoWorkbenchDistroManifest.modules) {
       const reduced: DistroManifest = {
         ...tanoWorkbenchDistroManifest,
-        modules: tanoWorkbenchDistroManifest.modules.filter((entry) => entry.id !== omitted.id),
+        modules: tanoWorkbenchDistroManifest.modules
+          .filter(entry => entry.id !== omitted.id)
+          .map(entry => entry.hostModule === omitted.id ? { ...entry, hostModule: undefined } : entry),
       };
       const { adapter, store, kernel, loader, onError } = await bootWithManifest(reduced);
       expect(onError).not.toHaveBeenCalled();
@@ -296,10 +298,10 @@ describe('M4 distribution manifest & scoped least-privilege capabilities', () =>
           id: 'greedy',
           create: () => {
             createExecutedInsideKernelLoad = true;
-            // Attempts to register tabViews even though manifest only declared regions!
+            // Attempts to register views even though manifest only declared regions!
             return {
               regions: [{ id: 'greedy-region', component: { render: () => null } }],
-              tabViews: [{ id: 'view:greedy', component: { render: () => null } }],
+              views: [{ id: 'view:greedy', component: { render: () => null } }],
             };
           },
         }),
@@ -309,8 +311,8 @@ describe('M4 distribution manifest & scoped least-privilege capabilities', () =>
     expect(createExecutedInsideKernelLoad).toBe(true);
     expect(onError).toHaveBeenCalledTimes(1);
     expect(onError.mock.calls[0]?.[0]).toBe('tano.greedy');
-    // Neither undeclared tabViews nor partial regions leaked into the registry.
-    expect(registry.get('tabViews', 'view:greedy')).toBeUndefined();
+    // Neither undeclared views nor partial regions leaked into the registry.
+    expect(registry.get('views', 'view:greedy')).toBeUndefined();
     expect(registry.get('regions', 'greedy-region')).toBeUndefined();
 
     await loader.stop();
@@ -332,7 +334,7 @@ describe('deferred factory activation', () => {
     try {
       const command = registry.get('commands', 'workbench.graph');
       if (!command || !('run' in command)) throw new Error('Missing graph command');
-      expect(registry.get('headerItems', 'graph')).toBeDefined();
+      expect(registry.get('navigation', 'graph')).toBeDefined();
       const placeholder = registry.resolveTabView({ tabId: 'view:graph' });
       expect(placeholder).toBeDefined();
       expect(placeholder?.lifetime).toBeUndefined();

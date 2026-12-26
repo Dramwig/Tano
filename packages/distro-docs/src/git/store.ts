@@ -2,8 +2,9 @@
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef, watch } from 'vue';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
-import { useWorkspaceSyncArbitrator, type SyncBackendStatus } from '@tano.page/workbench/shell/sync-backend';
+import { useWorkspaceSyncArbitrator, type SyncBackendStatus } from '@tano.page/workbench/shell-workbench';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import { PERSONAL_SPACE_ID, getActiveUnifiedSpace } from '@tano.page/workspace/workspace/mounts';
 import { createGitClient } from './client';
 import {
   GIT_DIFF_PREVIEW_MAX_BYTES,
@@ -38,6 +39,39 @@ export const useGitStore = defineStore('git', () => {
   const started = ref(false);
   const panelOpen = ref(false);
   const activeTab = ref<'git' | 'sync'>('git');
+  const selectedWorkspaceId = ref('');
+
+  function isTargetMounted(id: string | undefined): id is string {
+    if (!id) return false;
+    if (store.workspace?.id === id) return true;
+    return (
+      store.workspace?.id === PERSONAL_SPACE_ID &&
+      Boolean(getActiveUnifiedSpace()?.getMount(id))
+    );
+  }
+
+  const activeWorkspaceId = computed(() => {
+    void store.workspace?.files;
+    if (store.workspace?.id === PERSONAL_SPACE_ID) {
+      const unified = getActiveUnifiedSpace();
+      const mounts = unified?.listMounts().filter((m) => m.mode === 'local') ?? [];
+      if (selectedWorkspaceId.value && mounts.some((m) => m.id === selectedWorkspaceId.value)) {
+        return selectedWorkspaceId.value;
+      }
+      return mounts[0]?.id ?? PERSONAL_SPACE_ID;
+    }
+    return store.workspace?.id ?? '';
+  });
+
+  function resolveTargetId(explicit?: string): string | undefined {
+    if (explicit && isTargetMounted(explicit)) {
+      if (explicit === PERSONAL_SPACE_ID && activeWorkspaceId.value) {
+        return activeWorkspaceId.value;
+      }
+      return explicit;
+    }
+    return activeWorkspaceId.value || store.workspace?.id;
+  }
 
   // Read-only Git inspection state
   const status = shallowRef<GitStatus>({ ...EMPTY_STATUS });
@@ -104,13 +138,14 @@ export const useGitStore = defineStore('git', () => {
   }
 
   async function refreshInspection(targetWorkspaceId?: string): Promise<GitStatus> {
-    const id = targetWorkspaceId ?? store.workspace?.id;
+    const id = resolveTargetId(targetWorkspaceId);
     if (!id || !started.value) {
       throw new Error('Git 模块未启用或工作区未打开');
     }
     if (inspectionBusy.value) return status.value;
     const token = inspectionGen;
-    const isCurrent = () => started.value && token === inspectionGen && store.workspace?.id === id;
+    const isCurrent = () =>
+      started.value && token === inspectionGen && isTargetMounted(id) && activeWorkspaceId.value === id;
     inspectionBusy.value = true;
     inspectionError.value = '';
     try {
@@ -137,13 +172,14 @@ export const useGitStore = defineStore('git', () => {
   }
 
   async function showDiff(path: string, staged = false): Promise<GitDiff | null> {
-    const id = store.workspace?.id;
+    const id = resolveTargetId();
     if (!id || !started.value) {
       throw new Error('Git 模块未启用或工作区未打开');
     }
     if (inspectionBusy.value) return diff.value;
     const token = inspectionGen;
-    const isCurrent = () => started.value && token === inspectionGen && store.workspace?.id === id;
+    const isCurrent = () =>
+      started.value && token === inspectionGen && isTargetMounted(id) && activeWorkspaceId.value === id;
     inspectionBusy.value = true;
     inspectionError.value = '';
     try {
@@ -168,8 +204,15 @@ export const useGitStore = defineStore('git', () => {
     kind: 'status' | 'configure' | 'run' | 'disable',
     options?: { workspaceId?: string; remote?: string },
   ): Promise<SyncBackendStatus> {
-    const id = options?.workspaceId ?? store.workspace?.id;
-    if (!id || id !== store.workspace?.id || !started.value || store.isWeb || store.isDemo || store.workspace?.remote?.kind === 'ssh') {
+    const id = resolveTargetId(options?.workspaceId);
+    if (
+      !id ||
+      (options?.workspaceId && !isTargetMounted(options.workspaceId)) ||
+      !started.value ||
+      store.isWeb ||
+      store.isDemo ||
+      store.workspace?.remote?.kind === 'ssh'
+    ) {
       throw new Error('同步后端或工作区已切换');
     }
     if (syncBusy.value) {
@@ -177,7 +220,8 @@ export const useGitStore = defineStore('git', () => {
       throw new Error('同步操作正在进行');
     }
     const token = syncGen;
-    const isCurrent = () => started.value && token === syncGen && store.workspace?.id === id;
+    const isCurrent = () =>
+      started.value && token === syncGen && isTargetMounted(id) && activeWorkspaceId.value === id;
     function checkCurrent() {
       if (!isCurrent() || !canSync.value) throw new Error('同步后端或工作区已切换');
     }
@@ -236,11 +280,11 @@ export const useGitStore = defineStore('git', () => {
 
   async function enableSync(remote: string, workspaceId?: string): Promise<SyncBackendStatus> {
     const trimmed = remote.trim();
-    const id = workspaceId ?? store.workspace?.id;
+    const id = resolveTargetId(workspaceId);
     const generation = syncGen;
-    if (!id || id !== store.workspace?.id) throw new Error('同步后端或工作区已切换');
+    if (!id || (workspaceId && !isTargetMounted(workspaceId))) throw new Error('同步后端或工作区已切换');
     const configured = await runSyncAction('configure', { workspaceId: id, remote: trimmed });
-    if (generation === syncGen && started.value && store.workspace?.id === id && configured.backend === 'git') {
+    if (generation === syncGen && started.value && isTargetMounted(id) && configured.backend === 'git') {
       return runSyncAction('run', { workspaceId: id });
     }
     return configured;
@@ -267,7 +311,8 @@ export const useGitStore = defineStore('git', () => {
       return;
     }
     if (typeof document !== 'undefined' && document.hidden) return;
-    const id = store.workspace.id;
+    const id = activeWorkspaceId.value;
+    if (!id) return;
     const generation = syncGen;
     let statusSnapshot: SyncBackendStatus;
     try {
@@ -277,7 +322,7 @@ export const useGitStore = defineStore('git', () => {
       return;
     }
     // An old poll may finish after the same workspace has been reopened.
-    if (!started.value || generation !== syncGen || store.workspace?.id !== id || statusSnapshot.error) return;
+    if (!started.value || generation !== syncGen || activeWorkspaceId.value !== id || statusSnapshot.error) return;
     if (
       statusSnapshot.backend === 'git' &&
       statusSnapshot.conflicts.length === 0 &&
@@ -293,15 +338,17 @@ export const useGitStore = defineStore('git', () => {
 
   async function hydrateFromWorkspace(workspaceId: string | undefined) {
     resetTransientState();
-    if (!started.value || !workspaceId || store.isWeb || store.isDemo) return;
+    const targetId = resolveTargetId(workspaceId);
+    if (!started.value || !targetId || store.isWeb || store.isDemo) return;
     const generation = inspectionGen;
-    const isCurrent = () => started.value && generation === inspectionGen && store.workspace?.id === workspaceId;
+    const isCurrent = () =>
+      started.value && generation === inspectionGen && activeWorkspaceId.value === targetId;
     if (store.workspace?.remote?.kind !== 'ssh') {
-      await refreshSyncStatus(workspaceId);
+      await refreshSyncStatus(targetId);
     }
     if (!isCurrent()) return;
     try {
-      const nextStatus = await client.queryGitStatus(workspaceId);
+      const nextStatus = await client.queryGitStatus(targetId);
       if (isCurrent()) {
         status.value = nextStatus;
       }
@@ -310,15 +357,41 @@ export const useGitStore = defineStore('git', () => {
     }
   }
 
-  function openPanel(tab: 'git' | 'sync' = 'git') {
+  function selectWorkspace(nextWorkspaceId: string) {
+    if (!isTargetMounted(nextWorkspaceId)) return;
+    const resolved = nextWorkspaceId === PERSONAL_SPACE_ID ? '' : nextWorkspaceId;
+    if (selectedWorkspaceId.value === resolved) return;
+    selectedWorkspaceId.value = resolved;
+    resetTransientState();
+    const target = activeWorkspaceId.value;
+    if (!target) return;
+    if (activeTab.value === 'git') {
+      void refreshInspection(target).catch(() => {});
+    }
+    if (store.workspace?.remote?.kind !== 'ssh') {
+      void refreshSyncStatus(target);
+    }
+  }
+
+  function openPanel(tab: 'git' | 'sync' = 'git', targetWorkspaceId?: string) {
     if (!started.value || !store.workspace || store.isWeb || store.isDemo) return;
+    if (
+      targetWorkspaceId &&
+      targetWorkspaceId !== PERSONAL_SPACE_ID &&
+      isTargetMounted(targetWorkspaceId) &&
+      selectedWorkspaceId.value !== targetWorkspaceId
+    ) {
+      selectedWorkspaceId.value = targetWorkspaceId;
+      resetTransientState();
+    }
     activeTab.value = tab;
     panelOpen.value = true;
+    const target = activeWorkspaceId.value;
     if (tab === 'git') {
-      void refreshInspection().catch(() => {});
+      void refreshInspection(target).catch(() => {});
     }
     if (store.workspace.remote?.kind !== 'ssh') {
-      void refreshSyncStatus();
+      void refreshSyncStatus(target);
     }
   }
 
@@ -340,14 +413,14 @@ export const useGitStore = defineStore('git', () => {
   function onSyncEvent(event: Event) {
     if (!started.value) return;
     const detail = (event as CustomEvent<{ workspaceId?: string; tab?: 'git' | 'sync' }> | undefined)?.detail;
-    if (detail?.workspaceId && detail.workspaceId !== store.workspace?.id) return;
-    openPanel(detail?.tab ?? 'sync');
+    if (detail?.workspaceId && !isTargetMounted(detail.workspaceId)) return;
+    openPanel(detail?.tab ?? 'sync', detail?.workspaceId);
   }
 
   function onVisibilityChange() {
     if (!started.value || typeof document === 'undefined' || document.hidden) return;
-    if (syncState.value.backend === 'git' && store.workspace?.id) {
-      void refreshSyncStatus(store.workspace.id);
+    if (syncState.value.backend === 'git' && activeWorkspaceId.value) {
+      void refreshSyncStatus(activeWorkspaceId.value);
     }
   }
 
@@ -402,6 +475,8 @@ export const useGitStore = defineStore('git', () => {
     started,
     panelOpen,
     activeTab,
+    activeWorkspaceId,
+    selectWorkspace,
     canInspect,
     canSync,
     status,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import ShortcutHint from '@tano.page/editor/shortcut-hint';
+import ShortcutHint from '../../../primitives/ShortcutHint.vue';
 import { ChevronRight } from 'lucide-vue-next';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { t } from '../../../i18n/i18n';
@@ -173,7 +173,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="app-menu" role="menu" tabindex="-1":aria-label="t('同页')" :style="{ top: `${position.top}px`, left: `${position.left}px` }" @keydown="keydown">
+  <div ref="root" class="app-menu" role="menu" tabindex="-1" :aria-label="t('同页')" :style="{ top: `${position.top}px`, left: `${position.left}px` }" @contextmenu.stop.prevent @keydown="keydown">
     <div class="app-menu-root">
       <button
         v-for="group in groups" :key="group.id" type="button" role="menuitem" aria-haspopup="menu"

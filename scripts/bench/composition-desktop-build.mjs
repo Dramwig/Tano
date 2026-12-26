@@ -278,7 +278,7 @@ await build({
       }
       if (!id.endsWith('/apps/client/src/start.ts')) return;
       if (process.argv.includes('--withdrawal')) {
-        code = "import {useWorkbenchContributions} from '@tano.page/workbench/shell/contributions/registry';\n" +
+        code = "import {useWorkbenchContributions} from '@tano.page/workbench/protocol-registry';\n" +
           code.replace('list: booted.listModules,', `list: booted.listModules,
             points: (id: string) => useWorkbenchContributions().activePoints(id),`);
       }

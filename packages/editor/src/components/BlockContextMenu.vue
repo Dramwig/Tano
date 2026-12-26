@@ -16,6 +16,7 @@ import {
   Info,
   List,
   ListCollapse,
+  LockKeyholeOpen,
   PanelsTopLeft,
   Pilcrow,
   Quote,
@@ -30,7 +31,7 @@ import {
 import type { Node } from '@milkdown/kit/prose/model';
 import { useEditorWindow } from '../primitives/dom-context';
 import { vSurfaceMotion } from '../primitives/surface-motion';
-import ShortcutHint from '../primitives/ShortcutHint.vue';
+import ShortcutHint from '@tano.page/workbench/primitives/shortcut-hint';
 import WechatLogo from '../clipboard-icons/wechat.vue';
 import ZhihuLogo from '../clipboard-icons/zhihu.vue';
 import { blockContainerOptions } from '../plugins/blocks/block-menu-structure';
@@ -47,6 +48,7 @@ const props = defineProps<{
   copyShortcutLabel: string;
   specialCopyFormats: { mathml: boolean; tsv: boolean };
   shortcutHints?: Record<string, string>;
+  canUnlockPage?: boolean;
   translate?: SlashTranslate;
   commandAvailable: (name: string) => boolean;
   moveAvailable: (action: string) => boolean;
@@ -92,8 +94,36 @@ const t: SlashTranslate = (message, values = []) =>
       tabindex="-1"
       :aria-label="menu.selectionMenu ? t('选区操作') : selectionCount > 1 ? t('{0} 个块的操作', [selectionCount]) : t('第 {0} 个块的操作', [menu.index + 1])"
       :style="{ left: `${menu.x}px`, top: `${menu.y}px` }"
+      @contextmenu.stop.prevent
       @keydown="emit('keydown', $event)"
     >
+      <template v-if="menu.readonlyMenu">
+        <button role="menuitem" type="button" @click="emit('action', 'copy')">
+          <ClipboardCopy :size="15" aria-hidden="true" />{{ t('复制 Markdown') }}<kbd v-if="defaultCopyAction === 'copy'" class="menu-shortcut" aria-hidden="true">{{ copyShortcutLabel }}</kbd>
+        </button>
+        <button role="menuitem" type="button" :title="t('在 Word / WPS 中粘贴后选择“保留源格式”，以保留颜色、底色和字体')" @click="emit('action', 'copy-rich')">
+          <Pilcrow :size="15" aria-hidden="true" />{{ t('复制富文本（Word / WPS）') }}<kbd v-if="defaultCopyAction === 'copy-rich'" class="menu-shortcut" aria-hidden="true">{{ copyShortcutLabel }}</kbd>
+        </button>
+        <button role="menuitem" type="button" @click="emit('action', 'copy-text')">
+          <AlignLeft :size="15" aria-hidden="true" />{{ t('复制纯文本') }}<kbd v-if="defaultCopyAction === 'copy-text'" class="menu-shortcut" aria-hidden="true">{{ copyShortcutLabel }}</kbd>
+        </button>
+        <template v-if="specialCopyFormats.mathml || specialCopyFormats.tsv">
+          <div class="menu-divider" role="separator" />
+          <button v-if="specialCopyFormats.mathml" role="menuitem" type="button" @click="emit('action', 'copy-mathml')">
+            <Sigma :size="15" aria-hidden="true" />{{ t('复制公式 MathML') }}
+          </button>
+          <button v-if="specialCopyFormats.tsv" role="menuitem" type="button" @click="emit('action', 'copy-tsv')">
+            <Table2 :size="15" aria-hidden="true" />{{ t('复制表格 TSV') }}
+          </button>
+        </template>
+        <template v-if="canUnlockPage">
+          <div class="menu-divider" role="separator" />
+          <button role="menuitem" type="button" @click="emit('action', 'unlock-page')">
+            <LockKeyholeOpen :size="15" aria-hidden="true" />{{ t('解除页面锁定') }}
+          </button>
+        </template>
+      </template>
+      <template v-else>
       <div
         class="block-convert-menu"
         role="presentation"
@@ -267,6 +297,7 @@ const t: SlashTranslate = (message, values = []) =>
         <button role="menuitem" type="button" class="danger-text" @click="emit('action', 'delete')">
           <Trash2 :size="15" aria-hidden="true" />{{ t('删除块') }}<kbd class="menu-shortcut" aria-hidden="true"><ShortcutHint :label="shortcutHints?.['delete'] ?? 'Backspace'" /></kbd>
         </button>
+      </template>
       </template>
     </div>
   </Teleport>

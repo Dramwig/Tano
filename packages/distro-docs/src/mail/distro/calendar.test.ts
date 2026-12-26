@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createPinia, setActivePinia } from 'pinia';
 import { expect, it, vi } from 'vitest';
-import type { FactoryCapabilityContext } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryCapabilityContext } from '@tano.page/workbench/protocol-registry';
 import { bindCalendar, useCalendarPort } from './calendar';
 
 it('allows provider changes only within the same mail activation', async () => {

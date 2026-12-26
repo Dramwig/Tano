@@ -10,7 +10,7 @@ import {
   unpackPluginArchiveV2,
 } from '@tano.page/protocol';
 import type { PluginManifest, PluginPackage } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { isAppearanceOnlyPlugin, userScopeUnsupportedReason } from '@tano.page/workbench/plugins/user-plugins';
 import { usePluginActions } from '../../use-plugin-actions';

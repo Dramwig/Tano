@@ -4,7 +4,7 @@ const { window } = useWindowContext();
 
 import { computed, ref, shallowRef, watch } from 'vue';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import PreviewSkeleton from '../../documents/components/PreviewSkeleton.vue';
 import DocumentReader from '../../documents/components/DocumentReader.vue';
 import PdfThumbnail from './PdfThumbnail.vue';

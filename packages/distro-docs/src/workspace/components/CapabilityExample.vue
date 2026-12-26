@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { DocumentFeature } from '@tano.page/editor/runtime';
 import { capabilityPreviewMarkdown } from '../../files/preview-samples';
 import RenderedExample from '../../settings/components/examples/RenderedExample.vue';

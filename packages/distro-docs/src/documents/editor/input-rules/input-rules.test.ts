@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
+import '../../../kernel-host/factory/distro-manifest';
 import {
   AGENT_HARNESS,
   createKernel,
@@ -23,8 +24,8 @@ import {
   createFactoryModuleLoader,
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
-} from '@tano.page/workbench/kernel-host/factory/modules';
-import { checkSandboxModule } from '@tano.page/workbench/kernel-host/kernel/preflight';
+} from '@tano.page/workbench/distro';
+import { checkSandboxModule } from '@tano.page/workbench/trusted-host';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
 import { createSettingsRegistry } from '@tano.page/workbench/settings/registry';
 import { createBuiltinSettingsBundle, createWorkbenchBuiltinBindings } from '@tano.page/workbench/settings/registry/builtin';
@@ -32,7 +33,7 @@ import { buildSettingSearchEntriesFromRegistry } from '@tano.page/workbench/sett
 import {
   createWorkbenchContributionRegistry,
   type FactoryContributionContext,
-} from '@tano.page/workbench/shell/contributions';
+} from '@tano.page/workbench/distro';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import PluginDetailPage from '../../../plugins/components/center/PluginDetailPage.vue';

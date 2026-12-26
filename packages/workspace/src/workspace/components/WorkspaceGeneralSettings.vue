@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, ref, watch } from 'vue';
 import { Check, Copy, Download } from 'lucide-vue-next';
 import type { Workspace } from '@tano.page/protocol';
 import { defaultWorkspaceSettings } from '../workspace-settings';
 import type { WorkspaceSettings, WorkspaceSettingsPatch } from '../workspace-settings';
-import type { PageTitleSource } from '@tano.page/workbench/shell/navigation/page-title-source';
+import type { PageTitleSource } from '@tano.page/workbench/shell-workbench';
 import { folderHomeFileNames, type FolderHomeFileName } from '../../files/folder-home';
 import WorkspaceIconPicker from './WorkspaceIconPicker.vue';
 import { iconImage } from '../icons/icon-image';

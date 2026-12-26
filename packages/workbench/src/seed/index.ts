@@ -17,6 +17,8 @@ import { isPrivate, privateNames, privateProvider, privateControls } from './tra
 import { createSeedSurface } from './surface';
 import { createSeedAutp, SEED_AUTP } from './autp';
 import { runSeedTurn, type TurnBudget, type TurnHost, type TurnReceipt } from './turn';
+import { createSandboxProbeGate } from './probe';
+import { isFeatureEnabled } from '../features';
 
 import { pins } from './image';
 
@@ -36,6 +38,7 @@ const trusted = (id: string, provides: string[]) => ({
 
 interface SeedOptions {
   profile?: SeedProfile;
+  enableProbe?: boolean;
   chat: HTMLElement; views: HTMLElement; storage: Storage; limits: TurnBudget;
   record(receipt: TurnReceipt): void;
   notice(message: string): void;
@@ -104,10 +107,14 @@ async function startSeed(options: SeedOptions) {
   let paused = false;
   const chat = createSeedChat(doc, options.chat, { send, stop });
   const inspection = createInspectionGate();
+  const probeGate = createSandboxProbeGate({
+    doc,
+    enabled: options.enableProbe ?? isFeatureEnabled('sandboxProbe'),
+  });
   const kernel = createKernel({
     ...repository, factoryAgentSuite, factorySeeds: [factoryAgentChat],
     protectedModuleIds: ['seed.shell', 'seed.session', 'tano.models'],
-    sandboxExecutor: chat.wrapExecutor(autp.wrapExecutor(surface.wrapExecutor(inspection.wrap(clientSandboxExecutor)))),
+    sandboxExecutor: chat.wrapExecutor(autp.wrapExecutor(surface.wrapExecutor(probeGate.wrapExecutor(inspection.wrap(clientSandboxExecutor))))),
     async approve(request, signal) {
       repository.assertCurrent();
       if (options.profile && (!await options.profile.verify() || options.profile.excluded.includes(request.manifest.id))) return false;
@@ -116,7 +123,11 @@ async function startSeed(options: SeedOptions) {
       repository.assertCurrent();
       return approved;
     },
-    stageCheck: lineage.stageCheck,
+    async stageCheck(candidate) {
+      const report = await lineage.stageCheck(candidate);
+      await probeGate.observeStageCheck(candidate, report);
+      return report;
+    },
     onNotice: event => notice(event.message),
   });
   function inspect() {
@@ -242,6 +253,7 @@ async function startSeed(options: SeedOptions) {
     if (pending) throw new Error('上一轮尚未结束');
     const controller = new AbortController();
     const generation = inspection.observeGeneration();
+    probeGate.beginTurn(controller.signal);
     pending = controller;
     let decision: Error | undefined;
     function endGeneration(message: string) {
@@ -265,7 +277,7 @@ async function startSeed(options: SeedOptions) {
     } catch (error) {
       if (decision && error === decision) return decision.message;
       throw error;
-    } finally { generation.close(); pending = undefined; lineage.close(); }
+    } finally { probeGate.endTurn(); generation.close(); pending = undefined; lineage.close(); }
   }
   await kernel.load({
     manifest: trusted('seed.shell', ['workbench.views', 'app.data', SEED_AUTP, ...(canRead ? privateNames : [])]),
