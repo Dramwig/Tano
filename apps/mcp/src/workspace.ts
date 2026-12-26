@@ -1,3 +1,4 @@
+import { mountIdentity, mountManifest, plainDirectory, type IndexedFile } from './mount-index';
 import { createHash, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import {
@@ -105,10 +106,16 @@ function openActivityDatabase(path: string) {
     }
   }
 }
-function workspaceIdentity(root: string) {
+function workspaceIdentity(root: string, data: string) {
   const folder = join(root, '.tano');
   const stat = lstatSync(folder, { throwIfNoEntry: false });
-  if (!stat) throw new Error('请先用 Tano 打开此工作文件夹');
+  if (!stat) {
+    const id = mountIdentity(root, data);
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) throw new Error('工作区身份登记无效');
+    const spaceRoot = join(data, 'unified-space');
+    plainDirectory(spaceRoot);
+    return { id, storageMode: 'mount' as const, spaceRoot };
+  }
   if (stat.isSymbolicLink() || !stat.isDirectory())
     throw new Error('工作区配置不能是符号链接或非目录');
   const file = join(folder, 'config.json');
@@ -121,11 +128,14 @@ function workspaceIdentity(root: string) {
     throw new Error('此工作区的数据格式不受当前版本支持，请升级 Tano 或 Tano Local；已停止打开和写入，原文件已保留');
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(config.id))
     throw new Error('请先用 Tano 打开此工作文件夹');
-  return config.id as string;
+  return { id: config.id as string, storageMode: 'managed' as const, spaceRoot: root };
 }
 
 export class AgentWorkspace {
   readonly root: string;
+  readonly storageMode: 'managed' | 'mount';
+  readonly spaceRoot: string;
+  private readonly dataDirectory: string;
   readonly id: string;
   readonly instanceId: string;
   private db: DatabaseSync;
@@ -138,7 +148,11 @@ export class AgentWorkspace {
     this.root = realpathSync(root);
     this.rootIdentity = lstatSync(this.root, { bigint: true });
     if (!lstatSync(this.root).isDirectory()) throw new Error('请选择工作文件夹');
-    this.id = workspaceIdentity(this.root);
+    this.dataDirectory = resolve(dataDirectory);
+    const identity = workspaceIdentity(this.root, this.dataDirectory);
+    this.id = identity.id;
+    this.storageMode = identity.storageMode;
+    this.spaceRoot = identity.spaceRoot;
     const directory = resolve(dataDirectory, 'agents');
     // Agent records and SQLite must never appear among user notes.
     const prefix = this.root.toLowerCase() + '/';
@@ -170,7 +184,8 @@ export class AgentWorkspace {
       stat.ino !== this.rootIdentity.ino
     )
       throw new Error('工作区路径已变化，请重新连接');
-    if (workspaceIdentity(this.root) !== this.id) throw new Error('工作区标识已变化，请重新连接');
+    const identity = workspaceIdentity(this.root, this.dataDirectory);
+    if (identity.id !== this.id || identity.storageMode !== this.storageMode) throw new Error('工作区标识已变化，请重新连接');
   }
   private target(path: string, mustExist = true) {
     const invalid = validatePath(path);
@@ -188,7 +203,8 @@ export class AgentWorkspace {
     if (invalid) throw new Error(invalid);
     this.authorizePath(path);
     this.assertWorkspace();
-    let current = this.root;
+    const root = internal ? this.spaceRoot : this.root;
+    let current = root;
     const parts = path.split('/');
     for (let i = 0; i < parts.length; i++) {
       current = join(current, parts[i]);
@@ -203,7 +219,7 @@ export class AgentWorkspace {
           (i === parts.length - 1 || internal) &&
           (error as NodeJS.ErrnoException).code === 'ENOENT'
         )
-          return join(this.root, path);
+          return join(root, path);
         throw error;
       }
     }
@@ -218,12 +234,8 @@ export class AgentWorkspace {
   }
   readIdentity(path: string) {
     const snapshot = this.read(path);
-    const file = join(this.root, '.tano/identities.json');
-    const metadata = lstatSync(file);
-    if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.size > 16 * 1024 ** 2) throw new Error('工作区身份清单无效');
-    const manifest = JSON.parse(readFileSync(file, 'utf8'));
-    const entries = Array.isArray(manifest.files) ? manifest.files.filter((entry: { path: string; deleted: boolean }) => entry.path === path && !entry.deleted) : [];
-    if (manifest.format !== 1 || manifest.workspaceId !== this.id || entries.length !== 1 || !/^[a-f0-9]{6}$/.test(entries[0].id))
+    const entries = this.manifest().filter(entry => entry.path === path);
+    if (entries.length !== 1)
       throw new Error('文档尚未有稳定身份，请在 Tano 中刷新工作区后重新读取');
     return { ...snapshot, workspaceId: this.id, fileId: entries[0].id as string };
   }
@@ -233,14 +245,19 @@ export class AgentWorkspace {
   }
   private manifest() {
     this.assertWorkspace();
+    const files = this.storageMode === 'managed'
+      ? this.managedManifest()
+      : mountManifest(this.dataDirectory, this.id, this.spaceRoot);
+    if (files.some(file => typeof file.path !== 'string' || !/^[a-f0-9]{6}$/.test(file.id)) || new Set(files.map(file => file.id)).size !== files.length || new Set(files.map(file => file.path)).size !== files.length) throw new Error('身份清单包含重复或无效身份');
+    return files;
+  }
+  private managedManifest(): IndexedFile[] {
     const path = join(this.root, '.tano/identities.json');
     const stat = lstatSync(path);
     if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 16 * 1024 ** 2) throw new Error('身份清单无效');
     const value = JSON.parse(readFileSync(path, 'utf8'));
     if (value.format !== 1 || value.workspaceId !== this.id || !Array.isArray(value.files)) throw new Error('身份清单无效');
-    const files = value.files.filter((file: { deleted?: boolean }) => !file.deleted) as { path: string; id: string }[];
-    if (files.some(file => typeof file.path !== 'string' || !/^[a-f0-9]{6}$/.test(file.id)) || new Set(files.map(file => file.id)).size !== files.length || new Set(files.map(file => file.path)).size !== files.length) throw new Error('身份清单包含重复或无效身份');
-    return files;
+    return value.files.filter((file: { deleted?: boolean }) => !file.deleted);
   }
   private page<T>(rows: T[], offset: number, limit: number) {
     if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 200) throw new Error('分页参数无效');
@@ -280,7 +297,7 @@ export class AgentWorkspace {
       } catch (error) { errors.push({ path: file.path, error: String(error) }); return []; }
     });
     const filtered = queryFileDatabase(rows.map(row => ({ file: { ...row, id: row.fileId, name: row.path.split('/').at(-1)!, kind: 'file' as const, mimeType: fileHandlers.resolve(row.path).mimeType, handlerId: row.handler }, metadata: row.metadata })), database);
-    return { ...this.page(filtered.map(row => rows.find(item => item.fileId === row.file.id)!), offset, limit), complete: !errors.length, errors, identitySource: '.tano/identities.json' };
+    return { ...this.page(filtered.map(row => rows.find(item => item.fileId === row.file.id)!), offset, limit), complete: !errors.length, errors, identitySource: this.storageMode === 'mount' ? 'index.sqlite' : '.tano/identities.json' };
   }
   readFile(fileId: string) {
     if (!/^[a-f0-9]{6}$/.test(fileId)) throw new Error('File ID 无效');
@@ -333,10 +350,10 @@ export class AgentWorkspace {
   }
   private objectSchemaRegistry(): SchemaRegistry {
     const registry = new SchemaRegistry();
-    const tanoDir = join(this.root, '.tano');
+    const tanoDir = join(this.spaceRoot, '.tano');
     const dirStat = lstatSync(tanoDir, { throwIfNoEntry: false });
     if (!dirStat || dirStat.isSymbolicLink() || !dirStat.isDirectory()) return registry;
-    const file = join(this.root, workspacePluginPath);
+    const file = join(this.spaceRoot, workspacePluginPath);
     const stat = lstatSync(file, { throwIfNoEntry: false });
     if (!stat || stat.isSymbolicLink() || !stat.isFile() || stat.size > legacyWorkspacePluginPolicyLimit) {
       return registry;
@@ -367,10 +384,10 @@ export class AgentWorkspace {
     const paths = new Set<string>();
     const sessions = batch.edits.map(edit => {
       if (!edit || typeof edit.path !== 'string' || paths.has(edit.path.toLowerCase()) || typeof edit.content !== 'string' || text(Buffer.from(edit.content)) !== edit.content || Buffer.byteLength(edit.content) > previewBytes || typeof edit.reason !== 'string' || !edit.reason.trim() || edit.reason.length > 4000 || (edit.expectedHash !== null && !/^[a-f0-9]{64}$/.test(edit.expectedHash))) throw new Error('建议内容、路径或 revision 无效');
-      paths.add(edit.path.toLowerCase()); this.resourceTarget(edit.path, edit.expectedHash !== null);
+      paths.add(edit.path.toLowerCase()); const target = this.resourceTarget(edit.path, edit.expectedHash !== null);
       const before = edit.expectedHash === null ? null : this.readFile(edit.fileId ?? '');
       if (before && (before.path !== edit.path || before.sha256 !== edit.expectedHash || before.encoding !== 'utf8')) throw new Error('身份或 revision 已变化，请重新读取');
-      if (!before && (edit.fileId !== undefined || existsSync(join(this.root, edit.path)))) throw new Error('新建路径已存在或 File ID 无效');
+      if (!before && (edit.fileId !== undefined || existsSync(target))) throw new Error('新建路径已存在或 File ID 无效');
       let kind: AssistantProposal['kind'] = before ? 'edit' : 'create';
       if (edit.path.startsWith('.tano/objects/')) {
         const object = parseObject(edit.content); validateObjectProperties(object.type, object.properties, schemaRegistry);
@@ -427,7 +444,7 @@ export class AgentWorkspace {
     this.assertWorkspace();
     const rules: { path: string; content: string }[] = [];
     for (const path of ['AGENTS.md', '.tano/rules/assistant.md']) {
-      let current = this.root;
+      let current = path.startsWith('.tano/') ? this.spaceRoot : this.root;
       let missing = false;
       const parts = path.split('/');
       for (let index = 0; index < parts.length; index++) {

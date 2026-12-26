@@ -102,12 +102,12 @@ it('reads portable rules without exposing arbitrary hidden files', () => {
   expect(() => store.rules()).toThrow('32 KB');
 });
 
-it('requires .tano identity even when another hidden directory contains the old identity', () => {
+it('requires registration when a hidden directory contains the old identity', () => {
   const store = open();
   const original = readFileSync(join(root, '.tano/config.json'), 'utf8');
   renameSync(join(root, '.tano'), join(root, '.workspace'));
-  expect(() => open()).toThrow('请先用 Tano 打开');
-  expect(() => store.read('note.md')).toThrow('请先用 Tano 打开');
+  expect(() => open()).toThrow('请先在 Tano 中添加此文件夹');
+  expect(() => store.read('note.md')).toThrow('请先在 Tano 中添加此文件夹');
   expect(readFileSync(join(root, '.workspace/config.json'), 'utf8')).toBe(original);
   expect(existsSync(join(root, '.tano'))).toBe(false);
 });

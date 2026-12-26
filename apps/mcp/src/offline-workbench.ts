@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { pluginPolicyPath } from './mount-index';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
@@ -257,8 +258,9 @@ export class OfflineWorkbenchStore {
   }
 
   inspectPlugins() {
-    const policyPath = join(this.workspaceRoot, '.tano', 'plugins.tano.json');
-    if (!existsSync(policyPath)) {
+    const policyPath = pluginPolicyPath(this.workspaceRoot)
+      ?? pluginPolicyPath(join(this.dataDir, 'unified-space'));
+    if (!policyPath) {
       return { mode: 'offline', plugins: [] };
     }
     const raw = readFileSync(policyPath, 'utf8');
