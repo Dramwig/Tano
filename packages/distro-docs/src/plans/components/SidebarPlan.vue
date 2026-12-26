@@ -68,8 +68,6 @@ const CELEBRATION_MS = 900;
 const celebrating = ref(new Map<string, boolean>());
 const celebrationTimers = new Set<ReturnType<typeof setTimeout>>();
 function syncLayout() { listMotion?.sync(); }
-const completedBump = ref(false);
-let completedBumpTimer: ReturnType<typeof setTimeout> | undefined;
 const sourcesListId = useId();
 const workspaceGroupExpanded = ref(true);
 const personalGroupExpanded = ref(true);
@@ -91,17 +89,6 @@ const otherLocalWorkspaces = computed(() =>
 function connectionProvider(accountId: string) {
   return sync.accounts.find((a) => a.id === accountId)?.provider;
 }
-const totalSourceCount = computed(
-  () => (store.workspace ? 1 : 0) + workspaceConnections.value.length + otherLocalWorkspaces.value.length + 1 + personalConnections.value.length,
-);
-const visibleSourceCount = computed(
-  () =>
-    (store.workspace && sync.isSourceVisible(workspaceSourceId.value, isWorkspaceOnly.value) ? 1 : 0) +
-    workspaceConnections.value.filter((c) => sync.isSourceVisible(`conn:${c.id}`, isWorkspaceOnly.value)).length +
-    otherLocalWorkspaces.value.filter((w) => plans.isWorkspaceAggregated(w.id)).length +
-    (sync.isSourceVisible('local:personal', isWorkspaceOnly.value) ? 1 : 0) +
-    personalConnections.value.filter((c) => sync.isSourceVisible(`conn:${c.id}`, isWorkspaceOnly.value)).length,
-);
 function sourceColor(connection: (typeof sync.connections)[number], index: number) {
   return connectionColorCss(sync.colorOfConnection(connection, index));
 }
@@ -149,20 +136,7 @@ const completed = computed(() => allPlanned.value.filter(isEventCompleted));
 const completedShown = computed(() =>
   celebrating.value.size ? completed.value.filter((record) => celebrating.value.get(planKey(record)) !== true) : completed.value,
 );
-watch(
-  () => completedShown.value.length,
-  (next, previous) => {
-    if (next <= previous) return;
-    completedBump.value = false;
-    clearTimeout(completedBumpTimer);
-    void nextTick(() => {
-      completedBump.value = true;
-      completedBumpTimer = setTimeout(() => (completedBump.value = false), 700);
-    });
-  },
-);
 onBeforeUnmount(() => {
-  clearTimeout(completedBumpTimer);
   for (const timer of celebrationTimers) clearTimeout(timer);
 });
 const completedExpanded = ref(false);
@@ -735,7 +709,6 @@ onBeforeUnmount(() => {
       <div class="plan-section-heading" data-plan-layout="agenda-heading">
         <h3>
           {{ selectedTitle }}
-          <small>{{ agenda.length }}</small>
         </h3>
         <button
           type="button"
@@ -778,7 +751,6 @@ onBeforeUnmount(() => {
             @click="unscheduledExpanded = !unscheduledExpanded"
           >
             <span>{{ t('未安排') }}</span>
-            <small>{{ unscheduled.length }}</small>
             <ChevronDown :size="13" aria-hidden="true" />
           </button>
         </h3>
@@ -825,7 +797,6 @@ onBeforeUnmount(() => {
           @click="completedExpanded = !completedExpanded"
         >
           <span>{{ t('已完成') }}</span>
-          <small :class="{ 'is-bump': completedBump }">{{ completedShown.length }}</small>
           <ChevronDown :size="13" aria-hidden="true" />
         </button>
       </h3>
@@ -864,7 +835,6 @@ onBeforeUnmount(() => {
             @click="sourcesExpanded = !sourcesExpanded"
           >
             <span>{{ t('日历与来源') }}</span>
-            <small>{{ visibleSourceCount }}/{{ totalSourceCount }}</small>
             <ChevronDown :size="13" aria-hidden="true" />
           </button>
         </h3>
@@ -1289,33 +1259,6 @@ onBeforeUnmount(() => {
   color: var(--text-secondary);
   font-size: 12px;
   font-weight: 600;
-}
-.sidebar-calendar-agenda h3 small {
-  display: inline-grid;
-  place-items: center;
-  min-width: 18px;
-  height: 16px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--hover);
-  color: var(--muted);
-  font-size: 10.5px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  transition: background-color 200ms ease, color 200ms ease;
-}
-.sidebar-calendar-agenda h3 small.is-bump {
-  background: color-mix(in srgb, var(--green) 16%, transparent);
-  color: var(--green);
-  animation: plan-count-bump 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-@keyframes plan-count-bump {
-  0% { transform: scale(1); }
-  40% { transform: scale(1.35); }
-  100% { transform: scale(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sidebar-calendar-agenda h3 small.is-bump { animation: none; }
 }
 .sidebar-calendar-empty {
   display: flex;

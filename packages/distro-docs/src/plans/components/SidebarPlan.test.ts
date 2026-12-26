@@ -343,7 +343,7 @@ it('creates, completes, reopens and opens one persisted event while the sidebar 
   const completedPanel = () => document.getElementById(completedToggle.getAttribute('aria-controls')!);
   expect(completedToggle.getAttribute('aria-expanded')).toBe('false');
   expect(completedPanel()).toBeNull();
-  expect(completedToggle.textContent).toContain('0');
+  expect(root.querySelectorAll('.plan-section-heading small')).toHaveLength(0);
   await quickAdd('整理资料');
   submit();
   await vi.waitFor(() => expect(store.objects).toHaveLength(1));
@@ -360,14 +360,13 @@ it('creates, completes, reopens and opens one persisted event while the sidebar 
   control<HTMLInputElement>('完成：整理资料').click();
   await vi.waitFor(() => expect(store.objects[0]!.object.properties.completed).toBe(true));
   expect(section('未安排任务').textContent).not.toContain('整理资料');
-  await vi.waitFor(() => expect(completedToggle.textContent).toContain('1'));
   expect(completedToggle.getAttribute('aria-expanded')).toBe('false');
   expect(control<HTMLInputElement>('标记未完成：整理资料')).toBeNull();
   completedToggle.click();
   await nextTick();
   expect(completedToggle.getAttribute('aria-expanded')).toBe('true');
   expect(completedPanel()).not.toBeNull();
-  expect(section('已完成任务').textContent).toContain('整理资料');
+  await vi.waitFor(() => expect(section('已完成任务').textContent).toContain('整理资料'));
   completedToggle.click();
   await nextTick();
   expect(completedPanel()).toBeNull();
@@ -377,7 +376,6 @@ it('creates, completes, reopens and opens one persisted event while the sidebar 
   expect(control<HTMLInputElement>('标记未完成：整理资料').checked).toBe(true);
   control<HTMLInputElement>('标记未完成：整理资料').click();
   await vi.waitFor(() => expect(store.objects[0]!.object.properties.completed).toBe(false));
-  expect(completedToggle.textContent).toContain('0');
   expect(section('已完成任务').textContent).toContain('没有已完成的任务');
   await vi.waitFor(() => expect(section('未安排任务').textContent).toContain('整理资料'));
   const record = store.objects[0]!;
