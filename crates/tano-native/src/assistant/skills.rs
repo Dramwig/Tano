@@ -233,7 +233,12 @@ fn discover_skills_from_roots(roots: &[SkillRootSpec]) -> Vec<DiscoveredSkill> {
         if discovered.len() >= MAX_SKILLS_TOTAL {
             break;
         }
-        if !root.dir.is_dir() {
+        if !crate::storage::plain_directory(&root.dir)
+            || root
+                .dir
+                .parent()
+                .is_some_and(|parent| !crate::storage::plain_directory(parent))
+        {
             continue;
         }
         let Ok(canon_root) = std::fs::canonicalize(&root.dir) else {
@@ -338,6 +343,16 @@ fn build_skill_roots(
         },
     ];
     if let Some(app_dir) = app_data_dir {
+        if let Ok(space) = crate::workspace::space_store::root(app_dir) {
+            if space != workspace_root && crate::storage::plain_directory(&space.join(".tano")) {
+                roots.push(SkillRootSpec {
+                    dir: space.join(".tano/skills"),
+                    source: "workspace",
+                    source_label: "个人空间",
+                    relative_to_workspace: None,
+                });
+            }
+        }
         roots.push(SkillRootSpec {
             dir: app_dir.join("skills"),
             source: "global",
@@ -555,8 +570,18 @@ mod tests {
         )
         .unwrap();
 
+        let personal = app_data.path().join("unified-space/.tano/skills/personal");
+        std::fs::create_dir_all(&personal).unwrap();
+        std::fs::write(
+            personal.join("SKILL.md"),
+            "---\nname: personal\ndescription: Personal\n---\nPersonal body",
+        )
+        .unwrap();
         let list = skills_list_impl(ws.path(), Some(app_data.path()), Some(home.path()));
-        assert_eq!(list.len(), 2);
+        assert_eq!(list.len(), 3);
+        assert!(list
+            .iter()
+            .any(|s| s.name == "personal" && s.source_label == "个人空间"));
         let deploy = list.iter().find(|s| s.name == "deploy").unwrap();
         assert_eq!(deploy.description, "Workspace deploy");
         assert_eq!(deploy.source, "workspace");

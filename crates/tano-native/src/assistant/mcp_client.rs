@@ -269,21 +269,34 @@ pub(crate) fn load_mcp_configs(
         }
     }
 
-    let ws_path = workspace_root.join(".tano").join("mcp.json");
-    if let Ok(text) = std::fs::read_to_string(&ws_path) {
-        if let Ok(parsed) = serde_json::from_str::<McpConfigFile>(&text) {
-            for (name, cfg) in parsed.mcp_servers {
-                if valid_server_name(&name) {
-                    if cfg.disabled {
-                        merged.remove(&name);
-                    } else {
-                        merged.insert(name, ("workspace".to_owned(), cfg));
+    let space = app_data_dir.and_then(|data| crate::workspace::space_store::root(data).ok());
+    for root in space
+        .as_deref()
+        .filter(|root| *root != workspace_root)
+        .into_iter()
+        .chain([workspace_root])
+    {
+        if !crate::storage::plain_directory(&root.join(".tano")) {
+            continue;
+        }
+        let ws_path = root.join(".tano/mcp.json");
+        if let Ok(text) = crate::storage::read_bounded(&ws_path, 1024 * 1024) {
+            let Ok(text) = String::from_utf8(text) else {
+                continue;
+            };
+            if let Ok(parsed) = serde_json::from_str::<McpConfigFile>(&text) {
+                for (name, cfg) in parsed.mcp_servers {
+                    if valid_server_name(&name) {
+                        if cfg.disabled {
+                            merged.remove(&name);
+                        } else {
+                            merged.insert(name, ("workspace".to_owned(), cfg));
+                        }
                     }
                 }
             }
         }
     }
-
     let mut items: Vec<(String, String, McpServerConfig)> = merged
         .into_iter()
         .map(|(name, (src, cfg))| (name, src, cfg))
@@ -588,8 +601,16 @@ mod tests {
         )
         .unwrap();
 
+        let space = app_data.path().join("unified-space/.tano");
+        std::fs::create_dir_all(&space).unwrap();
+        std::fs::write(
+            space.join("mcp.json"),
+            r#"{"mcpServers":{"space":{"command":"test"}}}"#,
+        )
+        .unwrap();
         let configs = load_mcp_configs(ws.path(), Some(app_data.path()));
-        assert_eq!(configs.len(), 2);
+        assert_eq!(configs.len(), 3);
+        assert_eq!(configs[2].0, "space");
         assert_eq!(configs[0].0, "github");
         assert_eq!(configs[0].1, "global");
         assert_eq!(configs[1].0, "local");

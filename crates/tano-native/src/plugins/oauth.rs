@@ -94,7 +94,9 @@ fn begin(
     workspace: &str,
     request: &str,
 ) -> Result<PluginCall, String> {
-    uuid::Uuid::parse_str(workspace).map_err(|_| "工作区标识无效")?;
+    if !crate::plugin_native::valid_workspace(workspace) {
+        return Err("工作区标识无效".into());
+    }
     app.state::<PluginNativeState>()
         .begin_control(webview.label(), request)
 }
@@ -112,7 +114,7 @@ pub async fn plugin_connections_oauth_providers(
         &invocation,
         "plugin_connections_oauth_providers",
     )()?;
-    crate::with_workspace_session(&workspace_id, app.state(), |_| {
+    crate::plugin_native::with_plugin_session(&workspace_id, app.state(), |_| {
         call.check()?;
         Ok(providers(&app)?.iter().map(Provider::metadata).collect())
     })
@@ -194,7 +196,7 @@ impl Binding {
         if session.root_key != self.root || crate::storage::native_key(&session.root) != self.root {
             return Err("工作区已切换或被替换".into());
         }
-        crate::identity_manifest::require(&session.root, &session.id)?;
+        crate::validate_local_session(session)?;
         if policy(session, &self.config)? != self.policy {
             return Err("插件规则已变化，请重新连接".into());
         }
@@ -212,7 +214,7 @@ impl Binding {
     }
     fn check(&self, app: &tauri::AppHandle, call: &PluginCall) -> Result<(), String> {
         call.check()?;
-        crate::with_workspace_session(&self.workspace, app.state(), |session| {
+        crate::plugin_native::with_plugin_session(&self.workspace, app.state(), |session| {
             let _guard = STATE_LOCK.lock().map_err(|_| "连接服务正忙")?;
             self.check_session(app, session)
         })
@@ -245,21 +247,22 @@ pub async fn plugin_connections_oauth_start(
     }
     Box::pin(async move {
         let expires = oauth::now()? + 600_000;
-        let binding = crate::with_workspace_session(&workspace_id, app.state(), |session| {
-            let _guard = STATE_LOCK.lock().map_err(|_| "连接服务正忙")?;
-            call.check()?;
-            let binding = Binding {
-                workspace: workspace_id.clone(),
-                expires,
-                root: session.root_key.clone(),
-                policy: policy(session, &input.config)?,
-                config: input.config,
-                version: input.version,
-                provider,
-            };
-            binding.check_session(&app, session)?;
-            Ok(binding)
-        })?;
+        let binding =
+            crate::plugin_native::with_plugin_session(&workspace_id, app.state(), |session| {
+                let _guard = STATE_LOCK.lock().map_err(|_| "连接服务正忙")?;
+                call.check()?;
+                let binding = Binding {
+                    workspace: workspace_id.clone(),
+                    expires,
+                    root: session.root_key.clone(),
+                    policy: policy(session, &input.config)?,
+                    config: input.config,
+                    version: input.version,
+                    provider,
+                };
+                binding.check_session(&app, session)?;
+                Ok(binding)
+            })?;
         let receiver = loopback::Loopback::bind(&binding.provider.id).await?;
         call.check()?;
         let id = oauth::random_token();
@@ -363,27 +366,31 @@ async fn run(
             let stopped = call.stopped.clone();
             let committed_status = status.clone();
             tauri::async_runtime::spawn_blocking(move || {
-                crate::with_workspace_session(&bound.workspace, app_save.state(), |session| {
-                    let _guard = STATE_LOCK.lock().map_err(|_| "连接服务正忙")?;
-                    bound.check_session(&app_save, session)?;
-                    let (path, vault) = scope(&app_save, session)?;
-                    let grant = Grant::new(&bound.provider, &bound.config, tokens);
-                    Store::open(&path)?.save_oauth(
-                        bound.config.clone(),
-                        bound.version.as_deref(),
-                        grant,
-                        None,
-                        &vault,
-                        || {
-                            if stopped.load(Ordering::SeqCst) {
-                                return Err("账号连接已取消".into());
-                            }
-                            bound.check_session(&app_save, session)
-                        },
-                    )?;
-                    committed_status.store(COMPLETED, Ordering::SeqCst);
-                    Ok::<(), String>(())
-                })
+                crate::plugin_native::with_plugin_session(
+                    &bound.workspace,
+                    app_save.state(),
+                    |session| {
+                        let _guard = STATE_LOCK.lock().map_err(|_| "连接服务正忙")?;
+                        bound.check_session(&app_save, session)?;
+                        let (path, vault) = scope(&app_save, session)?;
+                        let grant = Grant::new(&bound.provider, &bound.config, tokens);
+                        Store::open(&path)?.save_oauth(
+                            bound.config.clone(),
+                            bound.version.as_deref(),
+                            grant,
+                            None,
+                            &vault,
+                            || {
+                                if stopped.load(Ordering::SeqCst) {
+                                    return Err("账号连接已取消".into());
+                                }
+                                bound.check_session(&app_save, session)
+                            },
+                        )?;
+                        committed_status.store(COMPLETED, Ordering::SeqCst);
+                        Ok::<(), String>(())
+                    },
+                )
             })
             .await
             .map_err(|_| "保存系统账号凭据失败")??;
@@ -439,7 +446,7 @@ pub async fn access_token(
         .ok_or("账号连接已到期，请重新登录授权")?;
     check()?;
     let (root, policy_hash, claim) =
-        crate::with_workspace_session(workspace, app.state(), |session| {
+        crate::plugin_native::with_plugin_session(workspace, app.state(), |session| {
             let _guard = STATE_LOCK.lock().map_err(|_| "连接服务正忙")?;
             let (path, _) = scope(app, session)?;
             let policy_hash = policy(session, &record.connection.config)?;
@@ -471,7 +478,7 @@ pub async fn access_token(
     let workspace = workspace.to_owned();
     let record = record.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        crate::with_workspace_session(&workspace, app_save.state(), |session| {
+        crate::plugin_native::with_plugin_session(&workspace, app_save.state(), |session| {
             let _guard = STATE_LOCK.lock().map_err(|_| "连接服务正忙")?;
             let (path, vault) = scope(&app_save, session)?;
             let config = record.connection.config.clone();
@@ -488,7 +495,7 @@ pub async fn access_token(
                     {
                         return Err("账号刷新已取消或工作区已切换".into());
                     }
-                    crate::identity_manifest::require(&session.root, &session.id)?;
+                    crate::validate_local_session(session)?;
                     if policy(session, &config)? != policy_hash {
                         return Err("插件规则已变化，请重新连接".into());
                     }

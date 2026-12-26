@@ -150,10 +150,29 @@ pub fn unregister(
     crate::workspace_identity::unregister_identity(app_data, root, workspace_id)?;
     transaction.commit().map_err(|e| e.to_string())
 }
+/// Migration reads history without pruning offline roots or loading presentation metadata.
+pub(crate) fn recent_local_roots(cache: &Path) -> Result<Vec<(String, PathBuf)>, String> {
+    let db = connection(cache)?;
+    let mut stmt = db
+        .prepare(
+            "SELECT id,path FROM recent_workspaces WHERE id NOT IN
+        (SELECT id FROM recent_workspace_remotes) ORDER BY opened_at DESC, id",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok((r.get(0)?, PathBuf::from(r.get::<_, String>(1)?)))
+        })
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
+}
+
 pub fn recent(cache: &Path) -> Result<Vec<RecentWorkspace>, String> {
     let db = connection(cache)?;
     let mut statement = db
-        .prepare("SELECT w.id,w.name,w.path,w.opened_at,COALESCE(r.remote_json,'') FROM recent_workspaces w LEFT JOIN recent_workspace_remotes r ON r.id=w.id ORDER BY w.opened_at DESC")
+        .prepare("SELECT w.id,w.name,w.path,w.opened_at,COALESCE(r.remote_json,''),m.workspace_id IS NOT NULL
+                FROM recent_workspaces w LEFT JOIN recent_workspace_remotes r ON r.id=w.id
+                LEFT JOIN unified_mounts m ON m.workspace_id=w.id ORDER BY w.opened_at DESC")
         .map_err(|e| e.to_string())?;
     let rows = statement
         .query_map([], |row| {
@@ -164,22 +183,25 @@ pub fn recent(cache: &Path) -> Result<Vec<RecentWorkspace>, String> {
                 .flatten();
             #[cfg(not(desktop))]
             let _ = remote_raw;
-            Ok(RecentWorkspace {
-                id: row.get(0)?,
-                name: row.get(1)?,
-                path: row.get(2)?,
-                opened_at: row.get(3)?,
-                created_at: None,
-                icon: None,
-                #[cfg(all(desktop, feature = "ssh"))]
-                remote,
-            })
+            Ok((
+                RecentWorkspace {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    path: row.get(2)?,
+                    opened_at: row.get(3)?,
+                    created_at: None,
+                    icon: None,
+                    #[cfg(all(desktop, feature = "ssh"))]
+                    remote,
+                },
+                row.get::<_, bool>(5)?,
+            ))
         })
         .map_err(|e| e.to_string())?;
-    let rows: Vec<RecentWorkspace> = rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?;
+    let rows: Vec<_> = rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?;
     drop(statement);
     let mut valid = Vec::new();
-    for mut workspace in rows {
+    for (mut workspace, mounted) in rows {
         #[cfg(all(desktop, feature = "ssh"))]
         if crate::ssh::uri::is_remote_workspace_uri(&workspace.path) {
             valid.push(workspace);
@@ -187,8 +209,11 @@ pub fn recent(cache: &Path) -> Result<Vec<RecentWorkspace>, String> {
         }
         match fs::metadata(&workspace.path) {
             Ok(metadata) if metadata.is_dir() => {
-                workspace.icon = recent_icon(Path::new(&workspace.path));
-                workspace.created_at = recent_created_at(Path::new(&workspace.path), &workspace.id);
+                if !mounted {
+                    workspace.icon = recent_icon(Path::new(&workspace.path));
+                    workspace.created_at =
+                        recent_created_at(Path::new(&workspace.path), &workspace.id);
+                }
                 valid.push(workspace);
             }
             Ok(_) => {
@@ -932,9 +957,11 @@ mod tests {
         let data = tempfile::tempdir().unwrap();
         let id = uuid::Uuid::new_v4().to_string();
         let mut saved = session();
-        saved
-            .tabs
-            .extend(["directory:/".into(), "directory:a12345".into(), "directory:mount:ws-1".into()]);
+        saved.tabs.extend([
+            "directory:/".into(),
+            "directory:a12345".into(),
+            "directory:mount:ws-1".into(),
+        ]);
         saved.layout = Some(serde_json::json!({
             "kind": "split", "id": "split", "axis": "horizontal", "ratio": 0.6,
             "first": { "kind": "pane", "id": "left", "tabs": ["file-id", "blank:test"], "activeId": "file-id" },

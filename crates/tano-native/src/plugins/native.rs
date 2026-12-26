@@ -140,7 +140,7 @@ pub struct NativeRequest {
 }
 fn valid_request(request: &NativeRequest) -> Result<(), String> {
     if uuid::Uuid::parse_str(&request.request_id).is_err()
-        || uuid::Uuid::parse_str(&request.workspace_id).is_err()
+        || !valid_workspace(&request.workspace_id)
         || request.plugin_id.is_empty()
         || request.plugin_id.len() > 40
         || !request
@@ -234,15 +234,41 @@ pub(crate) fn policy_for_bytes(
     }
     Ok(crate::storage::hash(content))
 }
+pub(crate) fn valid_workspace(id: &str) -> bool {
+    id == crate::PERSONAL_SPACE_ID || uuid::Uuid::parse_str(id).is_ok()
+}
+
+fn policy_session<'a>(
+    session: &'a crate::Session,
+    slot: &'a crate::SessionSlot,
+) -> Result<&'a crate::Session, String> {
+    if session.mode != crate::SessionMode::Mount {
+        return Ok(session);
+    }
+    let space = slot.space_store().ok_or("个人空间尚未打开")?;
+    crate::validate_local_session(space)?;
+    Ok(space)
+}
+
+pub(crate) fn with_plugin_session<T>(
+    id: &str,
+    state: State<crate::AppState>,
+    f: impl FnOnce(&crate::Session) -> Result<T, String>,
+) -> Result<T, String> {
+    crate::with_session_slot(Some(id), state, |session, slot| {
+        f(policy_session(session, slot)?)
+    })
+}
+
 fn authorize(
     app: &tauri::AppHandle,
     request: &NativeRequest,
 ) -> Result<(PathBuf, String, String), String> {
-    crate::with_workspace_session(&request.workspace_id, app.state(), |session| {
+    crate::with_session_slot(Some(&request.workspace_id), app.state(), |session, slot| {
         Ok((
             session.root.clone(),
             session.root_key.clone(),
-            policy(&session.root, request)?,
+            policy(&policy_session(session, slot)?.root, request)?,
         ))
     })
 }

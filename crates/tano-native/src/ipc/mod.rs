@@ -37,6 +37,7 @@ use crate::{workspace_git, workspace_sync};
 #[cfg(feature = "storage")]
 const STORAGE_COMMANDS: &[&str] = &[
     "open_workspace",
+    "init_unified_space",
     "mount_workspace",
     "unmount_workspace",
     "close_workspace",
@@ -572,6 +573,7 @@ pub(crate) fn register_modules(mut builder: HostBuilder) -> HostBuilder {
             matcher: |cmd| STORAGE_COMMANDS.contains(&cmd),
             handler: tauri::generate_handler![
                 workspace::open_workspace,
+                workspace::init_unified_space,
                 workspace::mount_workspace,
                 workspace::unmount_workspace,
                 workspace::close_workspace,

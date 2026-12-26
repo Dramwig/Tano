@@ -38,6 +38,7 @@ const PROJECT_RULE_CANDIDATES: &[&str] = &["AGENTS.md", "CLAUDE.md"];
 
 const DEFAULT_IGNORED_DIRS: &[&str] = &[
     ".git",
+    ".tano",
     "node_modules",
     "target",
     "dist",
@@ -876,6 +877,36 @@ pub(crate) async fn shell_exec_impl(
     })
 }
 
+fn code_file_root(
+    workspace: &str,
+    state: State<'_, AppState>,
+    path: &str,
+) -> Result<PathBuf, String> {
+    with_workspace_session(workspace, state, |session| {
+        if session.mode == crate::SessionMode::SpaceStore {
+            return Err("请为代码操作选择挂载目录".into());
+        }
+        if session.mode == crate::SessionMode::Mount {
+            let mut current = session.root.clone();
+            for component in normalize_rel_path(path)?.components() {
+                if component
+                    .as_os_str()
+                    .to_string_lossy()
+                    .trim_end_matches([' ', '.'])
+                    .eq_ignore_ascii_case(".tano")
+                {
+                    return Err("挂载目录不允许访问 .tano".into());
+                }
+                current.push(component);
+                if std::fs::symlink_metadata(&current).is_ok_and(|m| crate::storage::is_link(&m)) {
+                    return Err("挂载目录不允许通过符号链接访问代码文件".into());
+                }
+            }
+        }
+        Ok(session.root.clone())
+    })
+}
+
 #[tauri::command]
 pub async fn assistant_code_read(
     workspace_id: String,
@@ -884,7 +915,7 @@ pub async fn assistant_code_read(
     limit: Option<usize>,
     state: State<'_, AppState>,
 ) -> Result<CodeReadResult, String> {
-    let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
+    let root = code_file_root(&workspace_id, state, &path)?;
     tokio::task::spawn_blocking(move || code_read_impl(&root, &path, offset, limit))
         .await
         .map_err(|_| "代码读取任务异常中止".to_string())?
@@ -901,7 +932,7 @@ pub async fn assistant_code_edit(
     state: State<'_, AppState>,
     assistant_state: State<'_, super::AssistantState>,
 ) -> Result<CodeEditResult, String> {
-    let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
+    let root = code_file_root(&workspace_id, state, &path)?;
     let need_checkpoint = run_id.is_some();
     let (snapshot, edit_res) = tokio::task::spawn_blocking(move || {
         let snap = if need_checkpoint {
@@ -934,7 +965,7 @@ pub async fn assistant_code_write(
     state: State<'_, AppState>,
     assistant_state: State<'_, super::AssistantState>,
 ) -> Result<CodeWriteResult, String> {
-    let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
+    let root = code_file_root(&workspace_id, state, &path)?;
     let need_checkpoint = run_id.is_some();
     let (snapshot, write_res) = tokio::task::spawn_blocking(move || {
         let snap = if need_checkpoint {

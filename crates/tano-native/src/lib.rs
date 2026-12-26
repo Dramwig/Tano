@@ -136,7 +136,31 @@ use tauri::Manager;
 use tauri::State;
 
 #[cfg(feature = "storage")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SessionMode {
+    Managed,
+    Mount,
+    SpaceStore,
+}
+
+#[cfg(feature = "storage")]
+impl SessionMode {
+    /// Apply the session boundary before resolving paths or creating parents.
+    pub(crate) fn check_path(self, path: &str) -> Result<(), String> {
+        match self {
+            Self::Managed => Ok(()),
+            Self::Mount => storage::validate_relative_path(path, false),
+            Self::SpaceStore if storage::is_workspace_data_path(path) => {
+                storage::validate_relative_path(path, true)
+            }
+            Self::SpaceStore => Err(NativeError::InvalidPath("个人空间仅允许访问空间数据").into()),
+        }
+    }
+}
+
+#[cfg(feature = "storage")]
 pub struct Session {
+    pub(crate) mode: SessionMode,
     pub root: PathBuf,
     pub id: String,
     pub(crate) root_key: String,
@@ -169,12 +193,13 @@ pub struct AppState {
 }
 
 // Multi-mount session pool: every bound local or remote folder lives here
-// concurrently with its own watcher, lock, and `.tano/` boundary. `primary_id`
+// concurrently with its own watcher and lock. `primary_id`
 // preserves backward compatibility for callers that omit `workspace_id`.
 #[cfg(feature = "storage")]
 #[derive(Default)]
 pub(crate) struct SessionSlot {
     sessions: HashMap<String, ActiveSession>,
+    space_store: Option<ActiveSession>,
     primary_id: Option<String>,
     #[cfg(all(desktop, feature = "ssh"))]
     incarnation: Arc<()>,
@@ -192,9 +217,23 @@ impl SessionSlot {
             .or_else(|| self.sessions.values().next())
     }
 
+    pub(crate) fn set_space_store(&mut self, session: Session) {
+        debug_assert_eq!(session.mode, SessionMode::SpaceStore);
+        debug_assert_eq!(session.id, PERSONAL_SPACE_ID);
+        self.space_store = Some(ActiveSession::Local(session));
+    }
+
+    pub(crate) fn space_store(&self) -> Option<&Session> {
+        match self.space_store.as_ref()? {
+            ActiveSession::Local(session) => Some(session),
+            #[cfg(all(desktop, feature = "ssh"))]
+            ActiveSession::Remote(_) => None,
+        }
+    }
+
     pub(crate) fn get(&self, id: &str) -> Option<&ActiveSession> {
         if id == PERSONAL_SPACE_ID {
-            return self.as_ref();
+            return self.space_store.as_ref();
         }
         self.sessions.get(id)
     }
@@ -229,6 +268,7 @@ impl SessionSlot {
         }
         let primary = self.primary_id.take();
         let removed = primary.and_then(|id| self.sessions.remove(&id));
+        self.space_store = None;
         self.sessions.clear();
         removed
     }
@@ -238,6 +278,7 @@ impl SessionSlot {
         {
             self.incarnation = Arc::new(());
         }
+        self.space_store = None;
         self.sessions.clear();
         let id = next.id().to_string();
         self.primary_id = Some(id.clone());
@@ -293,16 +334,13 @@ fn validate_local_session(session: &Session) -> Result<(), String> {
     if !session.root_key.is_empty() && storage::native_key(&session.root) != session.root_key {
         return Err(NativeError::WorkspaceSwitched("工作区根目录已替换，请重新打开工作区").into());
     }
-    identity_manifest::require(&session.root, &session.id)
-}
-
-#[cfg(feature = "storage")]
-#[cfg_attr(not(test), allow(dead_code))]
-pub(crate) fn with_session<T>(
-    state: State<AppState>,
-    f: impl FnOnce(&Session) -> Result<T, String>,
-) -> Result<T, String> {
-    with_target_session(None, state, f)
+    if session.mode == SessionMode::Managed {
+        return identity_manifest::require(&session.root, &session.id);
+    }
+    if !session.root.is_dir() {
+        return Err(NativeError::WorkspaceSwitched("挂载目录已不可访问，请检查文件夹").into());
+    }
+    Ok(())
 }
 
 #[cfg(feature = "storage")]
@@ -311,12 +349,24 @@ pub(crate) fn with_target_session<T>(
     state: State<AppState>,
     f: impl FnOnce(&Session) -> Result<T, String>,
 ) -> Result<T, String> {
+    with_session_slot(workspace_id, state, |session, _| f(session))
+}
+
+#[cfg(feature = "storage")]
+fn with_session_slot<T>(
+    workspace_id: Option<&str>,
+    state: State<AppState>,
+    f: impl FnOnce(&Session, &SessionSlot) -> Result<T, String>,
+) -> Result<T, String> {
     // Every command using this lock must dispatch off the window thread. Opening
     // a workspace holds it during scanning; a synchronous IPC/asset callback
     // waiting here would stall the WebView and all window events.
     let guard = state.session.lock().map_err(|e| e.to_string())?;
+    if guard.as_ref().is_none() && guard.space_store().is_none() {
+        return Err(NativeError::WorkspaceNotOpen.into());
+    }
     let active = match workspace_id {
-        Some(PERSONAL_SPACE_ID) | None => guard.as_ref().ok_or(NativeError::WorkspaceNotOpen)?,
+        None => guard.as_ref().ok_or(NativeError::WorkspaceNotOpen)?,
         Some(id) => guard
             .get(id)
             .ok_or_else(|| NativeError::WorkspaceSwitched("所属工作空间已切换，操作已取消"))?,
@@ -329,7 +379,7 @@ pub(crate) fn with_target_session<T>(
         }
     };
     validate_local_session(session)?;
-    f(session)
+    f(session, &guard)
 }
 
 #[cfg(feature = "storage")]

@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, ref, watch, type Ref } from 'vue';
+import { computed, ref, watch, type Ref } from 'vue';
 import { defaultCapabilities, parseCapabilities } from '@tano.page/editor/runtime';
 import {
   isMarkdown,
@@ -22,18 +22,6 @@ import {
   type WorkspaceSettingsPatch,
 } from '../workspace/workspace-settings';
 import { PERSONAL_SPACE_ID } from '../workspace/mounts/unified-space-adapter';
-import {
-  hasStoredUnifiedSpaceCapabilities,
-  hasStoredUnifiedSpaceSettings,
-  inheritLegacyUnifiedSpaceCapabilities,
-  inheritLegacyUnifiedSpaceSettings,
-  loadUnifiedSpaceCapabilities,
-  loadUnifiedSpaceSettings,
-  patchUnifiedSpaceCapabilities,
-  patchUnifiedSpaceSettings,
-  subscribeUnifiedSpacePreferences,
-} from '../workspace/mounts/space-preferences';
-
 export interface WorkspacePolicyDeps {
   adapter: WorkspaceAdapter;
   workspace: Ref<Workspace | null>;
@@ -53,7 +41,7 @@ export function createWorkspacePolicy(deps: WorkspacePolicyDeps) {
       (workspace.value.canManageSettings ?? adapter.mode !== 'web'),
   );
 
-  // Workspace settings (.tano/settings.json)
+  // Workspace settings (.tano/settings.tano.json)
   const workspaceSettings = ref({ ...defaultWorkspaceSettings });
   const pendingWorkspaceIcon = ref<{ workspaceId: string; value: string }>();
   const visibleWorkspaceSettings = computed(() => {
@@ -68,8 +56,6 @@ export function createWorkspacePolicy(deps: WorkspacePolicyDeps) {
   let workspaceSettingsScope = '';
   let workspaceDefaultName = '';
   const workspaceNames = new Map<string, string>();
-
-  const isUnifiedSpace = () => workspace.value?.id === PERSONAL_SPACE_ID;
 
   watch(
     workspace,
@@ -105,6 +91,10 @@ export function createWorkspacePolicy(deps: WorkspacePolicyDeps) {
     workspaceSettingsBase = loaded.snapshot;
     workspaceSettings.value = loaded.settings;
     workspaceSettingsError.value = '';
+    if (current.id === PERSONAL_SPACE_ID) {
+      workspaceSettings.value = { ...loaded.settings, name: '', icon: '' };
+      return;
+    }
     current.name = loaded.settings.name || workspaceDefaultName;
     workspaceNames.set(current.id, current.name);
     recent.value = recent.value.map((item) => ({
@@ -117,25 +107,6 @@ export function createWorkspacePolicy(deps: WorkspacePolicyDeps) {
   async function refreshWorkspaceSettings() {
     const current = workspace.value;
     if (!current) return;
-    if (current.id === PERSONAL_SPACE_ID) {
-      let resolved: WorkspaceSettings;
-      if (hasStoredUnifiedSpaceSettings()) {
-        resolved = loadUnifiedSpaceSettings();
-      } else {
-        let legacy: WorkspaceSettings | undefined;
-        try {
-          legacy = (await loadWorkspaceSettings(adapter, current)).settings;
-        } catch {
-          /* Missing or unreadable legacy settings fall back cleanly to defaults. */
-        }
-        resolved = inheritLegacyUnifiedSpaceSettings(legacy);
-      }
-      workspaceSettingsScope = current.id;
-      workspaceSettingsBase = null;
-      workspaceSettings.value = resolved;
-      workspaceSettingsError.value = '';
-      return;
-    }
     try {
       const loaded = await loadWorkspaceSettings(adapter, current);
       applyWorkspaceSettings(current, loaded);
@@ -146,30 +117,7 @@ export function createWorkspacePolicy(deps: WorkspacePolicyDeps) {
 
   async function updateWorkspaceSettings(workspaceId: string, patch: WorkspaceSettingsPatch) {
     if (workspaceSettingsSaving.value || workspaceSettingsError.value) return;
-    if (workspaceId === PERSONAL_SPACE_ID) {
-      if (workspace.value?.id !== PERSONAL_SPACE_ID) return;
-      if (
-        patch.key === 'homePageId' &&
-        patch.value &&
-        !workspace.value.files.some(
-          (file) =>
-            file.id === patch.value &&
-            file.kind === 'file' &&
-            isMarkdown(file.path) &&
-            !isWorkspaceInternalPath(file.path),
-        )
-      ) {
-        report(new Error('默认页面已不存在，请重新选择'));
-        return;
-      }
-      try {
-        workspaceSettings.value = patchUnifiedSpaceSettings(patch);
-        workspaceSettingsError.value = '';
-      } catch (error) {
-        report(error);
-      }
-      return;
-    }
+    if (workspaceId === PERSONAL_SPACE_ID && (patch.key === 'name' || patch.key === 'icon')) return;
     workspaceSettingsSaving.value = true;
     // Preview before joining the filesystem queue; keep the persisted base intact
     // so refreshes and failed writes can still reconcile against the actual file.
@@ -237,7 +185,7 @@ export function createWorkspacePolicy(deps: WorkspacePolicyDeps) {
     }).catch(report);
   }
 
-  // Capabilities / workspace rules (.tano/rules.json)
+  // Capabilities / workspace rules (.tano/capabilities.json)
   const capabilities = ref(structuredClone(defaultCapabilities));
   const capabilityError = ref('');
   const capabilitySaving = ref(false);
@@ -247,27 +195,6 @@ export function createWorkspacePolicy(deps: WorkspacePolicyDeps) {
   async function refreshCapabilities() {
     if (!workspace.value) return;
     const workspaceId = workspace.value.id;
-    if (workspaceId === PERSONAL_SPACE_ID) {
-      let resolved;
-      if (hasStoredUnifiedSpaceCapabilities()) {
-        resolved = loadUnifiedSpaceCapabilities();
-      } else {
-        let legacy;
-        try {
-          legacy = (await loadCapabilities(adapter, workspace.value)).capabilities;
-        } catch {
-          /* Fall back to default Markdown capabilities when primary mount has none. */
-        }
-        resolved = inheritLegacyUnifiedSpaceCapabilities(legacy);
-      }
-      if (workspace.value?.id !== PERSONAL_SPACE_ID) return;
-      capabilityBase = null;
-      if (JSON.stringify(capabilities.value) !== JSON.stringify(resolved)) {
-        capabilities.value = resolved;
-      }
-      capabilityError.value = '';
-      return;
-    }
     try {
       const loaded = await loadCapabilities(adapter, workspace.value);
       if (workspace.value?.id !== workspaceId) return;
@@ -283,15 +210,6 @@ export function createWorkspacePolicy(deps: WorkspacePolicyDeps) {
   async function updateCapabilities(patch: CapabilityPatch) {
     if (!workspace.value || capabilitySaving.value || capabilityError.value) return;
     const workspaceId = workspace.value.id;
-    if (workspaceId === PERSONAL_SPACE_ID) {
-      try {
-        capabilities.value = patchUnifiedSpaceCapabilities(patch);
-        capabilityError.value = '';
-      } catch (error) {
-        report(error);
-      }
-      return;
-    }
     const base = capabilityBase;
     capabilitySaves++;
     capabilitySaving.value = true;
@@ -336,22 +254,6 @@ export function createWorkspacePolicy(deps: WorkspacePolicyDeps) {
   function forgetWorkspaceName(id: string) {
     workspaceNames.delete(id);
   }
-
-  const stopUnifiedSync = subscribeUnifiedSpacePreferences({
-    onSettingsChange(next) {
-      if (isUnifiedSpace()) {
-        workspaceSettings.value = next;
-        workspaceSettingsError.value = '';
-      }
-    },
-    onCapabilitiesChange(next) {
-      if (isUnifiedSpace()) {
-        capabilities.value = next;
-        capabilityError.value = '';
-      }
-    },
-  });
-  onScopeDispose(stopUnifiedSync);
 
   return {
     canManageSettings,

@@ -31,7 +31,9 @@ fn call(
     request_id: &str,
     workspace: &str,
 ) -> Result<PluginCall, String> {
-    uuid::Uuid::parse_str(workspace).map_err(|_| "工作区标识无效")?;
+    if !crate::plugin_native::valid_workspace(workspace) {
+        return Err("工作区标识无效".into());
+    }
     app.state::<PluginNativeState>()
         .begin_control(webview.label(), request_id)
 }
@@ -102,7 +104,7 @@ pub async fn plugin_connections_list(
     let call = call(&app, &webview, &request_id, &workspace_id)?;
     crate::activation::operation_guard(&webview, &invocation, "plugin_connections_list")()?;
     tauri::async_runtime::spawn_blocking(move || {
-        crate::with_workspace_session(&workspace_id, app.state(), |session| {
+        crate::plugin_native::with_plugin_session(&workspace_id, app.state(), |session| {
             let _guard = STATE_LOCK.lock().map_err(|_| "连接服务正忙")?;
             call.check()?;
             let (path, vault) = scope(&app, session)?;
@@ -128,7 +130,7 @@ pub async fn plugin_connections_save(
     let call = call(&app, &webview, &request_id, &workspace_id)?;
     crate::activation::operation_guard(&webview, &invocation, "plugin_connections_save")()?;
     tauri::async_runtime::spawn_blocking(move || {
-        crate::with_workspace_session(&workspace_id, app.state(), |session| {
+        crate::plugin_native::with_plugin_session(&workspace_id, app.state(), |session| {
             let _guard = STATE_LOCK.lock().map_err(|_| "连接服务正忙")?;
             call.check()?;
             let initial = policy(session, &input.config)?;
@@ -139,7 +141,7 @@ pub async fn plugin_connections_save(
                 if crate::storage::native_key(&session.root) != session.root_key {
                     return Err("工作区根目录已替换，请重新打开".into());
                 }
-                crate::identity_manifest::require(&session.root, &session.id)?;
+                crate::validate_local_session(session)?;
                 if policy(session, &config)? != initial {
                     return Err("插件规则已变化，请重新授权连接".into());
                 }
@@ -168,7 +170,7 @@ pub async fn plugin_connections_remove(
     let call = call(&app, &webview, &request_id, &workspace_id)?;
     crate::activation::operation_guard(&webview, &invocation, "plugin_connections_remove")()?;
     tauri::async_runtime::spawn_blocking(move || {
-        crate::with_workspace_session(&workspace_id, app.state(), |session| {
+        crate::plugin_native::with_plugin_session(&workspace_id, app.state(), |session| {
             let _guard = STATE_LOCK.lock().map_err(|_| "连接服务正忙")?;
             call.check()?;
             let (path, vault) = scope(&app, session)?;
@@ -203,7 +205,9 @@ pub async fn plugin_connections_request(
         return Err("插件连接请求无效".into());
     }
     types::origin(&input.origin)?;
-    uuid::Uuid::parse_str(&input.workspace_id).map_err(|_| "工作区标识无效")?;
+    if !crate::plugin_native::valid_workspace(&input.workspace_id) {
+        return Err("工作区标识无效".into());
+    }
     let call = app
         .state::<PluginNativeState>()
         .begin(webview.label(), &input.request_id)?;
@@ -212,7 +216,7 @@ pub async fn plugin_connections_request(
         let app_read = app.clone(); let workspace = input.workspace_id.clone();
         let plugin = input.plugin_id.clone(); let origin = input.origin.clone(); let integrity = input.integrity.clone();
         let stopped = call.stopped.clone();
-        let initial = tauri::async_runtime::spawn_blocking(move || crate::with_workspace_session(&workspace, app_read.state(), |session| {
+        let initial = tauri::async_runtime::spawn_blocking(move || crate::plugin_native::with_plugin_session(&workspace, app_read.state(), |session| {
             let _guard = STATE_LOCK.lock().map_err(|_| "连接服务正忙")?;
             if stopped.load(std::sync::atomic::Ordering::SeqCst) { return Err("插件请求已取消".into()); }
             let (path, vault) = scope(&app_read, session)?;
@@ -226,7 +230,7 @@ pub async fn plugin_connections_request(
         input.request.validate(&initial.2.config)?;
         let check = || -> Result<(), String> {
             call.check()?;
-            crate::with_workspace_session(&input.workspace_id, app.state(), |session| {
+            crate::plugin_native::with_plugin_session(&input.workspace_id, app.state(), |session| {
                 let _guard = STATE_LOCK.lock().map_err(|_| "连接服务正忙")?;
                 if session.root_key != initial.0 || policy(session, &initial.2.config)? != initial.1 { return Err("工作区或插件规则已变化，请重新请求".into()); }
                 let (path, _) = scope(&app, session)?;

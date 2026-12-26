@@ -68,6 +68,33 @@ pub fn unregister_identity(app_data: &Path, root: &Path, workspace_id: &str) -> 
     }
 }
 
+/// Mounted folders have a machine-local identity. Legacy metadata is only a hint.
+pub(crate) fn identity_for_mount(
+    app_data: &Path,
+    root: &Path,
+    recent_id: Option<&str>,
+) -> Result<String, String> {
+    if !root.is_dir() {
+        return Err("挂载目录已不可访问".into());
+    }
+    if let Some(id) = registered_identity(app_data, root)? {
+        return Ok(id);
+    }
+    let id = recent_id
+        .filter(|id| uuid::Uuid::parse_str(id).is_ok())
+        .map(str::to_owned)
+        .or_else(|| {
+            let config = storage::identity_path(root).ok()?;
+            if fs::symlink_metadata(config).ok()?.len() > 262_144 {
+                return None;
+            }
+            storage::existing_workspace_identity(root).ok().flatten()
+        })
+        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    register_identity(app_data, root, &id)?;
+    Ok(id)
+}
+
 pub fn identity_for_open(
     app_data: &Path,
     root: &Path,

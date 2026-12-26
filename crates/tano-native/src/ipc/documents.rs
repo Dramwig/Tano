@@ -1,6 +1,7 @@
 use crate::{
     assistant_files, cache_path, error::NativeError, identity_manifest, storage,
     with_target_session, with_workspace_mutating_session, with_workspace_session, AppState,
+    SessionMode,
 };
 use std::{collections::HashMap, path::Path};
 use tauri::{Manager, State};
@@ -50,6 +51,7 @@ pub(crate) async fn read_document<R: tauri::Runtime>(
     }
     tauri::async_runtime::spawn_blocking(move || {
         with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
+            s.mode.check_path(&path)?;
             let target = storage::resolve_storage(&s.root, &path, true)?;
             if !storage::is_workspace_data_path(&path)
                 && storage::is_editable_code_path(Path::new(&path))
@@ -93,6 +95,9 @@ pub(crate) async fn read_documents_batch(
     tauri::async_runtime::spawn_blocking(move || {
         let (root, workspace_id) =
             with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
+                for path in &paths {
+                    s.mode.check_path(path)?;
+                }
                 Ok((s.root.clone(), s.id.clone()))
             })?;
         let cache = cache_path(&app)?;
@@ -145,6 +150,7 @@ pub(crate) async fn write_document<R: tauri::Runtime>(
     }
     tauri::async_runtime::spawn_blocking(move || {
         with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
+            s.mode.check_path(&path)?;
             let target = storage::resolve_storage(&s.root, &path, false)?;
             if !storage::is_workspace_data_path(&path)
                 && storage::is_editable_code_path(Path::new(&path))
@@ -195,11 +201,16 @@ pub(crate) async fn create_agent_record(
             return Err(NativeError::InvalidPath("对象路径无效").into());
         }
         with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
+            s.mode.check_path(&path)?;
             let target = storage::ensure_file_parent(&s.root, &path)?;
             if target.exists() {
                 return Err(NativeError::AlreadyExists("对象路径已存在").into());
             }
-            identity_manifest::claim_external(&s.root, &s.id, &cache_path(&app)?, id)?;
+            if s.mode == SessionMode::Managed {
+                identity_manifest::claim_external(&s.root, &s.id, &cache_path(&app)?, id)?;
+            } else {
+                storage::claim_external_global(&cache_path(&app)?, &s.id, id)?;
+            }
             // Failed publication deliberately keeps the ID reserved; never reuse an identity.
             storage::create_atomic(&target, content.as_bytes())
         })
@@ -230,7 +241,11 @@ pub(crate) async fn reserve_reference_id(
     }
     tauri::async_runtime::spawn_blocking(move || {
         with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
-            identity_manifest::reserve(&s.root, &s.id, &cache_path(&app)?, &occupied)
+            if s.mode == SessionMode::Managed {
+                identity_manifest::reserve(&s.root, &s.id, &cache_path(&app)?, &occupied)
+            } else {
+                storage::reserve_reference_id(&cache_path(&app)?, &s.id, &occupied)
+            }
         })
     })
     .await
@@ -238,6 +253,7 @@ pub(crate) async fn reserve_reference_id(
 }
 
 pub(crate) fn create_local_document(
+    mode: SessionMode,
     root: &Path,
     workspace_id: &str,
     cache: &Path,
@@ -245,6 +261,7 @@ pub(crate) fn create_local_document(
     content: &str,
     create_parents: bool,
 ) -> Result<(), String> {
+    mode.check_path(path)?;
     let is_data = storage::is_workspace_data_path(path);
     if create_parents && (path == ".tano" || path.starts_with(".tano/")) {
         return Err(crate::error::NativeError::InvalidPath(
@@ -261,12 +278,17 @@ pub(crate) fn create_local_document(
     } else {
         storage::resolve(root, path, false)?
     };
-    identity_manifest::begin_create(root, workspace_id, cache, path, content.as_bytes())?;
+    if mode == SessionMode::Managed {
+        identity_manifest::begin_create(root, workspace_id, cache, path, content.as_bytes())?;
+    }
     let write_res = if is_code {
         storage::create_code(&target, content)
     } else {
         storage::create(&target, content)
     };
+    if mode != SessionMode::Managed {
+        return write_res;
+    }
     if let Err(error) = write_res {
         let _ = identity_manifest::recover_mutation(root, workspace_id, cache);
         return Err(error);
@@ -300,7 +322,15 @@ pub(crate) async fn create_document(
     tauri::async_runtime::spawn_blocking(move || {
         with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
             let cache = cache_path(&app)?;
-            create_local_document(&s.root, &s.id, &cache, &path, &content, create_parents)
+            create_local_document(
+                s.mode,
+                &s.root,
+                &s.id,
+                &cache,
+                &path,
+                &content,
+                create_parents,
+            )
         })
     })
     .await
@@ -327,6 +357,10 @@ pub(crate) async fn create_folder<R: tauri::Runtime>(
     }
     tauri::async_runtime::spawn_blocking(move || {
         with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
+            if s.mode == SessionMode::SpaceStore && storage::is_workspace_data_directory(&path) {
+                return storage::create_data_directory(&s.root, &path);
+            }
+            s.mode.check_path(&path)?;
             std::fs::create_dir(storage::resolve(&s.root, &path, false)?).map_err(|e| e.to_string())
         })
     })
@@ -358,7 +392,7 @@ pub(crate) async fn rename_document(
     }
     tauri::async_runtime::spawn_blocking(move || {
         with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
-            storage::rename(&s.root, &s.id, &from, &to, &cache_path(&app)?)
+            storage::rename_mode(&s.root, &s.id, &from, &to, &cache_path(&app)?, s.mode)
         })
     })
     .await
@@ -384,7 +418,12 @@ pub(crate) async fn remove_empty_folder(
     }
     tauri::async_runtime::spawn_blocking(move || {
         with_workspace_session(&workspace_id, app.state::<AppState>(), |s| {
-            storage::remove_empty_folder(&s.root, &s.id, &path)
+            s.mode.check_path(&path)?;
+            if s.mode == SessionMode::Managed {
+                storage::remove_empty_folder(&s.root, &s.id, &path)
+            } else {
+                storage::remove_user_folder(&s.root, &path)
+            }
         })
     })
     .await
@@ -396,8 +435,27 @@ pub(crate) async fn move_entry(
     from: String,
     to: String,
     workspace_id: Option<String>,
+    destination_workspace_id: Option<String>,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
+    if let Some(destination_id) = destination_workspace_id {
+        #[cfg(mobile)]
+        return Err(format!("移动端不支持跨工作区移动到 {destination_id}"));
+        #[cfg(desktop)]
+        return tauri::async_runtime::spawn_blocking(move || {
+            let id = workspace_id.as_deref().ok_or("缺少源目录")?;
+            crate::with_session_slot(Some(id), app.state::<AppState>(), |source, slot| {
+                let Some(crate::ActiveSession::Local(destination)) = slot.get(&destination_id)
+                else {
+                    return Err("目标目录未挂载".into());
+                };
+                crate::validate_local_session(destination)?;
+                storage::move_between_mounts(source, destination, &from, &to, &cache_path(&app)?)
+            })
+        })
+        .await
+        .map_err(|e| format!("跨目录移动任务失败：{e}"))?;
+    }
     #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) =
         crate::remote_target_session(workspace_id.as_deref(), &app.state::<AppState>())?
@@ -415,7 +473,7 @@ pub(crate) async fn move_entry(
     }
     tauri::async_runtime::spawn_blocking(move || {
         with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
-            storage::move_entry(&s.root, &s.id, &from, &to, &cache_path(&app)?)
+            storage::move_entry_mode(&s.root, &s.id, &from, &to, &cache_path(&app)?, s.mode)
         })
     })
     .await
@@ -447,12 +505,18 @@ pub(crate) async fn remove_document(
     }
     tauri::async_runtime::spawn_blocking(move || {
         with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
+            s.mode.check_path(&path)?;
             let target = storage::resolve_storage(&s.root, &path, true)?;
             #[cfg(mobile)]
             if !target.is_file() {
                 return Err(NativeError::PlatformUnavailable("手机回收站暂不支持文件夹").into());
             }
             let cache = cache_path(&app)?;
+            #[cfg(desktop)]
+            if s.mode != SessionMode::Managed {
+                trash::delete(target).map_err(|e| e.to_string())?;
+                return storage::mark_deleted(&cache, &s.id, &path);
+            }
             identity_manifest::begin_delete(&s.root, &s.id, &cache, &path)?;
             #[cfg(desktop)]
             {
@@ -499,17 +563,24 @@ pub(crate) async fn change_assistant_file(
     }
     tauri::async_runtime::spawn_blocking(move || {
         with_workspace_session(&request.workspace_id, app.state::<AppState>(), |s| {
-            assistant_files::change(&s.root, &s.id, &cache_path(&app)?, &request, |target| {
-                #[cfg(desktop)]
-                {
-                    trash::delete(target).map_err(|error| error.to_string())
-                }
-                #[cfg(mobile)]
-                {
-                    let _ = target;
-                    mobile_storage::recycle(&app_data(&app)?, &s.root, &s.id, &request.path)
-                }
-            })
+            assistant_files::change(
+                s.mode,
+                &s.root,
+                &s.id,
+                &cache_path(&app)?,
+                &request,
+                |target| {
+                    #[cfg(desktop)]
+                    {
+                        trash::delete(target).map_err(|error| error.to_string())
+                    }
+                    #[cfg(mobile)]
+                    {
+                        let _ = target;
+                        mobile_storage::recycle(&app_data(&app)?, &s.root, &s.id, &request.path)
+                    }
+                },
+            )
         })
     })
     .await
@@ -539,17 +610,24 @@ pub(crate) async fn delete_workspace_object(
     }
     tauri::async_runtime::spawn_blocking(move || {
         with_workspace_session(&request.workspace_id, app.state::<AppState>(), |s| {
-            assistant_files::delete_object(&s.root, &s.id, &cache_path(&app)?, &request, |target| {
-                #[cfg(desktop)]
-                {
-                    trash::delete(target).map_err(|error| error.to_string())
-                }
-                #[cfg(mobile)]
-                {
-                    let _ = target;
-                    mobile_storage::recycle(&app_data(&app)?, &s.root, &s.id, &request.path)
-                }
-            })
+            assistant_files::delete_object(
+                s.mode,
+                &s.root,
+                &s.id,
+                &cache_path(&app)?,
+                &request,
+                |target| {
+                    #[cfg(desktop)]
+                    {
+                        trash::delete(target).map_err(|error| error.to_string())
+                    }
+                    #[cfg(mobile)]
+                    {
+                        let _ = target;
+                        mobile_storage::recycle(&app_data(&app)?, &s.root, &s.id, &request.path)
+                    }
+                },
+            )
         })
     })
     .await
@@ -685,8 +763,9 @@ pub(crate) async fn duplicate_workspace_entry(
     }
     tauri::async_runtime::spawn_blocking(move || {
         with_workspace_mutating_session(&workspace_id, app.state::<AppState>(), &app, |s| {
+            s.mode.check_path(&path)?;
             let duplicate = storage::duplicate_entry(&s.root, &path)?;
-            storage::scan(&s.root, &s.id, &cache_path(&app)?)?;
+            storage::scan_mode(&s.root, &s.id, &cache_path(&app)?, s.mode)?;
             Ok(duplicate)
         })
     })

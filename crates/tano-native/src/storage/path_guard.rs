@@ -141,6 +141,14 @@ pub fn is_workspace_data_directory(relative: &str) -> bool {
         || path.starts_with("conflicts/")
 }
 
+pub(crate) fn create_data_directory(root: &Path, relative: &str) -> Result<(), String> {
+    if !is_workspace_data_directory(relative) {
+        return Err("空间数据目录无效".into());
+    }
+    let target = resolve_path(root, relative, false, true).map_err(String::from)?;
+    fs::create_dir(target).map_err(|e| e.to_string())
+}
+
 pub fn resolve_storage(root: &Path, relative: &str, must_exist: bool) -> Result<PathBuf, String> {
     resolve_path(root, relative, must_exist, is_workspace_data_path(relative)).map_err(String::from)
 }
@@ -194,7 +202,7 @@ fn resolve_path(
     for component in Path::new(relative).components() {
         current.push(component.as_os_str());
         if let Ok(metadata) = fs::symlink_metadata(&current) {
-            if metadata.file_type().is_symlink() {
+            if super::is_link(&metadata) {
                 return Err(NativeError::SymlinkEscape("为保护工作空间，不跟随符号链接"));
             }
             let canonical = fs::canonicalize(&current)?;
@@ -246,7 +254,7 @@ fn ensure_user_file_parent_inner(root: &Path, relative: &str) -> NativeResult<Pa
     for (idx, part) in parts.iter().enumerate() {
         probe.push(part);
         if let Ok(metadata) = fs::symlink_metadata(&probe) {
-            if metadata.file_type().is_symlink() {
+            if super::is_link(&metadata) {
                 return Err(NativeError::SymlinkEscape("为保护工作空间，不跟随符号链接"));
             }
             let canonical = fs::canonicalize(&probe)?;

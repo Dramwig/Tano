@@ -7,6 +7,7 @@ import {
   UNIFIED_SPACE_SETTINGS_KEY,
   hasStoredUnifiedSpaceCapabilities,
   hasStoredUnifiedSpaceSettings,
+  importUnifiedSpacePreferences,
   inheritLegacyUnifiedSpaceCapabilities,
   inheritLegacyUnifiedSpaceSettings,
   loadUnifiedSpaceCapabilities,
@@ -104,5 +105,23 @@ describe('unified space personal preferences', () => {
     expect(patched.features.math).toBe(false);
     expect(loadUnifiedSpaceCapabilities(storage).features.math).toBe(false);
     expect(storage.raw.has(UNIFIED_SPACE_CAPABILITIES_KEY)).toBe(true);
+  });
+
+  it('seeds missing app-data files once without replacing space settings', async () => {
+    const storage = createMemoryStorage();
+    patchUnifiedSpaceSettings({ key: 'showPlan', value: false, previous: true }, storage);
+    patchUnifiedSpaceCapabilities({ feature: 'math', enabled: false }, storage);
+    const created = new Map<string, string>();
+    const adapter = {
+      create: async (path: string, content: string) => { created.set(path, content); },
+      read: async () => { throw Error('unexpected read'); },
+    };
+    const space = { id: 'tano-personal-space', name: '我的空间', path: '', files: [
+      { id: '123456', kind: 'file' as const, path: '.tano/settings.tano.json', name: 'settings', modified: 1, size: 8 },
+    ] };
+    expect(await importUnifiedSpacePreferences(adapter, space, storage)).toBe(true);
+    expect([...created.keys()]).toEqual(['.tano/capabilities.json']);
+    expect(JSON.parse(created.get('.tano/capabilities.json')!).features.math).toBe(false);
+    expect(await importUnifiedSpacePreferences(adapter, { ...space, files: [] }, storage)).toBe(false);
   });
 });

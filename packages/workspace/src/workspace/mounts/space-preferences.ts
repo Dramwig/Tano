@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { workspaceCapabilityPath, workspaceSettingsPath, type Workspace, type WorkspaceAdapter } from '@tano.page/protocol';
 import {
   defaultCapabilities,
   parseCapabilities,
@@ -189,4 +190,39 @@ export function subscribeUnifiedSpacePreferences(handlers: {
   };
   window.addEventListener('storage', listener);
   return () => window.removeEventListener('storage', listener);
+}
+
+// Older desktop builds stored personal preferences only in the WebView.
+// Seed missing files without replacing an existing space or deleting the old preferences.
+export async function importUnifiedSpacePreferences(
+  adapter: Pick<WorkspaceAdapter, 'create' | 'read'>,
+  space: Workspace,
+  storage: PreferenceStorage | null,
+): Promise<boolean> {
+  if (!storage) return false;
+  const marker = 'tano.preference.unifiedSpaceImported.v1';
+  try {
+    if (storage.getItem(marker)) return false;
+  } catch {
+    return false;
+  }
+  let changed = false;
+  async function seed(path: string, value: unknown) {
+    if (space.files.some(file => file.path === path)) return;
+    try {
+      await adapter.create(path, JSON.stringify(value, null, 2) + '\n');
+    } catch (error) {
+      // A concurrent opener may have won the create.
+      try { await adapter.read(path); } catch { throw error; }
+    }
+    changed = true;
+  }
+  if (hasStoredUnifiedSpaceSettings(storage)) {
+    await seed(workspaceSettingsPath, loadUnifiedSpaceSettings(storage));
+  }
+  if (hasStoredUnifiedSpaceCapabilities(storage)) {
+    await seed(workspaceCapabilityPath, loadUnifiedSpaceCapabilities(storage));
+  }
+  try { storage.setItem(marker, '1'); } catch { /* Existing files still win on restart. */ }
+  return changed;
 }

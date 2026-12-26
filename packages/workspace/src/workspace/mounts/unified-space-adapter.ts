@@ -20,6 +20,7 @@ import {
 } from '@tano.page/protocol';
 import { mobile } from '@tano.page/workbench/platform';
 import { workspaceInvoke as invoke } from '../distro/native';
+import { importUnifiedSpacePreferences } from './space-preferences';
 import {
   ensureRootMounted,
   loadMountedSpacePreferences,
@@ -94,31 +95,10 @@ function uniquePrefix(baseName: string, used: Set<string>): string {
   }
 }
 
-function allocateSpaceEntryId(rawId: string, used: Set<string>): string {
-  if (!used.has(rawId)) {
-    used.add(rawId);
-    return rawId;
-  }
-  // Keep 6-char hex document IDs valid for protocol consumers (suggestions/comments/layout).
-  const isHex6 = /^[0-9a-f]{6}$/i.test(rawId);
-  if (isHex6) {
-    let seed = Number.parseInt(rawId, 16);
-    for (let attempt = 1; attempt <= 4096; attempt += 1) {
-      seed = (seed + 0x9e3779) & 0xffffff;
-      const candidate = seed.toString(16).padStart(6, '0');
-      if (!used.has(candidate)) {
-        used.add(candidate);
-        return candidate;
-      }
-    }
-  }
-  for (let i = 2; ; i += 1) {
-    const candidate = `${rawId}-${i}`;
-    if (!used.has(candidate)) {
-      used.add(candidate);
-      return candidate;
-    }
-  }
+interface SpaceTarget {
+  workspaceId: string;
+  relativePath: string;
+  isRoot: boolean;
 }
 
 /**
@@ -130,7 +110,7 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
   readonly mode = 'desktop' as const;
   private mounts = new Map<string, MountedFolderState>();
   private prefixToMountId = new Map<string, string>();
-  private fileIdToMountId = new Map<string, string>();
+  private spaceFiles: FileEntry[] = [];
   private watchCallbacks = new Set<() => void>();
 
   constructor() {
@@ -214,30 +194,15 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
 
   private rebuildPrefixIndex() {
     this.prefixToMountId.clear();
-    const used = new Set<string>();
+    const used = new Set<string>(['.tano']);
     for (const mount of this.listMounts()) {
       mount.prefix = uniquePrefix(mount.name, used);
       this.prefixToMountId.set(mount.prefix, mount.id);
     }
   }
 
-  private primaryMount(): MountedFolderState | undefined {
-    return this.listMounts()[0];
-  }
-
   resolveMount(virtualPath: string): MountPathResolution | null {
-    if (!virtualPath || isWorkspaceInternalPath(virtualPath)) {
-      if (virtualPath) {
-        const docIdMatch = /(?:^|\/)([0-9a-f]{6})\.(?:json|md)$/i.exec(virtualPath);
-        if (docIdMatch) {
-          const ownerId = this.fileIdToMountId.get(docIdMatch[1].toLowerCase());
-          const owner = ownerId ? this.mounts.get(ownerId) : undefined;
-          if (owner) return { mount: owner, relativePath: virtualPath, isRoot: false };
-        }
-      }
-      const primary = this.primaryMount();
-      return primary ? { mount: primary, relativePath: virtualPath, isRoot: false } : null;
-    }
+    if (!virtualPath || isWorkspaceInternalPath(virtualPath)) return null;
     const normalized = virtualPath.replace(/^\/+/, '');
     const slash = normalized.indexOf('/');
     const head = slash === -1 ? normalized : normalized.slice(0, slash);
@@ -246,11 +211,24 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
     if (!mountId) return null;
     const mount = this.mounts.get(mountId);
     if (!mount) return null;
+    if (isWorkspaceInternalPath(tail)) return null;
     return { mount, relativePath: tail, isRoot: slash === -1 };
   }
 
-  private requireMount(virtualPath: string, allowRoot = false): MountPathResolution {
-    const resolved = this.resolveMount(virtualPath);
+  private resolveTarget(path: string): SpaceTarget | null {
+    if (isWorkspaceInternalPath(path)) {
+      return { workspaceId: PERSONAL_SPACE_ID, relativePath: path, isRoot: false };
+    }
+    const target = this.resolveMount(path);
+    return target && {
+      workspaceId: target.mount.id,
+      relativePath: target.relativePath,
+      isRoot: target.isRoot,
+    };
+  }
+
+  private requireTarget(virtualPath: string, allowRoot = false): SpaceTarget {
+    const resolved = this.resolveTarget(virtualPath);
     if (!resolved) {
       throw new Error(`未找到所属目录：${virtualPath}`);
     }
@@ -262,15 +240,11 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
 
   private buildUnifiedWorkspace(): Workspace {
     this.rebuildPrefixIndex();
-    this.fileIdToMountId.clear();
     const ordered = this.listMounts();
-    const files: FileEntry[] = [];
-    const usedIds = new Set<string>();
-    const primary = ordered[0];
+    const files = [...this.spaceFiles];
 
     for (const mount of ordered) {
       const rootId = `${MOUNT_ENTRY_ID_PREFIX}${mount.id}`;
-      usedIds.add(rootId);
       files.push({
         id: rootId,
         path: mount.prefix,
@@ -282,18 +256,10 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
       });
 
       for (const entry of mount.workspace.files) {
-        if (isWorkspaceInternalPath(entry.path)) {
-          // Expose primary mount's `.tano/` files at space root so settings/objects continue working.
-          if (mount === primary) {
-            files.push(entry);
-          }
-          continue;
-        }
-        const entryId = allocateSpaceEntryId(entry.id, usedIds);
-        this.fileIdToMountId.set(entryId.toLowerCase(), mount.id);
+        if (isWorkspaceInternalPath(entry.path)) continue;
         files.push({
           ...entry,
-          id: entryId,
+          id: entry.kind === 'directory' ? `folder:${mount.id}/${entry.path}` : entry.id,
           path: `${mount.prefix}/${entry.path}`,
         });
       }
@@ -302,7 +268,7 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
     return {
       id: PERSONAL_SPACE_ID,
       name: '我的空间',
-      path: primary?.path ?? '',
+      path: ordered[0]?.path ?? '',
       files,
       canDelete: false,
     };
@@ -349,6 +315,11 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
   }
 
   async open(savedPath?: string): Promise<Workspace | null> {
+    const space = await invoke<Workspace>('init_unified_space');
+    const imported = await importUnifiedSpacePreferences(this, space, this.storage);
+    this.spaceFiles = imported
+      ? (await invoke<Workspace>('refresh_workspace', { workspaceId: PERSONAL_SPACE_ID })).files
+      : space.files;
     // When already initialized in unified mode and user explicitly picks a folder,
     // mount it into the same space instead of replacing existing folders.
     if (savedPath && this.mounts.size > 0) {
@@ -392,6 +363,8 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
   async close(): Promise<void> {
     const ids = [...this.mounts.keys()];
     await Promise.allSettled(ids.map((workspaceId) => invoke<void>('unmount_workspace', { workspaceId })));
+    await invoke<void>('close_workspace', { workspaceId: PERSONAL_SPACE_ID });
+    this.spaceFiles = [];
     this.mounts.clear();
     this.prefixToMountId.clear();
   }
@@ -406,17 +379,19 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
 
   async refresh(): Promise<Workspace> {
     const current = this.listMounts();
-    await Promise.allSettled(
-      current.map(async (mount) => {
+    const [space] = await Promise.all([
+      invoke<Workspace>('refresh_workspace', { workspaceId: PERSONAL_SPACE_ID }),
+      ...current.map(async (mount) => {
         try {
           const fresh = await invoke<Workspace>('refresh_workspace', { workspaceId: mount.id });
           mount.workspace = fresh;
           mount.name = fresh.name;
         } catch {
-          /* Keep previous snapshot if a mount is temporarily unavailable. */
+          /* Keep the previous snapshot of temporarily unavailable folders. */
         }
       }),
-    );
+    ]);
+    this.spaceFiles = space.files;
     return this.buildUnifiedWorkspace();
   }
 
@@ -442,9 +417,9 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
   }
 
   read = async (path: string): Promise<FileSnapshot> => {
-    const { mount, relativePath } = this.requireMount(path);
+    const { workspaceId, relativePath } = this.requireTarget(path);
     return invoke<FileSnapshot>('read_document', {
-      workspaceId: mount.id,
+      workspaceId,
       path: relativePath,
     });
   };
@@ -453,11 +428,11 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
     if (!paths.length) return {};
     const byMount = new Map<string, { vpath: string; rel: string }[]>();
     for (const vpath of paths) {
-      const resolved = this.resolveMount(vpath);
+      const resolved = this.resolveTarget(vpath);
       if (!resolved || resolved.isRoot) continue;
-      const list = byMount.get(resolved.mount.id) ?? [];
+      const list = byMount.get(resolved.workspaceId) ?? [];
       list.push({ vpath, rel: resolved.relativePath });
-      byMount.set(resolved.mount.id, list);
+      byMount.set(resolved.workspaceId, list);
     }
     const merged: Record<string, BatchReadItem> = {};
     await Promise.all(
@@ -476,9 +451,9 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
   };
 
   write = async (path: string, content: string, expectedHash: string): Promise<WriteResult> => {
-    const { mount, relativePath } = this.requireMount(path);
+    const { workspaceId, relativePath } = this.requireTarget(path);
     return invoke<WriteResult>('write_document', {
-      workspaceId: mount.id,
+      workspaceId,
       path: relativePath,
       content,
       expectedHash,
@@ -490,15 +465,9 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
     content: string,
     options?: CreateDocumentOptions,
   ): Promise<void> => {
-    const resolved = this.resolveMount(path);
-    const target = resolved && !resolved.isRoot
-      ? resolved
-      : this.primaryMount()
-        ? { mount: this.primaryMount()!, relativePath: path }
-        : null;
-    if (!target) throw new Error('请先添加一个本地文件夹');
+    const target = this.requireTarget(path);
     await invoke<void>('create_document', {
-      workspaceId: target.mount.id,
+      workspaceId: target.workspaceId,
       path: target.relativePath,
       content,
       ...(options?.createParents ? { createParents: true } : {}),
@@ -506,146 +475,124 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
   };
 
   createFolder = async (path: string): Promise<void> => {
-    const resolved = this.resolveMount(path);
-    const target = resolved && !resolved.isRoot
-      ? resolved
-      : this.primaryMount()
-        ? { mount: this.primaryMount()!, relativePath: path }
-        : null;
-    if (!target) throw new Error('请先添加一个本地文件夹');
+    const target = this.requireTarget(path);
     await invoke<void>('create_folder', {
-      workspaceId: target.mount.id,
+      workspaceId: target.workspaceId,
       path: target.relativePath,
     });
   };
 
   removeEmptyFolder = async (_workspaceId: string, path: string): Promise<void> => {
-    const { mount, relativePath } = this.requireMount(path);
+    const { workspaceId, relativePath } = this.requireTarget(path);
     await invoke<void>('remove_empty_folder', {
-      workspaceId: mount.id,
+      workspaceId,
       path: relativePath,
     });
   };
 
   rename = async (from: string, to: string): Promise<void> => {
-    const src = this.requireMount(from, true);
+    const src = this.requireTarget(from, true);
     if (src.isRoot) {
       throw new Error('顶层绑定目录不支持直接重命名，请在系统文件夹中操作');
     }
-    const dst = this.requireMount(to);
-    if (src.mount.id !== dst.mount.id) {
+    const dst = this.requireTarget(to);
+    if (src.workspaceId !== dst.workspaceId) {
       throw new Error('重命名必须在同一目录下完成');
     }
     await invoke<void>('rename_document', {
-      workspaceId: src.mount.id,
+      workspaceId: src.workspaceId,
       from: src.relativePath,
       to: dst.relativePath,
     });
   };
 
   move = async (from: string, to: string, kind: FileEntry['kind']): Promise<void> => {
-    const src = this.requireMount(from, true);
+    const src = this.requireTarget(from, true);
     if (src.isRoot) {
       throw new Error('顶层绑定目录不能被移动到其他目录内部');
     }
-    const dst = this.requireMount(to);
-    if (src.mount.id === dst.mount.id) {
+    const dst = this.requireTarget(to);
+    if (src.workspaceId === dst.workspaceId) {
       await invoke<void>('move_entry', {
-        workspaceId: src.mount.id,
+        workspaceId: src.workspaceId,
         from: src.relativePath,
         to: dst.relativePath,
       });
       return;
     }
+    if (src.workspaceId === PERSONAL_SPACE_ID || dst.workspaceId === PERSONAL_SPACE_ID) {
+      throw new Error('不能在空间数据和挂载目录之间移动文件');
+    }
     if (kind === 'directory') {
       throw new Error('暂不支持跨本地磁盘目录直接拖移整个文件夹');
     }
-    // Cross-mount file move: read from source mount, create in destination mount, then remove source.
-    const snapshot = await invoke<FileSnapshot>('read_document', {
-      workspaceId: src.mount.id,
-      path: src.relativePath,
-    });
-    await invoke<void>('create_document', {
-      workspaceId: dst.mount.id,
-      path: dst.relativePath,
-      content: snapshot.content,
-      createParents: true,
-    });
-    await invoke<void>('remove_document', {
-      workspaceId: src.mount.id,
-      path: src.relativePath,
+    await invoke<void>('move_entry', {
+      workspaceId: src.workspaceId,
+      destinationWorkspaceId: dst.workspaceId,
+      from: src.relativePath,
+      to: dst.relativePath,
     });
   };
 
   duplicate = async (_workspaceId: string, path: string): Promise<string> => {
-    const { mount, relativePath } = this.requireMount(path);
+    const { workspaceId, relativePath } = this.requireTarget(path);
+    const mount = this.mounts.get(workspaceId);
+    if (!mount) throw new Error('只能复制挂载目录内的文件');
     const duplicatedRel = await invoke<string>('duplicate_workspace_entry', {
-      workspaceId: mount.id,
+      workspaceId,
       path: relativePath,
     });
     return `${mount.prefix}/${duplicatedRel}`;
   };
 
   remove = async (path: string): Promise<void> => {
-    const resolved = this.requireMount(path, true);
+    const resolved = this.requireTarget(path, true);
     if (resolved.isRoot) {
       // Safety invariant: removing a mounted root only unbinds it from the space; NEVER trash OS directory!
-      await this.unmountFolder(resolved.mount.id);
+      await this.unmountFolder(resolved.workspaceId);
       return;
     }
     await invoke<void>('remove_document', {
-      workspaceId: resolved.mount.id,
+      workspaceId: resolved.workspaceId,
       path: resolved.relativePath,
     });
   };
 
   reserveObjectId = (occupied: string[]) => {
-    const primary = this.primaryMount();
     return invoke<string>('reserve_reference_id', {
       occupied,
-      ...(primary ? { workspaceId: primary.id } : {}),
+      workspaceId: PERSONAL_SPACE_ID,
     });
   };
 
   createAgentRecord = (path: string, content: string) => {
-    const { mount, relativePath } = this.requireMount(path);
+    const { workspaceId, relativePath } = this.requireTarget(path);
     return invoke<void>('create_agent_record', {
-      workspaceId: mount.id,
+      workspaceId,
       path: relativePath,
       content,
     });
   };
 
-  changeFile = (request: FileChangeRequest) => {
-    const resolved = this.resolveMount(request.path);
-    if (!resolved) {
-      return invoke<WriteResult>('change_assistant_file', { request });
+  private targetRequest(request: FileChangeRequest): FileChangeRequest {
+    const { workspaceId, relativePath } = this.requireTarget(request.path);
+    const result = { ...request, workspaceId, path: relativePath };
+    if (request.destination !== undefined) {
+      const destination = this.requireTarget(request.destination);
+      if (workspaceId !== destination.workspaceId) throw new Error('助手只能在同一目录内移动文件');
+      result.destination = destination.relativePath;
     }
-    return invoke<WriteResult>('change_assistant_file', {
-      request: {
-        ...request,
-        workspaceId: resolved.mount.id,
-        path: resolved.relativePath,
-      },
-    });
-  };
+    return result;
+  }
 
-  removeObjectFile = (request: FileChangeRequest) => {
-    const resolved = this.resolveMount(request.path);
-    if (!resolved) {
-      return invoke<WriteResult>('delete_workspace_object', { request });
-    }
-    return invoke<WriteResult>('delete_workspace_object', {
-      request: {
-        ...request,
-        workspaceId: resolved.mount.id,
-        path: resolved.relativePath,
-      },
-    });
-  };
+  changeFile = async (request: FileChangeRequest) =>
+    invoke<WriteResult>('change_assistant_file', { request: this.targetRequest(request) });
+
+  removeObjectFile = async (request: FileChangeRequest) =>
+    invoke<WriteResult>('delete_workspace_object', { request: this.targetRequest(request) });
 
   reveal = async () => {
-    const primary = this.primaryMount();
+    const primary = this.listMounts()[0];
     if (!primary) return;
     await invoke<void>('reveal_workspace', { workspaceId: primary.id });
   };

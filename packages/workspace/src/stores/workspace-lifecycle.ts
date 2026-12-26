@@ -16,6 +16,7 @@ import type { OpenDocument } from '../documents/document-session';
 import type { InstalledObjectPlugin, WorkspacePluginsHost } from '@tano.page/workbench/stores/ports/workspace-plugins-port';
 import { layoutDirty } from '../workspace/workspace-document-layout';
 import type { WorkspaceLifecycle } from '../workspace/workspace-lifecycle';
+import { UnifiedSpaceAdapter } from '../workspace/mounts/unified-space-adapter';
 import { readStartupWorkspace, rememberStartupWorkspace } from '../workspace/workspace-startup';
 import { addWorkspaceWelcome, workspaceWelcomePath } from '../workspace/workspace-welcome';
 import type { createWorkspaceKnowledge } from './workspace-knowledge';
@@ -127,6 +128,9 @@ export function createWorkspaceLifecycle(deps: WorkspaceLifecycleDeps) {
       if (isWeb) await refreshWorkspaces();
     } else if (requestedWorkspace) {
       await openWorkspace(requestedWorkspace);
+    } else if (adapter instanceof UnifiedSpaceAdapter) {
+      // An empty path skips the picker. Only the adapter restores bound folders.
+      await openWorkspace('');
     } else if (adapter.recent && (await refreshWorkspaces())) {
       const savedId = readStartupWorkspace();
       const candidates = recent.value;

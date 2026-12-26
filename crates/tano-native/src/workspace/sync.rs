@@ -641,6 +641,14 @@ pub async fn workspace_sync(
             .join(&request.workspace_id);
         let id = request.workspace_id.clone();
         crate::with_workspace_session(&id, app.state(), |session| {
+            // The legacy Git merger stages and rewrites portable identity manifests.
+            if session.mode != crate::SessionMode::Managed
+                && matches!(request.action.as_str(), "configure" | "run")
+            {
+                return Err(
+                    "工作区 Git 身份同步仅支持独立工作区，挂载目录可使用常规 Git 操作".into(),
+                );
+            }
             execute_scoped(&session.root, &cache, request, &check)
         })
     })
