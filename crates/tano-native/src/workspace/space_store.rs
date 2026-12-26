@@ -19,6 +19,12 @@ pub(crate) fn init_space_store(
     data: &Path,
     cache: &Path,
 ) -> Result<(PathBuf, storage::Workspace), String> {
+    let root = ensure_space_store(data, cache)?;
+    let workspace = storage::scan_mode(&root, PERSONAL_SPACE_ID, cache, SessionMode::SpaceStore)?;
+    Ok((root, workspace))
+}
+
+pub(crate) fn ensure_space_store(data: &Path, cache: &Path) -> Result<PathBuf, String> {
     let root = root(data)?;
     for dir in [&root, &root.join(".tano")] {
         if !dir.exists() {
@@ -48,8 +54,105 @@ pub(crate) fn init_space_store(
         }
         storage::create_atomic(&marker, b"1")?;
     }
-    let workspace = storage::scan_mode(&root, PERSONAL_SPACE_ID, cache, SessionMode::SpaceStore)?;
-    Ok((root, workspace))
+    let marker = root.join(".migrated-personal-v1");
+    if !marker.exists() {
+        migrate_personal(data, &root, cache)?;
+        storage::create_atomic(&marker, b"1")?;
+    }
+    Ok(root)
+}
+
+// The legacy calendar has its own ID namespace. Keep originals intact and
+// persist any file-ID collision remap before copying so a retry uses the same ID.
+fn migrate_personal(data: &Path, root: &Path, cache: &Path) -> Result<(), String> {
+    let source = data.join("personal");
+    let objects = source.join(".tano/objects");
+    for dir in [&source, &source.join(".tano"), &objects] {
+        match fs::symlink_metadata(dir) {
+            Ok(m) if m.is_dir() && !storage::is_link(&m) => (),
+            Ok(_) => return Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    let source = source.canonicalize().map_err(|e| e.to_string())?;
+    let mut db = storage::database(cache)?;
+    for (i, entry) in fs::read_dir(objects)
+        .map_err(|e| e.to_string())?
+        .enumerate()
+    {
+        if i >= storage::MAX_WORKSPACE_ENTRIES {
+            return Err("旧个人计划条目过多，已停止迁移".into());
+        }
+        let entry = entry.map_err(|e| e.to_string())?;
+        let name = entry.file_name();
+        let Some(id) = name
+            .to_str()
+            .and_then(|n| n.strip_suffix(".tano.json"))
+            .filter(|id| storage::is_short_id(id))
+        else {
+            continue;
+        };
+        let meta = fs::symlink_metadata(entry.path()).map_err(|e| e.to_string())?;
+        if !meta.is_file() || storage::is_link(&meta) {
+            continue;
+        }
+        let path = format!(".tano/objects/{id}.tano.json");
+        let mut bytes = storage::read_bounded(
+            &storage::resolve_storage(&source, &path, true)?,
+            storage::MAX_DOCUMENT_BYTES as usize,
+        )?;
+        let Ok(mut event) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+            continue;
+        };
+        if event["type"] != "event" || event["id"] != id {
+            continue;
+        }
+        let mut target = storage::ensure_file_parent(root, &path)?;
+        let tx = db
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(|e| e.to_string())?;
+        storage::claim_reference_id(&tx, PERSONAL_SPACE_ID, id)?;
+        let collision: bool = tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM files WHERE id=?1 AND deleted=0)",
+                [id],
+                |r| r.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        if collision && !target.exists() {
+            use rusqlite::OptionalExtension;
+            let mapped: Option<String> = tx
+                .query_row(
+                    "SELECT new_id FROM unified_id_remaps WHERE workspace_id=?1 AND old_id=?2",
+                    [PERSONAL_SPACE_ID, id],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(|e| e.to_string())?;
+            let mapped = match mapped {
+                Some(id) => id,
+                None => {
+                    let new_id = storage::allocate_global_reference_id(&tx, PERSONAL_SPACE_ID)?;
+                    tx.execute(
+                        "INSERT INTO unified_id_remaps VALUES(?1,?2,?3)",
+                        [PERSONAL_SPACE_ID, id, &new_id],
+                    )
+                    .map_err(|e| e.to_string())?;
+                    new_id
+                }
+            };
+            target =
+                storage::ensure_file_parent(root, &format!(".tano/objects/{mapped}.tano.json"))?;
+            event["id"] = mapped.into();
+            bytes = serde_json::to_vec(&event).map_err(|e| e.to_string())?;
+        }
+        tx.commit().map_err(|e| e.to_string())?;
+        if !target.exists() {
+            storage::create_atomic(&target, &bytes)?;
+        }
+    }
+    Ok(())
 }
 
 fn adopt(cache: &Path, source: &Path, id: &str) -> Result<HashMap<String, String>, String> {

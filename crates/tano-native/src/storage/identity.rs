@@ -201,7 +201,7 @@ fn claim_global_reference_id(db: &Connection, workspace: &str, id: &str) -> Resu
     Ok(true)
 }
 
-pub(super) fn allocate_global_reference_id(
+pub(crate) fn allocate_global_reference_id(
     db: &Connection,
     workspace: &str,
 ) -> Result<String, String> {

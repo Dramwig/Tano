@@ -137,7 +137,7 @@ export const usePlanStore = defineStore('plans', () => {
     const currentId = workspace.workspace?.id;
     const result: ObjectRecord[] = [];
     for (const id of aggregatedWorkspaceIds.value) {
-      if (id === currentId) continue;
+      if (id === currentId || id === personalId.value) continue;
       const list = externalWorkspaceRecords.value[id];
       if (list?.length) result.push(...list);
     }
@@ -201,12 +201,20 @@ export const usePlanStore = defineStore('plans', () => {
       void refreshAggregatedWorkspace(id);
     }
   }
+  const allRecords = computed(() => {
+    const current = workspaceRecords.value;
+    const seen = new Set(current.map((record) => record.object.id));
+    const extra = personalId.value === workspaceId.value
+      ? personal.value.filter((record) => !seen.has(record.object.id))
+      : personal.value;
+    return [...current, ...aggregatedExternalRecords.value, ...extra];
+  });
   const recordsFor = (scope: PlanScope | 'all') =>
     scope === 'personal'
       ? personal.value
       : scope === 'workspace'
         ? workspaceRecords.value
-        : [...workspaceRecords.value, ...aggregatedExternalRecords.value, ...personal.value];
+        : allRecords.value;
   const records = computed(() => recordsFor(view.value));
   function canEdit(record: ObjectRecord) {
     if (record.object.properties.syncReadOnly === true) return false;

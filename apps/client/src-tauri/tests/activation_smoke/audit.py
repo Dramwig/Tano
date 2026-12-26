@@ -43,7 +43,7 @@ def audit(data, root, phase):
           "workspace identity changed")
     event_id = expected["eventId"]
     check(re.fullmatch(r"[0-9a-f]{6}", event_id), "plan id")
-    plan = (data / "personal/.tano/objects" / (event_id + ".tano.json")).read_bytes()
+    plan = (data / "unified-space/.tano/objects" / (event_id + ".tano.json")).read_bytes()
     check(json.loads(plan) == dict(version=1, id=event_id, type="event", name="个人计划 " + marker,
                                    description="离线测试", archived=False, properties={"checkable": True}), "personal plan")
     sync = (data / "planning-sync.json").read_bytes()

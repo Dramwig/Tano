@@ -237,3 +237,15 @@ it('does not issue a retry or conflict copy after a late conditional write resul
   expect(write).toHaveBeenCalledOnce();
   expect(create).not.toHaveBeenCalled();
 });
+
+it('counts a unified event once while preserving independent workspace IDs', async () => {
+  const { plans, workspace } = stores();
+  await workspace.openWorkspace();
+  const shared = await workspace.createObject(value());
+  plans.personalId = workspace.workspace!.id;
+  plans.personal = [shared];
+  expect(plans.recordsFor('all')).toHaveLength(1);
+  plans.personalId = 'another-space';
+  expect(plans.recordsFor('all')).toHaveLength(2);
+  workspace.dispose();
+});

@@ -16,7 +16,9 @@ mod io;
 mod path_guard;
 mod scan;
 
-pub(crate) use identity::{adopt_mount, claim_external_global, reserve_reference_id};
+pub(crate) use identity::{
+    adopt_mount, allocate_global_reference_id, claim_external_global, reserve_reference_id,
+};
 pub(crate) use identity::{
     allocate_reference_id, cached_identity_exists, claim_reference_id, identity_path, native_key,
 };
