@@ -1889,3 +1889,93 @@ fn late_status_does_not_overwrite_a_replacement_connection() {
         RemoteConnectionPhase::Connected
     );
 }
+
+#[tokio::test]
+async fn ssh_mount_coexists_with_local_and_space_store_and_stops_watcher_on_unmount() {
+    use crate::{ActiveSession, AppState, SessionMode, PERSONAL_SPACE_ID};
+    let data = tempfile::tempdir().unwrap();
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir(root.path().join("project")).unwrap();
+    fs::write(root.path().join("project/note.md"), "remote").unwrap();
+    let (port, server) = spawn_loopback_server(
+        [35; 32],
+        LoopbackConfig {
+            exec_probe: None,
+            root: root.path().canonicalize().unwrap(),
+            allowed_user: "tester".into(),
+            allowed_password: Some("fixture".into()),
+            allowed_key: None,
+            require_kb_code: None,
+        },
+    )
+    .await;
+    let target = target_for_port(port, SshAuthMethod::Password, None);
+    let (transport, _) = SshSftpTransport::connect(
+        target.clone(),
+        ConnectOptions {
+            app_data: data.path().into(),
+            prompter: TestPrompter::trusting(Some("fixture"), None),
+            secrets_override: Some(SshSecrets::default()),
+            use_keyring: false,
+            use_os_agent: false,
+        },
+    )
+    .await
+    .unwrap();
+    let state = AppState::default();
+    let local = |id: &str, mode| crate::Session {
+        mode,
+        root: data.path().into(),
+        id: id.into(),
+        root_key: String::new(),
+        _watcher: notify::recommended_watcher(|_: notify::Result<notify::Event>| {}).unwrap(),
+        _lock: tempfile::tempfile().unwrap(),
+    };
+    let (cancel, receiver) = tokio::sync::watch::channel(false);
+    {
+        let mut slot = state.session.lock().unwrap();
+        slot.set_space_store(local(PERSONAL_SPACE_ID, SessionMode::SpaceStore));
+        slot.mount(ActiveSession::Local(local("local", SessionMode::Mount)));
+        slot.mount(ActiveSession::Remote(Arc::new(
+            super::session::RemoteSession {
+                id: "remote".into(),
+                uri: "ssh://fixture/project".into(),
+                host_id: target.host_id.clone(),
+                host_label: target.label.clone(),
+                remote_root: "/project".into(),
+                target,
+                transport: Arc::new(transport.clone()),
+                check: Box::new(|| Ok(())),
+                asset_cache: Default::default(),
+                latency_ms: Default::default(),
+                trash_mode: Default::default(),
+                _lock: Arc::new(tempfile::tempfile().unwrap()),
+                watch_handle: Mutex::new(Some(super::transport::RemoteWatchHandle::new(cancel))),
+            },
+        )));
+        assert_eq!(slot.as_ref().unwrap().id(), "local");
+    }
+    let remote = crate::remote_workspace_session("remote", &state)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        remote
+            .transport
+            .read_bytes("/project/note.md", 1024)
+            .await
+            .unwrap()
+            .0,
+        b"remote"
+    );
+    drop(remote);
+    {
+        let mut slot = state.session.lock().unwrap();
+        drop(slot.unmount("remote"));
+        assert!(*receiver.borrow());
+        assert!(slot.get("remote").is_none());
+        assert!(slot.get("local").is_some());
+        assert!(slot.space_store().is_some());
+    }
+    transport.close().await;
+    server.abort();
+}

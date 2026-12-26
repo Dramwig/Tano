@@ -7,6 +7,7 @@ import type { FactoryContributionDefinition } from '@tano.page/workbench/protoco
 import { claimNativeActivation, isNativeRuntime } from '@tano.page/workbench/platform/native-bridge';
 import { createSshClient } from '../client';
 import { useSshStore } from '../store';
+import { activeSshWorkspace } from './active-remote';
 import SshModalsHost from './SshModalsHost.vue';
 import SshStatusTopbarItem from './SshStatusTopbarItem.vue';
 
@@ -22,7 +23,7 @@ export const sshContribution: FactoryContributionDefinition = {
       status: [{
         id: 'ssh-status',
         component: SshStatusTopbarItem,
-        matches: () => store.workspace?.remote?.kind === 'ssh',
+        matches: () => !!activeSshWorkspace(store)?.remote,
       }],
       regions: [
         {
@@ -54,9 +55,9 @@ export const sshContribution: FactoryContributionDefinition = {
             category: t('SSH 远程'),
             get label() { return t('打开远端 SSH 终端'); },
             keywords: 'ssh terminal shell',
-            available: store.workspace?.remote?.kind === 'ssh',
+            available: !!activeSshWorkspace(store)?.remote,
             run: () => {
-              const remote = store.workspace?.remote;
+              const remote = activeSshWorkspace(store)?.remote;
               if (remote) return ssh.client().openTerminal(remote.hostId, remote.remotePath);
             },
           }),
@@ -68,9 +69,9 @@ export const sshContribution: FactoryContributionDefinition = {
             category: t('SSH 远程'),
             get label() { return t('重新连接 SSH 服务器'); },
             keywords: 'ssh reconnect',
-            available: store.workspace?.remote?.kind === 'ssh',
+            available: !!activeSshWorkspace(store)?.remote,
             run: async () => {
-              const remote = store.workspace?.remote;
+              const remote = activeSshWorkspace(store)?.remote;
               if (!remote) return;
               await ssh.reconnect(remote.hostId);
               await store.refresh();
@@ -84,9 +85,9 @@ export const sshContribution: FactoryContributionDefinition = {
             category: t('SSH 远程'),
             get label() { return t('断开 SSH 连接'); },
             keywords: 'ssh disconnect',
-            available: store.workspace?.remote?.kind === 'ssh',
+            available: !!activeSshWorkspace(store)?.remote,
             run: () => {
-              const remote = store.workspace?.remote;
+              const remote = activeSshWorkspace(store)?.remote;
               if (remote) return ssh.disconnect(remote.hostId);
             },
           }),
@@ -113,7 +114,7 @@ export const sshContribution: FactoryContributionDefinition = {
       moduleCtx?.reportFailure(new Error('SSH 原生授权已失效'));
     }) : undefined;
     const unregister = lease && registerWorkspaceOpener(useWorkbenchRuntime(pinia).adapter, 'ssh',
-      path => lease.invoke('ssh_open_workspace', { path }));
+      (path, mode) => lease.invoke(mode === 'mount' ? 'ssh_mount_workspace' : 'ssh_open_workspace', { path }));
     if (lease) {
       ssh.bind(createSshClient(lease.invoke));
       moduleCtx?.waitUntilReady?.(lease.ready);

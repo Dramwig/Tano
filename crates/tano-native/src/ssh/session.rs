@@ -32,7 +32,7 @@ pub struct RemoteSession {
     pub latency_ms: Arc<AtomicU64>,
     pub trash_mode: RemoteTrashMode,
     pub(crate) _lock: Arc<std::fs::File>,
-    watch_handle: Mutex<Option<RemoteWatchHandle>>,
+    pub(super) watch_handle: Mutex<Option<RemoteWatchHandle>>,
 }
 
 impl RemoteSession {
@@ -84,21 +84,34 @@ pub async fn open_remote_workspace(
     app: tauri::AppHandle,
     check: impl Fn() -> Result<(), String> + Send + Sync + Clone + 'static,
 ) -> Result<storage::Workspace, String> {
-    open_checked(uri_str, app, check, None).await
+    open_checked(uri_str, app, check, false, None).await
+}
+
+pub async fn mount_remote_workspace(
+    uri_str: String,
+    app: tauri::AppHandle,
+    check: impl Fn() -> Result<(), String> + Send + Sync + Clone + 'static,
+) -> Result<storage::Workspace, String> {
+    open_checked(uri_str, app, check, true, None).await
 }
 
 pub(super) async fn open_checked(
     uri_str: String,
     app: tauri::AppHandle,
     check: impl Fn() -> Result<(), String> + Send + Sync + Clone + 'static,
+    mount: bool,
     reconnecting: Option<(Weak<RemoteSession>, Arc<super::LiveSshConnection>)>,
 ) -> Result<storage::Workspace, String> {
     check()?;
     let app_state = app.state::<AppState>();
     let prior = {
         let current = app_state.session.lock().map_err(|e| e.to_string())?;
+        if mount && current.space_store().is_none() {
+            return Err("请先打开个人空间".into());
+        }
         if let Some((expected, _)) = reconnecting.as_ref() {
-            if !matches!(current.as_ref(), Some(ActiveSession::Remote(remote)) if same_instance(expected, Some(remote)))
+            let prior = expected.upgrade().ok_or("远程工作区已关闭")?;
+            if !matches!(current.get(&prior.id), Some(ActiveSession::Remote(remote)) if Arc::ptr_eq(&prior, remote))
             {
                 return Err("工作区已切换，已取消此次远程打开".into());
             }
@@ -109,13 +122,13 @@ pub(super) async fn open_checked(
     let ssh_state = app.state::<SshState>();
     // Reconnecting is one operation. Never redial after the user has
     // disconnected the transport established by its first phase.
-    let live = match reconnecting {
+    let live = match &reconnecting {
         Some((_, live)) => {
             if live.target.host_id != parsed.host_id {
                 return Err("SSH 主机已更换".into());
             }
             ssh_state.require_current(&live)?;
-            live
+            live.clone()
         }
         None => {
             ssh_state
@@ -145,19 +158,26 @@ pub(super) async fn open_checked(
     let existing_lock = {
         let guard = app_state.session.lock().map_err(|e| e.to_string())?;
         prior.verify(&guard)?;
-        match guard.as_ref() {
-            Some(ActiveSession::Remote(existing))
-                if existing.id == id && existing.uri == canonical_uri =>
+        if let Some((expected, _)) = &reconnecting {
+            if !matches!(guard.get(&id), Some(ActiveSession::Remote(remote)) if same_instance(expected, Some(remote)))
             {
-                Some(Arc::downgrade(&existing._lock))
+                return Err("远程工作区已更换或卸载".into());
             }
-            Some(_) => {
-                if crate::ipc::workspace::workspace_switch_blocked(&app) {
+        }
+        match guard.get(&id) {
+            Some(ActiveSession::Remote(existing)) if existing.uri == canonical_uri => {
+                Some((Arc::downgrade(existing), Arc::downgrade(&existing._lock)))
+            }
+            Some(_) => return Err("远程目录身份与已打开的目录重复".into()),
+            None => {
+                if !mount
+                    && guard.as_ref().is_some()
+                    && crate::ipc::workspace::workspace_switch_blocked(&app)
+                {
                     return Err("请先关闭此工作区的独立窗口，再切换工作区".into());
                 }
                 None
             }
-            None => None,
         }
     };
 
@@ -180,9 +200,8 @@ pub(super) async fn open_checked(
 
     check()?;
     ssh_state.require_current(&live)?;
-    let reopening = existing_lock.is_some();
-    let lock = match existing_lock {
-        Some(lock) => lock.upgrade().ok_or("远程工作区已关闭")?,
+    let lock = match &existing_lock {
+        Some((_, lock)) => lock.upgrade().ok_or("远程工作区已关闭")?,
         None => Arc::new(workspace_lock::acquire(
             &crate::ipc::workspace::workspace_lock_directory(&app)?,
             &id,
@@ -216,11 +235,22 @@ pub(super) async fn open_checked(
         watch_handle: Mutex::new(watch_handle),
     });
     let watching = Arc::downgrade(&session);
+    let watching_id = session.id.clone();
     let connection = Arc::downgrade(&live);
     {
         let mut guard = app_state.session.lock().map_err(|e| e.to_string())?;
         prior.verify(&guard)?;
-        if !reopening
+        match (&existing_lock, guard.get(&session.id)) {
+            (Some((expected, _)), Some(ActiveSession::Remote(current)))
+                if same_instance(expected, Some(current)) =>
+            {
+                ()
+            }
+            (None, None) => (),
+            _ => return Err("远程工作区已更换或卸载".into()),
+        }
+        if !mount
+            && existing_lock.is_none()
             && guard.as_ref().is_some()
             && crate::ipc::workspace::workspace_switch_blocked(&app)
         {
@@ -233,12 +263,16 @@ pub(super) async fn open_checked(
         (session.check)()?;
         session_storage::record(&cache, &workspace)?;
         let _ = config::record_host_connected(&data, &session.host_id, Some(&session.remote_root));
-        if let Some(ActiveSession::Remote(existing)) = guard.as_ref() {
+        if let Some(ActiveSession::Remote(existing)) = guard.get(&session.id) {
             existing.stop_watch();
             existing.clear_asset_cache();
         }
-        crate::ipc::workspace::stop_workspace_plugin_calls(&app);
-        guard.install(ActiveSession::Remote(session));
+        if mount {
+            guard.mount(ActiveSession::Remote(session));
+        } else {
+            crate::ipc::workspace::stop_workspace_plugin_calls(&app);
+            guard.install(ActiveSession::Remote(session));
+        }
     }
     let emit_app = app.clone();
     let emit_host_id = live.target.host_id.clone();
@@ -252,7 +286,7 @@ pub(super) async fn open_checked(
             let Ok(current) = state.session.lock() else {
                 break;
             };
-            let Some(ActiveSession::Remote(remote)) = current.as_ref() else {
+            let Some(ActiveSession::Remote(remote)) = current.get(&watching_id) else {
                 break;
             };
             if !same_instance(&watching, Some(remote)) || (remote.check)().is_err() {

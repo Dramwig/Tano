@@ -93,16 +93,31 @@ impl SshState {
         tauri::async_runtime::spawn_blocking(move || {
             let state = app.state::<crate::AppState>();
             let mut guard = state.session.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some(crate::ActiveSession::Remote(remote)) = guard.as_ref() {
-                if (remote.check)().is_err() {
-                    remote.stop_watch();
-                    remote.clear_asset_cache();
-                    guard.take();
-                    crate::ipc::workspace::stop_workspace_plugin_calls(&app);
-                    drop(guard);
-                    let _ = app.emit("workspace-watch-error", "SSH 模块已停用，远程工作区已断开");
-                }
+            let retired: Vec<_> = guard
+                .sessions
+                .values()
+                .filter_map(|active| match active {
+                    crate::ActiveSession::Remote(remote) if (remote.check)().is_err() => {
+                        remote.stop_watch();
+                        remote.clear_asset_cache();
+                        Some(remote.id.clone())
+                    }
+                    _ => None,
+                })
+                .collect();
+            if retired.is_empty() {
+                return;
             }
+            if guard.space_store().is_some() {
+                for id in retired {
+                    guard.unmount(&id);
+                }
+            } else {
+                guard.take();
+                crate::ipc::workspace::stop_workspace_plugin_calls(&app);
+            }
+            drop(guard);
+            let _ = app.emit("workspace-watch-error", "SSH 模块已停用，远程工作区已断开");
         });
     }
 
@@ -492,33 +507,54 @@ pub(crate) async fn ssh_reconnect(
     let check = crate::activation::operation_guard(&webview, &invocation, "ssh_reconnect");
     let storage = crate::activation::NativeActivations::storage_guard(&app, webview.label());
     crate::activation::while_active(&check, async {
-        let original = app
-            .try_state::<crate::AppState>()
-            .and_then(|state| crate::remote_session(&state))
-            .map(|remote| {
-                (
-                    remote.host_id.clone(),
-                    remote.uri.clone(),
-                    Arc::downgrade(&remote),
-                )
-            });
+        // A host reconnect replaces one shared transport. Reattach all folders on that
+        // host, but never revive a session that was unmounted while connecting.
+        let originals = {
+            let state = app.state::<crate::AppState>();
+            let guard = state.session.lock().map_err(|e| e.to_string())?;
+            guard
+                .sessions
+                .values()
+                .filter_map(|active| match active {
+                    crate::ActiveSession::Remote(remote) if (remote.check)().is_ok() => Some((
+                        remote.host_id.clone(),
+                        remote.uri.clone(),
+                        Arc::downgrade(remote),
+                        guard.space_store().is_some(),
+                    )),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
         let conn = ssh.get_or_connect(&app, &host_id, true, &check).await?;
         let home_dir = conn.transport.home_dir().await.map_err(|e| e.to_string())?;
         let recent_paths =
             config::recent_paths_for_host(&crate::app_data(&app)?, &conn.target.host_id);
-        if let Some((_, uri, prior)) = original.filter(|(host, _, _)| host == &conn.target.host_id)
+        let mut failure = None;
+        for (_, uri, prior, mount) in originals
+            .into_iter()
+            .filter(|(host, _, _, _)| host == &conn.target.host_id)
         {
             let ssh_check = check.clone();
+            let storage = storage.clone();
             let both = move || {
                 storage()?;
                 ssh_check()
             };
-            crate::activation::while_active(
+            match crate::activation::while_active(
                 both.clone(),
-                session::open_checked(uri, app.clone(), both, Some((prior, conn.clone()))),
+                session::open_checked(uri, app.clone(), both, mount, Some((prior, conn.clone()))),
             )
-            .await?;
-            let _ = app.emit("workspace-changed", ());
+            .await
+            {
+                Ok(_) => {
+                    let _ = app.emit("workspace-changed", ());
+                }
+                Err(error) => failure = Some(error),
+            }
+        }
+        if let Some(error) = failure {
+            return Err(error);
         }
         ssh.require_current(&conn)?;
         Ok(SshConnectResult {
@@ -736,6 +772,26 @@ pub(crate) async fn ssh_open_workspace(
     crate::activation::while_active(
         check.clone(),
         session::open_remote_workspace(path, app, check),
+    )
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn ssh_mount_workspace(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
+    path: String,
+    app: tauri::AppHandle,
+) -> Result<crate::storage::Workspace, String> {
+    let check = crate::activation::operation_guard(&webview, &invocation, "ssh_mount_workspace");
+    let storage = crate::activation::NativeActivations::storage_guard(&app, webview.label());
+    let check = move || {
+        storage()?;
+        check()
+    };
+    crate::activation::while_active(
+        check.clone(),
+        session::mount_remote_workspace(path, app, check),
     )
     .await
 }

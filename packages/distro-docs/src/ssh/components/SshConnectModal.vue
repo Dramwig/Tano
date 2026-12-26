@@ -17,6 +17,7 @@ import {
 import { formatRemoteWorkspaceUri } from '@tano.page/protocol';
 import { t } from '@tano.page/workbench/i18n';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import { getActiveUnifiedSpace, PERSONAL_SPACE_ID } from '@tano.page/workspace/workspace/adapter';
 import { useSshStore } from '../store';
 import type { SshConnectResult, SshHostProfile } from '../types';
 import RemoteFolderBrowser from './RemoteFolderBrowser.vue';
@@ -164,7 +165,13 @@ async function openRemoteFolder(remotePath: string) {
   error.value = '';
   try {
     const uri = formatRemoteWorkspaceUri(selectedHostId.value, remotePath);
-    await store.openWorkspace(uri);
+    const space = store.workspace?.id === PERSONAL_SPACE_ID && getActiveUnifiedSpace();
+    if (space) {
+      await space.mountRemoteFolder(uri);
+      await store.refresh();
+    } else {
+      await store.openWorkspace(uri);
+    }
     ssh.closeConnectModal();
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : String(reason);

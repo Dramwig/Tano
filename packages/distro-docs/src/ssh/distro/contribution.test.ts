@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFactoryModuleLoader, factoryCapabilityNames, provideFactoryContributionCapabilities } from '@tano.page/workbench/distro';
 import { createWorkbenchContributionRegistry, type FactoryContributionContext } from '@tano.page/workbench/distro';
+import { PERSONAL_SPACE_ID, registerWorkspaceOpener, UnifiedSpaceAdapter } from '@tano.page/workspace/workspace/adapter';
 import { sshClient } from '../client';
 import { useSshStore } from '../store';
 import { sshContribution } from './contribution';
@@ -37,6 +38,47 @@ function setupKernel(pinia: ReturnType<typeof createPinia>) {
 describe('sshContribution lifecycle', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('routes commands to the focused SSH mount and falls back to the first one', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const { context } = setupKernel(pinia);
+    const space = new UnifiedSpaceAdapter();
+    const release = registerWorkspaceOpener(space, 'ssh', async (path) => {
+      const hostId = path.split('/')[2];
+      return {
+        id: hostId, path, name: hostId, files: [],
+        remote: { kind: 'ssh', hostId, hostLabel: hostId, remotePath: '/docs', transport: 'sftp', status: 'connected' },
+      };
+    });
+    await space.mountRemoteFolder('ssh://alpha/docs');
+    await space.mountRemoteFolder('ssh://beta/docs');
+    const active = { path: 'beta/doc.md' };
+    Object.assign(context.store, { workspace: { id: PERSONAL_SPACE_ID }, active });
+    const ssh = useSshStore(pinia);
+    const terminal = vi.spyOn(ssh.client(), 'openTerminal').mockResolvedValue();
+    const reconnect = vi.spyOn(ssh, 'reconnect').mockResolvedValue({} as never);
+    const disconnect = vi.spyOn(ssh, 'disconnect').mockResolvedValue();
+    const contribution = sshContribution.create(context)!;
+    const run = async (name: string) => {
+      const entry = contribution.commands!.find(item => item.id === 'workbench.ssh-' + name)!;
+      const command = 'resolve' in entry ? entry.resolve({} as never) : entry;
+      expect(command.available).toBe(true);
+      await command.run();
+    };
+    try {
+      await run('terminal');
+      await run('reconnect');
+      expect(terminal).toHaveBeenCalledWith('beta', '/docs');
+      expect(reconnect).toHaveBeenCalledWith('beta');
+      active.path = 'local/file.md';
+      await run('disconnect');
+      expect(disconnect).toHaveBeenCalledWith('alpha');
+    } finally {
+      release();
+      localStorage.clear();
+    }
   });
 
   it('registers contributions, attaches listeners on load, disposes them on unload, and reloads cleanly', async () => {

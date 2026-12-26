@@ -34,6 +34,8 @@ import {
   isDataTablePath,
 } from '@tano.page/protocol';
 import { workspaceInvoke as invoke } from './distro/native';
+import { openerKey, workspaceOpener } from './mounts/openers';
+export { registerWorkspaceOpener } from './mounts/openers';
 export { workspaceInvoke } from './distro/native';
 export {
   UnifiedSpaceAdapter,
@@ -497,25 +499,6 @@ export class DemoAdapter implements WorkspaceAdapter {
   }
 }
 
-type WorkspaceOpener = (path: string) => Promise<Workspace>;
-const openerKey = Symbol('native-workspace-adapter');
-const openers = new WeakMap<object, Map<string, WorkspaceOpener>>();
-function keyFor(adapter: WorkspaceAdapter) {
-  // A composing host proxies the adapter and binds methods to its actual
-  // instance. A per-instance object is stable through that forwarding layer.
-  return (adapter as WorkspaceAdapter & { [openerKey]?: object })[openerKey] ?? adapter;
-}
-
-/** Bound by the module that owns a URI scheme, for this adapter instance only. */
-export function registerWorkspaceOpener(adapter: WorkspaceAdapter, scheme: string, open: WorkspaceOpener) {
-  if (!/^[a-z][a-z0-9+.-]+$/.test(scheme)) throw new Error('无效的工作区协议');
-  const handlers = openers.get(keyFor(adapter)) ?? new Map<string, WorkspaceOpener>();
-  if (handlers.has(scheme)) throw new Error('工作区协议已被占用');
-  handlers.set(scheme, open);
-  openers.set(keyFor(adapter), handlers);
-  return () => { if (handlers.get(scheme) === open) handlers.delete(scheme); };
-}
-
 export class NativeAdapter implements WorkspaceAdapter {
   private readonly [openerKey] = {};
   readonly mode = 'desktop' as const;
@@ -534,7 +517,7 @@ export class NativeAdapter implements WorkspaceAdapter {
     const path = savedPath ?? await this.selectWorkspacePath?.();
     if (typeof path !== 'string') return null;
     const scheme = /^([a-z][a-z0-9+.-]+):\/\//i.exec(path)?.[1]?.toLowerCase();
-    const opener = scheme && openers.get(keyFor(this))?.get(scheme);
+    const opener = scheme && workspaceOpener(this, scheme);
     const workspace = opener ? await opener(path) : await invoke<Workspace>('open_workspace', { path });
     return { ...workspace, canDelete: true };
   }

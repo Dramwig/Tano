@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Copy, FolderOpen, GitBranch, PlugZap, RefreshCw, Server, Terminal, Unplug, X } from 'lucide-vue-next';
 import { t } from '@tano.page/workbench/i18n';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import { activeSshWorkspace } from '../distro/active-remote';
 import { useSshStore } from '../store';
 
 const GIT_EXCLUDE_KEY_PREFIX = 'tano.ssh.gitExcludeDismissed:';
@@ -17,9 +18,8 @@ const rootEl = ref<HTMLElement>();
 const gitTipVisible = ref(false);
 const gitTipCopied = ref(false);
 
-const remote = computed(() =>
-  store.workspace?.remote?.kind === 'ssh' ? store.workspace.remote : null,
-);
+const selected = computed(() => activeSshWorkspace(store));
+const remote = computed(() => selected.value?.remote);
 const liveStatus = computed(() =>
   remote.value ? ssh.statuses[remote.value.hostId] : undefined,
 );
@@ -37,7 +37,7 @@ const statusLabel = computed(() => {
 });
 
 watch(
-  () => [store.workspace?.id, store.workspace?.newlyCreated, remote.value?.gitRepo] as const,
+  () => [selected.value?.id, selected.value?.newlyCreated, remote.value?.gitRepo] as const,
   ([workspaceId, newlyCreated, gitRepo]) => {
     gitTipCopied.value = false;
     if (!workspaceId || !newlyCreated || !gitRepo) {
@@ -55,7 +55,7 @@ watch(
 
 function dismissGitTip() {
   gitTipVisible.value = false;
-  const id = store.workspace?.id;
+  const id = selected.value?.id;
   if (!id) return;
   try {
     localStorage.setItem(`${GIT_EXCLUDE_KEY_PREFIX}${id}`, '1');

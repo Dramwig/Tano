@@ -399,6 +399,7 @@ pub(crate) fn register_modules(mut builder: HostBuilder) -> HostBuilder {
             capabilities: &["native.ssh"],
             commands: &[
                 "ssh_open_workspace",
+                "ssh_mount_workspace",
                 "ssh_hosts_list",
                 "ssh_host_save",
                 "ssh_quick_connect_parse",
@@ -422,6 +423,7 @@ pub(crate) fn register_modules(mut builder: HostBuilder) -> HostBuilder {
             matcher: |cmd| cmd.starts_with("ssh_"),
             handler: tauri::generate_handler![
                 ssh::ssh_open_workspace,
+                ssh::ssh_mount_workspace,
                 ssh::ssh_hosts_list,
                 ssh::ssh_host_save,
                 ssh::ssh_quick_connect_parse,

@@ -24,6 +24,7 @@ import {
   UnifiedSpaceAdapter,
   resolveUnifiedMountPath,
 } from './unified-space-adapter';
+import { registerWorkspaceOpener } from '../adapter';
 import { MOUNTED_ROOTS_STORAGE_KEY } from './mounted-roots';
 
 describe('UnifiedSpaceAdapter', () => {
@@ -119,6 +120,53 @@ describe('UnifiedSpaceAdapter', () => {
     await adapter.remove('codex-learn');
     expect(invokeMock).toHaveBeenCalledWith('unmount_workspace', { workspaceId: 'ws-b' });
     expect(invokeMock).not.toHaveBeenCalledWith('remove_document', expect.anything());
+  });
+
+  it('restores SSH without blocking startup and routes mixed folders independently', async () => {
+    const uri = 'ssh://host/project';
+    const file = { id: 'aaaaaa', name: 'note.md', path: 'note.md', kind: 'file' as const, size: 1, modified: 0 };
+    const local = { id: 'local', name: 'Local', path: '/local', files: [file] };
+    const space = { id: PERSONAL_SPACE_ID, files: [{ ...file, path: '.tano/folders.tano.json' }] };
+    const remote: Workspace = {
+      id: 'remote', name: 'Remote', path: uri, files: [{ ...file, id: 'bbbbbb' }, ...space.files],
+      remote: { kind: 'ssh', hostId: 'host', hostLabel: 'Host', remotePath: '/project', transport: 'sftp', status: 'connected' },
+    };
+    invokeMock.mockImplementation(async (cmd: string, args?: Record<string, unknown>) => {
+      if (cmd === 'init_unified_space') return space;
+      if (cmd === 'recent_workspaces') return [remote, local];
+      if (cmd === 'mount_workspace') return local;
+      if (cmd === 'refresh_workspace') return [space, local, remote].find(w => w.id === args?.workspaceId);
+    });
+    const adapter = new UnifiedSpaceAdapter();
+    let finish!: (ws: Workspace) => void;
+    const opener = vi.fn(() => new Promise<Workspace>(resolve => { finish = resolve; }));
+    const release = registerWorkspaceOpener(adapter, 'ssh', opener);
+    const initial = await adapter.open();
+    expect(initial?.files.map(f => f.path)).toEqual(['.tano/folders.tano.json', 'Local', 'Local/note.md']);
+    expect(opener).toHaveBeenCalledWith(uri, 'mount');
+    const changed = vi.fn();
+    const stop = await adapter.watch(changed);
+    const same = adapter.mountRemoteFolder(uri);
+    finish(remote);
+    await same;
+    expect(changed).toHaveBeenCalledOnce();
+    expect(opener).toHaveBeenCalledOnce();
+    expect((await adapter.refresh()).files.map(f => f.path)).toEqual([
+      '.tano/folders.tano.json', 'Local', 'Local/note.md', 'Remote', 'Remote/note.md',
+    ]);
+    expect(adapter.resolveMount('Remote/note.md')?.mount.mode).toBe('ssh');
+    await adapter.read('Remote/note.md');
+    expect(invokeMock).toHaveBeenCalledWith('read_document', { workspaceId: 'remote', path: 'note.md' });
+    await expect(adapter.move('Local/note.md', 'Remote/a.md', 'file')).rejects.toThrow('SSH');
+    await expect(adapter.move('Remote/note.md', 'Local/b.md', 'file')).rejects.toThrow('SSH');
+    expect(invokeMock).not.toHaveBeenCalledWith('move_entry', expect.anything());
+    await adapter.unmountFolder(remote.id);
+    expect((await adapter.refresh()).files).toEqual(initial?.files);
+    opener.mockResolvedValue(remote);
+    expect((await adapter.open(uri))?.files.some(f => f.path === 'Remote/note.md')).toBe(true);
+    release();
+    expect(adapter.listMounts().map(m => m.id)).toEqual(['local']);
+    stop();
   });
 
   it('supports space data and reservation with no folders, even after re-opening', async () => {

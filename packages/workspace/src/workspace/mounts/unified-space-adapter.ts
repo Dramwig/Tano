@@ -18,6 +18,8 @@ import {
   type WorkspaceSession,
   type WriteResult,
 } from '@tano.page/protocol';
+import { shallowReactive } from 'vue';
+import { openerKey, trackOpeners, workspaceOpener } from './openers';
 import { mobile } from '@tano.page/workbench/platform';
 import { workspaceInvoke as invoke } from '../distro/native';
 import { importUnifiedSpacePreferences } from './space-preferences';
@@ -108,13 +110,34 @@ interface SpaceTarget {
  */
 export class UnifiedSpaceAdapter implements WorkspaceAdapter {
   readonly mode = 'desktop' as const;
-  private mounts = new Map<string, MountedFolderState>();
+  private readonly [openerKey] = {};
+  private mounts = shallowReactive(new Map<string, MountedFolderState>());
+  private savedRemotes = new Map<string, string>();
+  private connecting = new Map<string, Promise<MountedFolderState | null>>();
+  private generation = 0;
+  private pendingNotification = false;
   private prefixToMountId = new Map<string, string>();
   private spaceFiles: FileEntry[] = [];
   private watchCallbacks = new Set<() => void>();
 
   constructor() {
     activeUnifiedSpace = this;
+    trackOpeners(this, (scheme, available) => {
+      if (scheme !== 'ssh') return;
+      if (available) {
+        this.restoreRemoteFolders();
+        return;
+      }
+      this.generation++;
+      this.connecting.clear();
+      for (const mount of this.mounts.values()) {
+        if (mount.mode !== 'ssh') continue;
+        this.savedRemotes.set(mount.id, mount.path);
+        this.mounts.delete(mount.id);
+      }
+      this.rebuildPrefixIndex();
+      this.notifyWatchers();
+    });
   }
 
   private get storage(): Storage | null {
@@ -275,7 +298,10 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
   }
 
   private async mountSingleLocal(path: string): Promise<MountedFolderState> {
-    const ws = await invoke<Workspace>('mount_workspace', { path });
+    return this.addMount(await invoke<Workspace>('mount_workspace', { path }), 'local');
+  }
+
+  private addMount(ws: Workspace, mode: MountedFolderState['mode']): MountedFolderState {
     const existing = this.mounts.get(ws.id);
     const state: MountedFolderState = {
       id: ws.id,
@@ -283,7 +309,7 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
       prefix: existing?.prefix ?? ws.name,
       path: ws.path,
       workspace: ws,
-      mode: 'local',
+      mode,
     };
     this.mounts.set(ws.id, state);
     const prefs = ensureRootMounted(loadMountedSpacePreferences(this.storage), ws.id);
@@ -294,16 +320,50 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
   async mountFolder(path?: string): Promise<MountedFolderState | null> {
     const targetPath = path ?? (await this.selectWorkspacePath?.());
     if (typeof targetPath !== 'string' || !targetPath) return null;
+    if (isRemotePath(targetPath)) return this.mountRemoteFolder(targetPath);
     const mounted = await this.mountSingleLocal(targetPath);
     this.rebuildPrefixIndex();
     this.notifyWatchers();
     return mounted;
   }
 
+  async mountRemoteFolder(uri: string): Promise<MountedFolderState | null> {
+    if (!isRemotePath(uri)) throw new Error('无效的 SSH 目录地址');
+    const opener = workspaceOpener(this, 'ssh');
+    if (!opener) throw new Error('请先启用 SSH 模块');
+    const pending = this.connecting.get(uri);
+    if (pending) return pending;
+    const generation = this.generation;
+    const task = opener(uri, 'mount').then((workspace) => {
+      if (generation !== this.generation) return null;
+      const mounted = this.addMount(workspace, 'ssh');
+      this.savedRemotes.delete(mounted.id);
+      this.rebuildPrefixIndex();
+      this.pendingNotification = !this.watchCallbacks.size;
+      this.notifyWatchers();
+      return mounted;
+    });
+    this.connecting.set(uri, task);
+    try {
+      return await task;
+    } finally {
+      if (this.connecting.get(uri) === task) this.connecting.delete(uri);
+    }
+  }
+
+  private restoreRemoteFolders() {
+    if (!workspaceOpener(this, 'ssh')) return;
+    for (const uri of this.savedRemotes.values()) {
+      // An offline host must not delay the local tree or remove its saved binding.
+      void this.mountRemoteFolder(uri).catch(() => {});
+    }
+  }
+
   async unmountFolder(mountId: string): Promise<void> {
     if (!this.mounts.has(mountId)) return;
     await invoke<void>('unmount_workspace', { workspaceId: mountId });
     this.mounts.delete(mountId);
+    this.savedRemotes.delete(mountId);
     const prefs = unmountRootFromSpace(loadMountedSpacePreferences(this.storage), mountId);
     saveMountedSpacePreferences(prefs, this.storage);
     this.rebuildPrefixIndex();
@@ -323,9 +383,8 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
     // When already initialized in unified mode and user explicitly picks a folder,
     // mount it into the same space instead of replacing existing folders.
     if (savedPath && this.mounts.size > 0) {
-      if (!isRemotePath(savedPath)) {
-        await this.mountSingleLocal(savedPath);
-      }
+      if (isRemotePath(savedPath)) await this.mountRemoteFolder(savedPath);
+      else await this.mountSingleLocal(savedPath);
       return this.buildUnifiedWorkspace();
     }
 
@@ -343,7 +402,10 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
       const recent = await invoke<RecentWorkspace[]>('recent_workspaces');
       for (const item of recent) {
         if (unmountedSet.has(item.id)) continue;
-        if (item.remote?.kind === 'ssh' || isRemotePath(item.path)) continue;
+        if (item.remote?.kind === 'ssh' || isRemotePath(item.path)) {
+          if (item.path !== savedPath) this.savedRemotes.set(item.id, item.path);
+          continue;
+        }
         const key = item.path.toLowerCase();
         if (seenPaths.has(key)) continue;
         seenPaths.add(key);
@@ -357,10 +419,16 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
       await Promise.allSettled(pathsToMount.map((p) => this.mountSingleLocal(p)));
     }
 
+    this.restoreRemoteFolders();
+    if (savedPath && isRemotePath(savedPath)) await this.mountRemoteFolder(savedPath);
     return this.buildUnifiedWorkspace();
   }
 
   async close(): Promise<void> {
+    this.generation++;
+    this.pendingNotification = false;
+    this.connecting.clear();
+    this.savedRemotes.clear();
     const ids = [...this.mounts.keys()];
     await Promise.allSettled(ids.map((workspaceId) => invoke<void>('unmount_workspace', { workspaceId })));
     await invoke<void>('close_workspace', { workspaceId: PERSONAL_SPACE_ID });
@@ -523,6 +591,9 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
     if (src.workspaceId === PERSONAL_SPACE_ID || dst.workspaceId === PERSONAL_SPACE_ID) {
       throw new Error('不能在空间数据和挂载目录之间移动文件');
     }
+    if (this.mounts.get(src.workspaceId)?.mode === 'ssh' || this.mounts.get(dst.workspaceId)?.mode === 'ssh') {
+      throw new Error('暂不支持在 SSH 目录与其他挂载目录之间直接拖移');
+    }
     if (kind === 'directory') {
       throw new Error('暂不支持跨本地磁盘目录直接拖移整个文件夹');
     }
@@ -600,6 +671,10 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
   async watch(callback: () => void) {
     this.watchCallbacks.add(callback);
     const unlisten = await listen('workspace-changed', callback);
+    if (this.pendingNotification) {
+      this.pendingNotification = false;
+      callback();
+    }
     return () => {
       this.watchCallbacks.delete(callback);
       unlisten();
