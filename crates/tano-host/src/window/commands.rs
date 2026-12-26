@@ -12,18 +12,12 @@ pub(crate) fn runtime_platform() -> serde_json::Value {
 
 #[cfg(desktop)]
 #[tauri::command]
-pub(crate) fn open_devtools(
-    webview: tauri::Webview,
-    window_label: String,
-) -> Result<(), String> {
+pub(crate) fn open_devtools(webview: tauri::Webview, window_label: String) -> Result<(), String> {
     operation_webview(webview, &window_label)?.open_devtools();
     Ok(())
 }
 
-fn operation_webview(
-    webview: tauri::Webview,
-    label: &str,
-) -> Result<tauri::Webview, String> {
+fn operation_webview(webview: tauri::Webview, label: &str) -> Result<tauri::Webview, String> {
     // Independent file windows can operate on themselves. Only the main bridge
     // may address a shared auxiliary window.
     if label == webview.label() {

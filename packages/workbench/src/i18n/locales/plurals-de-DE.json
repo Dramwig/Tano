@@ -66,5 +66,19 @@
       "other-one": "{0} Elemente importiert; {1} doppeltes oder abgesagtes Element übersprungen.",
       "other": "{0} Elemente importiert; {1} doppelte oder abgesagte Elemente übersprungen."
     }
+  },
+  "{0} 天前": {
+    "count": 0,
+    "forms": {
+      "one": "Vor {0} Tag",
+      "other": "Vor {0} Tagen"
+    }
+  },
+  "{0} 条命令": {
+    "count": 0,
+    "forms": {
+      "one": "{0} Befehl",
+      "other": "{0} Befehle"
+    }
   }
 }

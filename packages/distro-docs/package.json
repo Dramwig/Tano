@@ -1,6 +1,6 @@
 {
   "name": "@tano.page/distro-docs",
-  "version": "0.23.1",
+  "version": "0.24.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -91,13 +91,13 @@
   },
   "dependencies": {
     "micromark": "^4.0.2",
-    "@tano.page/editor": "0.23.1",
-    "@tano.page/execution": "0.23.1",
-    "@tano.page/kernel": "0.23.1",
-    "@tano.page/markdown": "0.23.1",
-    "@tano.page/protocol": "0.23.1",
-    "@tano.page/workbench": "0.23.1",
-    "@tano.page/workspace": "0.23.1",
+    "@tano.page/editor": "0.24.0",
+    "@tano.page/execution": "0.24.0",
+    "@tano.page/kernel": "0.24.0",
+    "@tano.page/markdown": "0.24.0",
+    "@tano.page/protocol": "0.24.0",
+    "@tano.page/workbench": "0.24.0",
+    "@tano.page/workspace": "0.24.0",
     "@xmldom/xmldom": "0.9.12",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/addon-web-links": "^0.12.0",

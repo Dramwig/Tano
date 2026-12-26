@@ -42,7 +42,7 @@ it('keeps the factory and platform ownership of the existing workbench entries',
   ]);
   expect(tanoWorkbenchDistroManifest.modules.find(entry => entry.id === 'tano.folder-home')?.domain).toBe('sandboxed');
   expect(registry.entries('views').map(view => view.id)).toEqual([
-    'view:settings', 'view:calendar', 'view:graph', 'view:assistant', 'view:plugins', 'plugin-view',
+    'view:settings', 'view:calendar', 'view:graph', 'view:assistant', 'view:plugins', 'plugin-detail', 'plugin-view',
   ]);
   // Embedded fallback only executes trusted loaders. The Worker-backed
   // collection is covered by the full distro activation matrix.

@@ -1,6 +1,6 @@
 {
   "name": "@tano.page/workspace",
-  "version": "0.23.1",
+  "version": "0.24.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -83,10 +83,10 @@
   },
   "dependencies": {
     "pdfjs-dist": "^6.3.289",
-    "@tano.page/editor": "0.23.1",
-    "@tano.page/markdown": "0.23.1",
-    "@tano.page/protocol": "0.23.1",
-    "@tano.page/workbench": "0.23.1",
+    "@tano.page/editor": "0.24.0",
+    "@tano.page/markdown": "0.24.0",
+    "@tano.page/protocol": "0.24.0",
+    "@tano.page/workbench": "0.24.0",
     "fflate": "^0.8.3",
     "lucide-vue-next": "^0.468.0",
     "papaparse": "^5.7.0"

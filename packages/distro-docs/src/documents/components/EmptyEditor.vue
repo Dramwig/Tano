@@ -34,8 +34,6 @@ import { workbenchShellKey } from '@tano.page/workbench/shell/workbench-context'
 import { shortcutKeys, shortcutLabel } from '@tano.page/workbench/shortcuts';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { PERSONAL_SPACE_ID, getActiveUnifiedSpace } from '@tano.page/workspace/workspace/mounts';
-import { useAssistantStore } from '../../assistant/store';
-import { openAssistantPage } from '../../assistant/context/navigation';
 import { useBrowserStore } from '../../browser/store';
 import {
   BROWSER_VIEW_ID,
@@ -45,7 +43,6 @@ import {
 } from '../../browser/types';
 import { useTerminalStore } from '../../terminal/store';
 import { TERMINAL_VIEW_ID, terminalTabId } from '../../terminal/types';
-import { MAIL_TAB_ID } from '../../mail/types';
 import {
   compactDisplayDir,
   deduplicateWorkspaceFiles,
@@ -60,7 +57,6 @@ const emit = defineEmits<{ create: []; open: []; search: [query?: string] }>();
 
 const activePinia = getActivePinia();
 const store = activePinia ? useWorkspaceStore(activePinia) : undefined;
-const assistant = activePinia ? useAssistantStore(activePinia) : undefined;
 const browser = activePinia ? useBrowserStore(activePinia) : undefined;
 const terminal = activePinia ? useTerminalStore(activePinia) : undefined;
 const contributions = activePinia ? useWorkbenchContributions(activePinia) : undefined;
@@ -187,14 +183,15 @@ const primaryActions = computed<QuickAction[]>(() => {
     },
   ];
 
-  if (store && assistant?.available) {
+  const service = contributions?.service('assistant');
+  if (store && service?.assistant.available) {
     actions.push({
       id: 'assistant:chat',
       label: t('AI 助手'),
       icon: Sparkles,
       accent: true,
-      disabled: assistant.loading,
-      run: () => openAssistantPage(store, assistant, undefined, true),
+      disabled: service.assistant.loading,
+      run: () => service.openPage(store, undefined, true),
     });
   }
 
@@ -208,12 +205,13 @@ const primaryActions = computed<QuickAction[]>(() => {
     });
   }
 
-  if (contributions?.get('views', MAIL_TAB_ID) && store) {
+  const mail = contributions?.get('views', 'view:mail');
+  if (mail && store) {
     actions.push({
-      id: 'view:mail',
+      id: mail.id,
       label: t('邮箱'),
       icon: Mail,
-      run: () => store.openViewTab(MAIL_TAB_ID),
+      run: () => store.openViewTab(mail.id),
     });
   }
 
@@ -434,17 +432,14 @@ const footerSearchHits = computed<SearchHit[]>(() => {
     }
   }
 
-  if (store && assistant?.available && !assistant.loading) {
+  const service = contributions?.service('assistant');
+  if (store && service?.askInNewSession && service.assistant.available && !service.assistant.loading) {
     hits.push({
       id: 'ai:ask',
       kind: 'ai',
       label: t('问 AI：{0}', [q]),
       icon: Sparkles,
-      run: async () => {
-        openAssistantPage(store, assistant, undefined, true);
-        assistant.prompt = q;
-        await assistant.send();
-      },
+      run: () => service.askInNewSession?.(q),
     });
   }
 

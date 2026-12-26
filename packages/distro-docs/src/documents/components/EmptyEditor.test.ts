@@ -176,6 +176,7 @@ function mountEmptyEditor(options?: {
 
   return {
     store,
+    contributions,
     openFile,
     openViewTab,
     openResourceTab,
@@ -251,6 +252,35 @@ describe('launcher-utils', () => {
 });
 
 describe('EmptyEditor unified workbench launcher', () => {
+  it('routes new chats and explicit questions through the active assistant service', async () => {
+    const { store, contributions, root } = mountEmptyEditor();
+    const openPage = vi.fn();
+    const askInNewSession = vi.fn();
+    const unregister = contributions.register({
+      id: 'test.assistant',
+      contributions: {
+        services: [{
+          id: 'assistant', assistant: { available: true, loading: false }, openPage, askInNewSession,
+        } as never],
+      },
+    });
+    await nextTick();
+    const chat = () => [...root.querySelectorAll<HTMLButtonElement>('.launcher-action-pill')]
+      .find(button => button.textContent?.includes('AI 助手'));
+    chat()!.click();
+    expect(openPage).toHaveBeenCalledWith(store, undefined, true);
+    const input = root.querySelector<HTMLInputElement>('.launcher-search-input')!;
+    input.value = '  生成周报  ';
+    input.dispatchEvent(new Event('input'));
+    await nextTick();
+    expect(askInNewSession).not.toHaveBeenCalled();
+    root.querySelector<HTMLButtonElement>('.launcher-hit-ai')!.click();
+    expect(askInNewSession).toHaveBeenCalledWith('生成周报');
+    await unregister();
+    await nextTick();
+    expect(chat()).toBeUndefined();
+  });
+
   it('renders single-row primary pills, moves secondary views to overflow menu, and shows dynamic shortcuts', async () => {
     const calendarRun = vi.fn();
     const graphRun = vi.fn();

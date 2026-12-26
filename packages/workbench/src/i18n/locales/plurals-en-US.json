@@ -66,5 +66,19 @@
       "other-one": "Imported {0} items; skipped {1} duplicate or canceled item.",
       "other": "Imported {0} items; skipped {1} duplicates or canceled items."
     }
+  },
+  "{0} 天前": {
+    "count": 0,
+    "forms": {
+      "one": "{0} day ago",
+      "other": "{0} days ago"
+    }
+  },
+  "{0} 条命令": {
+    "count": 0,
+    "forms": {
+      "one": "{0} command",
+      "other": "{0} commands"
+    }
   }
 }

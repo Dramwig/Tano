@@ -91,6 +91,13 @@ export const assistantContribution: FactoryContributionDefinition = {
         createInlineController: (deps) => useInlineAssistant(deps as unknown as InlineAssistantDeps),
         createPerchDirective: () => butterflyPerchDirective(useButterflyController()),
         openPage: (storeArg, id, create) => openAssistantPage((storeArg ?? store) as typeof store, getAssistant(), id, create),
+        async askInNewSession(prompt) {
+          const assistant = getAssistant();
+          if (!store.workspace || !assistant.available || assistant.loading) return;
+          openAssistantPage(store, assistant, undefined, true);
+          assistant.prompt = prompt;
+          await assistant.send();
+        },
         openForDocument(documentId, prompt) {
           const assistant = getAssistant();
           if (!documentId || !assistant.available || assistant.busy || assistant.applying || assistant.loading) return false;

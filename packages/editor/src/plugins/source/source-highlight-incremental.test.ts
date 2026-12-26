@@ -7,14 +7,16 @@ const paragraphs = Array.from({ length: 2000 }, (_, index) =>
 
 it('reparses a small window for typing, wrapping and undo in a long document', () => {
   const parser = new IncrementalSourceHighlighter();
-  let text = paragraphs;
-  expect(parser.update(text)).toEqual(sourceStyleRanges(text));
+  const text = paragraphs;
+  // Every undo returns to the same 2,000-paragraph document.
+  const originalRanges = sourceStyleRanges(text);
+  expect(parser.update(text)).toEqual(originalRanges);
   const position = text.indexOf('段落 1000') + 8;
   for (const insert of ['字', '==新高亮==', '**新加粗**', '\n新行', '\n\n新段落']) {
     const next = text.slice(0, position) + insert + text.slice(position);
     expect(parser.update(next, undefined, [{ from: position, to: position, insert }])).toEqual(sourceStyleRanges(next));
     expect(parser.lastParsedCharacters).toBeLessThan(1000);
-    expect(parser.update(text, undefined, [{ from: position, to: position + insert.length, insert: '' }])).toEqual(sourceStyleRanges(text));
+    expect(parser.update(text, undefined, [{ from: position, to: position + insert.length, insert: '' }])).toEqual(originalRanges);
     expect(parser.lastParsedCharacters).toBeLessThan(1000);
   }
 }, 20000);

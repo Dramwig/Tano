@@ -204,6 +204,7 @@ export interface WorkbenchAssistantService {
     createInlineController(deps: Record<string, unknown>): WorkbenchInlineAssistantController;
     createPerchDirective(): ObjectDirective<HTMLElement, WorkbenchButterflyPerch | undefined>;
     openPage(store: unknown, id?: string, create?: boolean): void;
+    askInNewSession?(prompt: string): Promise<void>;
     openForDocument(documentId: string, prompt?: string): boolean;
     preloadPanel(): Promise<void>;
 }

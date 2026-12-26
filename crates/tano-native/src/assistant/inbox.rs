@@ -78,8 +78,9 @@ fn load_for(
         );
     };
     let mut value = serde_json::from_str(&data).map_err(|_| "机器人收件箱损坏，原记录已保留")?;
-    let stored_workspace_id = super::sessions::accepted_workspace_id(&value, canonical_workspace_id)
-        .ok_or_else(|| "机器人收件箱身份或大小无效".to_string())?;
+    let stored_workspace_id =
+        super::sessions::accepted_workspace_id(&value, canonical_workspace_id)
+            .ok_or_else(|| "机器人收件箱身份或大小无效".to_string())?;
     if validate(&value, stored_workspace_id)? != revision {
         return Err("机器人收件箱版本损坏，原记录已保留".into());
     }

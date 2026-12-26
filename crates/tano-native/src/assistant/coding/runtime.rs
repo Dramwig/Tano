@@ -770,19 +770,35 @@ mod tests {
     async fn background_process_spawns_captures_logs_and_kills() {
         let dir = tempfile::tempdir().unwrap();
         let mgr = BackgroundProcessManager::default();
+        // Keep the shell alive so the stop assertion exercises a running process.
+        let command = if cfg!(windows) {
+            "[Console]::WriteLine('bg-hello'); Start-Sleep -Seconds 60"
+        } else {
+            "echo bg-hello; exec sleep 60"
+        };
         let started = mgr
-            .spawn_background("ws1", dir.path(), String::new(), "echo bg-hello")
+            .spawn_background("ws1", dir.path(), String::new(), command)
             .expect("spawn bg");
-        let mut logs = String::new();
-        for _ in 0..40 {
-            let (_summary, current) = mgr.logs("ws1", &started.task_id).expect("logs");
-            logs = current;
-            if logs.contains("bg-hello") {
-                break;
+        tokio::time::timeout(std::time::Duration::from_secs(30), async {
+            loop {
+                let (task, logs) = mgr.logs("ws1", &started.task_id).expect("logs");
+                assert!(task.running, "unexpected exit: {task:?}, logs: {logs}");
+                if logs.contains("bg-hello") {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
             }
-            tokio::time::sleep(std::time::Duration::from_millis(150)).await;
-        }
-        assert!(logs.contains("bg-hello"));
-        let _ = mgr.kill("ws1", &started.task_id).await;
+        })
+        .await
+        .expect("background shell did not print bg-hello");
+        let stopped = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            mgr.kill("ws1", &started.task_id),
+        )
+        .await
+        .expect("timed out stopping background shell")
+        .expect("stop background shell");
+        assert!(!stopped.running);
+        assert!(!mgr.logs("ws1", &started.task_id).unwrap().0.running);
     }
 }

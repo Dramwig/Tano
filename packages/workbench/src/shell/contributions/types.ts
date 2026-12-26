@@ -403,6 +403,8 @@ export interface WorkbenchAssistantService {
   createInlineController(deps: Record<string, unknown>): WorkbenchInlineAssistantController;
   createPerchDirective(): ObjectDirective<HTMLElement, WorkbenchButterflyPerch | undefined>;
   openPage(store: unknown, id?: string, create?: boolean): void;
+  /** Open a new conversation and send an explicitly submitted launcher query. */
+  askInNewSession?(prompt: string): Promise<void>;
   /** Opens document context without sending. A busy assistant keeps its current draft. */
   openForDocument(documentId: string, prompt?: string): boolean;
   preloadPanel(): Promise<void>;

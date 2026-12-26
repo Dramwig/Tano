@@ -136,8 +136,8 @@ fn main_webview(app: &tauri::AppHandle) -> Result<tauri::Webview, String> {
     let state = app.state::<ShellState>();
     let mut config = state.main.clone();
     config.visible = false;
-    let window = tano_native::auxiliary_windows::create_main(app, &config)
-        .map_err(|e| e.to_string())?;
+    let window =
+        tano_native::auxiliary_windows::create_main(app, &config).map_err(|e| e.to_string())?;
     app.get_webview(window.label())
         .ok_or_else(|| "Unable to resolve main webview".into())
 }
@@ -181,9 +181,7 @@ pub fn receive(app: &tauri::AppHandle, args: Vec<String>, cwd: String) {
 }
 
 #[tauri::command]
-pub fn shell_take_workspace(
-    webview: tauri::Webview,
-) -> Result<Option<WorkspaceRequest>, String> {
+pub fn shell_take_workspace(webview: tauri::Webview) -> Result<Option<WorkspaceRequest>, String> {
     if webview.label() != "main" {
         return Err("仅主窗口可以打开工作区".into());
     }

@@ -733,9 +733,7 @@ pub fn browser_print(
         .get_webview(&label)
         .ok_or_else(|| format!("浏览器视图不存在：{id}"))?;
     check()?;
-    webview
-        .print()
-        .map_err(|e| format!("打印页面失败：{e}"))
+    webview.print().map_err(|e| format!("打印页面失败：{e}"))
 }
 
 #[tauri::command]
@@ -961,9 +959,7 @@ mod windows_favicon {
                 };
                 let trimmed_uri = uri.trim().to_string();
                 if trimmed_uri.is_empty() {
-                    if let Some(evt) =
-                        state.update_metadata(&id, &label, None, None, Some(None))
-                    {
+                    if let Some(evt) = state.update_metadata(&id, &label, None, None, Some(None)) {
                         let _ = app.emit(BROWSER_STATE_EVENT, evt);
                     }
                     return;
@@ -975,8 +971,8 @@ mod windows_favicon {
                 let cb_label = label.clone();
                 let cb_check = check.clone();
                 let fallback_uri = trimmed_uri.clone();
-                let completed = GetFaviconCompletedHandler::create(Box::new(
-                    move |error_code, stream| {
+                let completed =
+                    GetFaviconCompletedHandler::create(Box::new(move |error_code, stream| {
                         if cb_check().is_err() {
                             return Ok(());
                         }
@@ -989,18 +985,13 @@ mod windows_favicon {
                                 format!("data:image/png;base64,{}", STANDARD.encode(bytes))
                             })
                             .or_else(|| sanitize_fallback_favicon_uri(&fallback_uri));
-                        if let Some(evt) = cb_state.update_metadata(
-                            &cb_id,
-                            &cb_label,
-                            None,
-                            None,
-                            Some(data_url),
-                        ) {
+                        if let Some(evt) =
+                            cb_state.update_metadata(&cb_id, &cb_label, None, None, Some(data_url))
+                        {
                             let _ = cb_app.emit(BROWSER_STATE_EVENT, evt);
                         }
                         Ok(())
-                    },
-                ));
+                    }));
                 let _ = v15.GetFavicon(COREWEBVIEW2_FAVICON_IMAGE_FORMAT_PNG, &completed);
             };
 
