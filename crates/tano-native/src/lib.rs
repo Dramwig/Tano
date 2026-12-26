@@ -87,7 +87,7 @@ pub mod terminal;
 #[cfg(all(test, feature = "storage"))]
 mod tests;
 #[cfg(feature = "storage")]
-mod workspace;
+pub mod workspace;
 
 // Re-export the minimal `tano-host` runtime primitives so downstream hosts
 // (`apps/client`, `Tano-cloud`) keep stable public module paths.
@@ -137,7 +137,7 @@ use tauri::State;
 
 #[cfg(feature = "storage")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum SessionMode {
+pub enum SessionMode {
     Managed,
     Mount,
     SpaceStore,
@@ -146,7 +146,7 @@ pub(crate) enum SessionMode {
 #[cfg(feature = "storage")]
 impl SessionMode {
     /// Apply the session boundary before resolving paths or creating parents.
-    pub(crate) fn check_path(self, path: &str) -> Result<(), String> {
+    pub fn check_path(self, path: &str) -> Result<(), String> {
         match self {
             Self::Managed => Ok(()),
             Self::Mount => storage::validate_relative_path(path, false),
@@ -160,7 +160,7 @@ impl SessionMode {
 
 #[cfg(feature = "storage")]
 pub struct Session {
-    pub(crate) mode: SessionMode,
+    pub mode: SessionMode,
     pub root: PathBuf,
     pub id: String,
     pub(crate) root_key: String,
@@ -206,7 +206,7 @@ pub(crate) struct SessionSlot {
 }
 
 #[cfg(feature = "storage")]
-pub(crate) const PERSONAL_SPACE_ID: &str = "tano-personal-space";
+pub const PERSONAL_SPACE_ID: &str = "tano-personal-space";
 
 #[cfg(feature = "storage")]
 impl SessionSlot {

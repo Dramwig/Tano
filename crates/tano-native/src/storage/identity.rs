@@ -214,6 +214,35 @@ pub(crate) fn allocate_global_reference_id(
     Err("无法分配未占用的短 ID，请稍后重试".into())
 }
 
+/// Reserve an incoming file ID in the shared index before publishing its bytes.
+/// A restore may reuse a tombstone in this workspace, never an object reservation.
+pub fn reserve_imported_file_id(
+    tx: &rusqlite::Transaction<'_>,
+    workspace: &str,
+    requested: Option<&str>,
+) -> Result<String, String> {
+    let Some(id) = requested else {
+        return allocate_global_reference_id(tx, workspace);
+    };
+    if !is_short_id(id) {
+        return Err("文件 ID 无效".into());
+    }
+    if !claim_global_reference_id(tx, workspace, id)? {
+        let retired: bool = tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM files WHERE workspace_id=?1 AND id=?2 AND deleted=1)
+             AND NOT EXISTS(SELECT 1 FROM files WHERE id=?2 AND deleted=0)",
+                rusqlite::params![workspace, id],
+                |row| row.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        if !retired {
+            return Err("文件 ID 已被使用或预留".into());
+        }
+    }
+    Ok(id.to_owned())
+}
+
 pub(crate) fn claim_external_global(cache: &Path, workspace: &str, id: &str) -> Result<(), String> {
     let mut db = database(cache)?;
     let tx = db

@@ -10,7 +10,7 @@ use std::{
 pub(crate) const LOCK_ID: &str = "752d9ab2-078b-47ea-b88f-797617ec73db";
 const MARKER: &str = ".migrated-v1";
 
-pub(crate) fn root(data: &Path) -> Result<PathBuf, String> {
+pub fn root(data: &Path) -> Result<PathBuf, String> {
     let data = data.canonicalize().map_err(|e| e.to_string())?;
     storage::resolve(&data, "unified-space", false)
 }

@@ -124,11 +124,11 @@ pub fn scan(root: &Path, id: &str, cache: &Path) -> Result<Workspace, String> {
     scan_mode(root, id, cache, SessionMode::Managed)
 }
 
-pub(crate) fn scan_mount(root: &Path, id: &str, cache: &Path) -> Result<Workspace, String> {
+pub fn scan_mount(root: &Path, id: &str, cache: &Path) -> Result<Workspace, String> {
     scan_mode(root, id, cache, SessionMode::Mount)
 }
 
-pub(crate) fn scan_mode(
+pub fn scan_mode(
     root: &Path,
     id: &str,
     cache: &Path,

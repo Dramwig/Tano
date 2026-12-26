@@ -24,7 +24,7 @@ pub(crate) use identity::{
 };
 pub use identity::{
     assert_workspace_identity, database, existing_workspace_identity, is_short_id,
-    workspace_identity,
+    reserve_imported_file_id, workspace_identity,
 };
 
 #[cfg(desktop)]
@@ -44,8 +44,7 @@ pub use path_guard::{
     ensure_file_parent, ensure_user_file_parent, is_workspace_data_directory,
     is_workspace_data_path, resolve, resolve_storage, MAX_DOCUMENT_PARENT_DEPTH,
 };
-pub use scan::{peek_entries, scan};
-pub(crate) use scan::{scan_mode, scan_mount};
+pub use scan::{peek_entries, scan, scan_mode, scan_mount};
 
 /// Junctions also redirect traversal on Windows.
 pub(crate) fn is_link(metadata: &fs::Metadata) -> bool {
